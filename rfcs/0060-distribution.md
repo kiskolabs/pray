@@ -110,7 +110,9 @@ Search is client-side, case-insensitive substring matching over the package name
 
 ### 28. Sources
 
-Supported source kinds: registry, static index, git, local path, tarball, OCI artifact, pray SSH
+Supported source kinds: registry, static index, git, local path, tarball, OCI artifact, pray SSH, gem, npm, crate, hex, pypi
+
+Host package sources (gem, npm, crate, hex, pypi) locate an installed language package and then use the path-source layout under `prayers/` (RFC 0122).
 
 Examples:
 
@@ -119,6 +121,8 @@ source "default", "https://agents.example.com"
 source "sample", "git+ssh://git@example.com/agent-context/index.git"
 source "team", "pray+ssh://pray@prayers.internal"
 source "local", path: "../agent-packages"
+source "kisko", gem: "kisko-guidance"
+source "acme", npm: "@acme/agent-rules"
 ```
 
 Direct package sources:

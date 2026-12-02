@@ -7,6 +7,7 @@ import { renderPackageSpec } from "../package-spec/render.js";
 import type { PackageSpec } from "../package-spec/types.js";
 import { writeProjectFile } from "../transaction/index.js";
 import type { ResolveOptions } from "./context.js";
+import { HostSourceSet } from "./host-sources.js";
 import { resolvePackage } from "./project.js";
 import { sourceMap } from "./source-map.js";
 import type { ResolvedPackage, ResolvedProject } from "./types.js";
@@ -36,6 +37,7 @@ export async function applyPathUpstreamRefreshes(
     options.refreshSourceRevisions,
     options.offline,
   );
+  const hostSources = new HostSourceSet(project.projectRoot, options);
   const sources = sourceMap(project.manifest.sources);
   let changed = false;
   for (const packageEntry of project.packages) {
@@ -49,6 +51,7 @@ export async function applyPathUpstreamRefreshes(
         previous,
         sources,
         gitSources,
+        hostSources,
         options,
       )
     ) {
@@ -64,6 +67,7 @@ async function applyOnePathUpstream(
   previous: Lockfile | undefined,
   sources: Map<string, ManifestSource>,
   gitSources: ReturnType<typeof prepareGitSources>,
+  hostSources: HostSourceSet,
   options: ResolveOptions,
 ): Promise<boolean> {
   const newUpstream = packageEntry.upstream;
@@ -81,6 +85,7 @@ async function applyOnePathUpstream(
       previous,
       sources,
       gitSources,
+      hostSources,
       options,
       newUpstream,
     );
@@ -101,6 +106,7 @@ async function applyOnePathUpstream(
     project.projectRoot,
     sources,
     gitSources,
+    hostSources,
     previous,
     options,
     oldUpstream.name,
@@ -119,6 +125,7 @@ async function applyOnePathUpstream(
     project.projectRoot,
     sources,
     gitSources,
+    hostSources,
     previous,
     options,
     newUpstream.name,
@@ -155,6 +162,7 @@ async function materializeEmptyPathFork(
   previous: Lockfile | undefined,
   sources: Map<string, ManifestSource>,
   gitSources: ReturnType<typeof prepareGitSources>,
+  hostSources: HostSourceSet,
   options: ResolveOptions,
   newUpstream: LockedUpstream,
 ): Promise<boolean> {
@@ -162,6 +170,7 @@ async function materializeEmptyPathFork(
     project.projectRoot,
     sources,
     gitSources,
+    hostSources,
     previous,
     options,
     newUpstream.name,
@@ -217,6 +226,7 @@ function resolveNamed(
   projectRoot: string,
   sources: Map<string, ManifestSource>,
   gitSources: ReturnType<typeof prepareGitSources>,
+  hostSources: HostSourceSet,
   lockfile: Lockfile | undefined,
   options: ResolveOptions,
   name: string,
@@ -239,6 +249,7 @@ function resolveNamed(
     projectRoot,
     sources,
     gitSources,
+    hostSources,
     declaration,
     lockfile,
     options,

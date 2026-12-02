@@ -32,6 +32,7 @@ pub fn resolve_manifest_in_context(
         lockfile_hints.as_ref(),
         options,
     )?;
+    let host_sources = crate::resolve_host_sources::HostSourceSet::new(project_root, options);
     let source_host_keys = prepare_pray_ssh_host_keys(&manifest.sources)?;
     let mut queue = crate::resolve_queue::ResolveQueue::seed(&manifest.packages)?;
     let outcome = queue.resolve_all(&manifest.packages, &sources, |declaration| {
@@ -39,6 +40,7 @@ pub fn resolve_manifest_in_context(
             project_root,
             &sources,
             &git_sources,
+            &host_sources,
             &user_config,
             declaration,
             lockfile_hints.as_ref(),
@@ -77,7 +79,11 @@ pub fn resolve_manifest_in_context(
         manifest_hash,
         packages,
         local_files,
-        source_revisions: git_sources.revisions(),
+        source_revisions: {
+            let mut revisions = git_sources.revisions();
+            revisions.extend(host_sources.into_versions());
+            revisions
+        },
         source_host_keys,
         environment: options.environment.clone(),
     })

@@ -187,7 +187,7 @@ The technical purpose is to make the selected language, its form, and its proven
 
 No.
 
-Prayfile packages are data. Resolution and rendering are deterministic and do not require executing arbitrary package code.
+Prayfile packages are data. Prayfile never defines executable probes. When you select an installed host package as a source, its package manager may load project configuration during lookup. Use host package sources in projects you trust. See [host package layouts](docs/repository-layouts.md#host-package).
 
 This keeps package use auditable and reduces the security risks of distributing executable tooling alongside inference input material.
 

@@ -27,7 +27,7 @@ module Pray
       )
     end
 
-    def lock_path(project_root, sources, git_sources, user_config, declaration, spec, lockfile, options)
+    def lock_path(project_root, sources, git_sources, host_sources, user_config, declaration, spec, lockfile, options)
       return nil unless spec.upstream
       if spec.name == spec.upstream.name
         raise Error.resolution("package #{spec.name} cannot use itself as upstream")
@@ -41,6 +41,7 @@ module Pray
         project_root,
         sources,
         git_sources,
+        host_sources,
         user_config,
         ManifestPackage.new(
           name: name,

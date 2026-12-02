@@ -3,7 +3,12 @@ export type SourceKind =
   | "git"
   | "registry"
   | "pray_ssh"
-  | "static index";
+  | "static index"
+  | "gem"
+  | "npm"
+  | "crate"
+  | "hex"
+  | "pypi";
 
 export type RenderMode = "managed" | "verbatim";
 

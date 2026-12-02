@@ -51,22 +51,37 @@ module Pray
       def parse_source(rest)
         values, keywords = parse_call(rest)
         raise Error.parse("manifest", "source requires a name") if values.empty?
-        if values.length < 2 && !keywords.key?("path") && !keywords.key?("git")
-          raise Error.parse("manifest", "source requires a name and url, path:, or git:")
+        host_keyword = SourceRootLocator.host_manager_keywords.find { |keyword| keywords.key?(keyword) }
+        if values.length < 2 && !keywords.key?("path") && !keywords.key?("git") && host_keyword.nil?
+          raise Error.parse(
+            "manifest",
+            "source requires a name and url, path:, git:, or a host package keyword"
+          )
         end
 
-        kind, url = source_kind_and_url(values, keywords)
+        kind, url = source_kind_and_url(values, keywords, host_keyword)
+        subdir = keyword_string(keywords, "subdir") || keyword_string(keywords, "distribution")
+        SourceRootLocator.validate_host_subdir!(subdir) if subdir && SourceRootLocator.host_source_kind?(kind)
         ManifestSource.new(
           name: string_from_value(values.first),
           kind: kind,
           url: url,
-          subdir: keyword_string(keywords, "subdir") || keyword_string(keywords, "distribution"),
+          subdir: subdir,
           rev: keyword_string(keywords, "rev"),
           tag: keyword_string(keywords, "tag")
         )
       end
 
-      def source_kind_and_url(values, keywords)
+      def source_kind_and_url(values, keywords, host_keyword)
+        if host_keyword
+          reject_combined_host_keywords!(values, keywords, host_keyword)
+          value = keywords.fetch(host_keyword)
+          unless value.kind == :string
+            raise Error.parse("manifest", "#{host_keyword}: requires a package name string")
+          end
+          SourceRootLocator.validate_host_package_name!(host_keyword, value.as_string)
+          return [host_keyword, value.as_string]
+        end
         if keywords["path"]
           return ["path", string_from_value(keywords["path"])]
         end
@@ -78,6 +93,16 @@ module Pray
 
         url = string_from_value(values[1])
         [infer_source_kind(url), url]
+      end
+
+      def reject_combined_host_keywords!(values, keywords, manager)
+        if values.length > 1 || keywords.key?("path") || keywords.key?("git")
+          raise Error.parse("manifest", "#{manager}: cannot combine with a URL, path:, or git:")
+        end
+        others = SourceRootLocator.host_manager_keywords.count do |keyword|
+          keyword != manager && keywords.key?(keyword)
+        end
+        raise Error.parse("manifest", "source accepts only one host package keyword") if others.positive?
       end
 
       def infer_source_kind(url)

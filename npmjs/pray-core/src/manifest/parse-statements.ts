@@ -2,6 +2,12 @@ import { normalizeVersionConstraint } from "../constraint.js";
 import type { SourceKind } from "../domain/types.js";
 import { PrayError } from "../errors.js";
 import {
+  hostManagerKeywords,
+  isHostSourceKind,
+  validateHostPackageName,
+  validateHostSubdir,
+} from "../host-source-kinds.js";
+import {
   keywordArray,
   keywordValue,
   parseCall,
@@ -36,16 +42,50 @@ export function parseSource(rest: string): ManifestSource {
   if (values.length === 0) {
     throw PrayError.parse(PARSE_CONTEXT, "source requires a name");
   }
-  if (values.length < 2 && !keywords.has("path") && !keywords.has("git")) {
+  const hostKeyword = hostManagerKeywords().find((keyword) =>
+    keywords.has(keyword),
+  );
+  if (
+    values.length < 2 &&
+    !keywords.has("path") &&
+    !keywords.has("git") &&
+    !hostKeyword
+  ) {
     throw PrayError.parse(
       PARSE_CONTEXT,
-      "source requires a name and url, path:, or git:",
+      "source requires a name and url, path:, git:, or a host package keyword",
     );
   }
   const name = requirePositionalString(values, 0, PARSE_CONTEXT);
   let kind: SourceKind;
   let url: string;
-  if (keywords.has("path")) {
+  if (hostKeyword) {
+    if (values.length > 1 || keywords.has("path") || keywords.has("git")) {
+      throw PrayError.parse(
+        PARSE_CONTEXT,
+        `${hostKeyword}: cannot combine with a URL, path:, or git:`,
+      );
+    }
+    const others = hostManagerKeywords().filter(
+      (keyword) => keyword !== hostKeyword && keywords.has(keyword),
+    );
+    if (others.length > 0) {
+      throw PrayError.parse(
+        PARSE_CONTEXT,
+        "source accepts only one host package keyword",
+      );
+    }
+    kind = hostKeyword;
+    const value = keywordValue(keywords, hostKeyword, PARSE_CONTEXT);
+    if (value.kind !== "string") {
+      throw PrayError.parse(
+        PARSE_CONTEXT,
+        `${kind}: requires a package name string`,
+      );
+    }
+    url = value.value;
+    validateHostPackageName(kind, url);
+  } else if (keywords.has("path")) {
     kind = "path";
     url = stringFromValue(
       keywordValue(keywords, "path", PARSE_CONTEXT),
@@ -70,12 +110,18 @@ export function parseSource(rest: string): ManifestSource {
       kind = "registry";
     }
   }
-  const subdir = keywords.get("subdir") ?? keywords.get("distribution");
+  const subdirValue = keywords.get("subdir") ?? keywords.get("distribution");
+  const subdir = subdirValue
+    ? stringFromValue(subdirValue, PARSE_CONTEXT)
+    : undefined;
+  if (subdir !== undefined && isHostSourceKind(kind)) {
+    validateHostSubdir(subdir);
+  }
   return {
     name,
     kind,
     url,
-    ...(subdir ? { subdir: stringFromValue(subdir, PARSE_CONTEXT) } : {}),
+    ...(subdir !== undefined ? { subdir } : {}),
     ...(keywords.has("rev")
       ? {
           rev: stringFromValue(

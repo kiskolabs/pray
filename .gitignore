@@ -8,6 +8,8 @@ fuzz/coverage
 fuzz/target
 fuzz/Cargo.lock
 lcov.info
+*.profraw
+*.profdata
 coverage/
 mutants.out
 

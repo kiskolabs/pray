@@ -21,6 +21,8 @@ pub fn path_fork_drift_lines(
         previous,
         options,
     )?;
+    let host_sources =
+        crate::resolve_host_sources::HostSourceSet::new(&project.project_root, options);
     let sources = source_map(&project.manifest.sources);
     let mut lines = Vec::new();
     for package in &project.packages {
@@ -34,6 +36,7 @@ pub fn path_fork_drift_lines(
             &project.project_root,
             &sources,
             &git_sources,
+            &host_sources,
             &user_config,
             previous,
             options,

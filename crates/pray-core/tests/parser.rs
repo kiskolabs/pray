@@ -839,3 +839,56 @@ pray "notes"
         .iter()
         .any(|entry| entry.path == ".agents/project.md"));
 }
+
+#[test]
+fn parses_host_package_source_keywords() {
+    let manifest = parse_manifest(
+        r#"
+prayfile "1"
+source "kisko", gem: "kisko-guidance"
+source "acme", npm: "@acme/agent-rules", subdir: "guidance"
+source "ops", crate: "acme-pray-ops"
+source "team", hex: "acme_guidance"
+source "ml", pypi: "acme-agent-rules"
+"#,
+    )
+    .expect("manifest parses");
+    assert_eq!(manifest.sources[0].kind, "gem");
+    assert_eq!(manifest.sources[0].url, "kisko-guidance");
+    assert_eq!(manifest.sources[1].kind, "npm");
+    assert_eq!(manifest.sources[1].url, "@acme/agent-rules");
+    assert_eq!(manifest.sources[1].subdir.as_deref(), Some("guidance"));
+    assert_eq!(manifest.sources[2].kind, "crate");
+    assert_eq!(manifest.sources[3].kind, "hex");
+    assert_eq!(manifest.sources[4].kind, "pypi");
+}
+
+#[test]
+fn rejects_host_source_combined_with_path() {
+    let error = parse_manifest(
+        r#"
+prayfile "1"
+source "kisko", gem: "kisko-guidance", path: "prayers"
+"#,
+    )
+    .expect_err("combined");
+    assert!(error.to_string().contains("cannot combine"));
+}
+
+#[test]
+fn rejects_invalid_host_sources() {
+    for declaration in [
+        r#"source "rules", "https://registry.7c3e9a1b", npm: "guidance""#,
+        r#"source "rules", npm: "guidance", subdir: """#,
+        r#"source "rules", npm: "guidance", subdir: "C:\guidance""#,
+        r#"source "rules", npm: "guidance", subdir: "C:guidance""#,
+        r#"source "rules", npm: "@acme""#,
+        r#"source "rules", pypi: "" "#,
+        r#"source "rules", gem: :guidance"#,
+    ] {
+        assert!(
+            parse_manifest(&format!("prayfile \"1\"\n{declaration}")).is_err(),
+            "{declaration}"
+        );
+    }
+}

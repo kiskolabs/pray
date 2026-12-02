@@ -62,6 +62,7 @@ module Pray
         refresh: options.refresh || options.refresh_source_revisions,
         offline: options.offline
       )
+      host_sources = HostSourceSet.new(project_root, options)
       source_host_keys = Trust.prepare_source_host_keys(manifest.sources)
 
       packages = []
@@ -72,6 +73,7 @@ module Pray
           project_root,
           sources,
           git_sources,
+          host_sources,
           user_config,
           declaration,
           lockfile_hints,
@@ -101,7 +103,7 @@ module Pray
 
       ResolveDeps.reject_dependency_cycles(packages)
       ResolveDeps.validate_optional_referrals(packages)
-      source_revisions = git_sources.revisions
+      source_revisions = git_sources.revisions.merge(host_sources.versions)
 
       ResolvedProject.new(
         manifest_path: manifest_path,
@@ -149,10 +151,10 @@ module Pray
       GitRefresh.resolution_may_benefit_from_git_source_refresh?(error)
     end
 
-    def resolve_package(project_root, sources, git_sources, user_config, declaration, lockfile, offline: false, options: nil)
+    def resolve_package(project_root, sources, git_sources, host_sources, user_config, declaration, lockfile, offline: false, options: nil)
       options ||= ResolveOptions.new(offline: offline)
-      root, registry_latest_version = resolve_package_root_with_metadata(
-        project_root, sources, git_sources, user_config, declaration, lockfile, options
+      root, registry_latest_version, artifact = resolve_package_root_with_metadata(
+        project_root, sources, git_sources, host_sources, user_config, declaration, lockfile, options
       )
       spec_path = find_prayspec_file(root)
       spec_text = SourcePath.read(root, File.basename(spec_path), "package specification").force_encoding(Encoding::UTF_8)
@@ -176,7 +178,7 @@ module Pray
         spec: spec,
         tree_hash: tree_hash,
         artifact_hash: tree_hash,
-        artifact: "path:#{File.dirname(spec_path)}",
+        artifact: artifact || "path:#{File.dirname(spec_path)}",
         selected_exports: selected_exports,
         source_checksum: tree_hash,
         export_bodies: export_bodies,
@@ -184,13 +186,13 @@ module Pray
         signer_fingerprint: nil,
         registry_latest_version: registry_latest_version,
         upstream: Upstream.lock_path(
-          project_root, sources, git_sources, user_config, declaration, spec, lockfile, options
+          project_root, sources, git_sources, host_sources, user_config, declaration, spec, lockfile, options
         )
       )
     end
 
     def resolve_package_root_with_metadata(
-      project_root, sources, git_sources, user_config, declaration, lockfile, options = nil
+      project_root, sources, git_sources, host_sources, user_config, declaration, lockfile, options = nil
     )
       options ||= ResolveOptions.new
       offline = options.offline
@@ -225,6 +227,8 @@ module Pray
           directory = LocalPrayer.path_source_package_directory(source_name, declaration.name)
           relative = File.join(source.url, directory)
           return [SourcePath.declared_directory(project_root, relative, "package directory"), nil]
+        when *SourceRootLocator::HOST_SOURCE_KINDS
+          return host_sources.package_root(source, declaration.name)
         when "registry", "static index"
           resolved = Registry.resolve_registry_package_root(
             project_root,
@@ -272,8 +276,10 @@ module Pray
       [SourcePath.declared_directory(project_root, slug, "package directory"), nil]
     end
 
-    def resolve_package_root(project_root, sources, git_sources, user_config, declaration, lockfile = nil)
-      resolve_package_root_with_metadata(project_root, sources, git_sources, user_config, declaration, lockfile).first
+    def resolve_package_root(project_root, sources, git_sources, host_sources, user_config, declaration, lockfile = nil)
+      resolve_package_root_with_metadata(
+        project_root, sources, git_sources, host_sources, user_config, declaration, lockfile
+      ).first
     end
 
     def find_prayspec_file(root)

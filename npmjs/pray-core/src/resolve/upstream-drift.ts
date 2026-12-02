@@ -1,6 +1,7 @@
 import { prepareGitSources } from "../git/sources.js";
 import type { Lockfile } from "../lockfile/types.js";
 import type { ResolveOptions } from "./context.js";
+import { HostSourceSet } from "./host-sources.js";
 import { resolvePackage } from "./project.js";
 import { sourceMap } from "./source-map.js";
 import type { ResolvedProject } from "./types.js";
@@ -19,6 +20,7 @@ export async function pathForkDriftLines(
     options.refreshSourceRevisions,
     options.offline,
   );
+  const hostSources = new HostSourceSet(project.projectRoot, options);
   const sources = sourceMap(project.manifest.sources);
   const lines: string[] = [];
   for (const packageEntry of project.packages) {
@@ -42,6 +44,7 @@ export async function pathForkDriftLines(
       project.projectRoot,
       sources,
       gitSources,
+      hostSources,
       declaration,
       previous,
       options,

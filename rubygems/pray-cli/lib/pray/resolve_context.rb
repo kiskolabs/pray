@@ -3,7 +3,7 @@
 module Pray
   ResolveOptions = Struct.new(
     :offline, :refresh, :unlocked_packages, :refresh_source_revisions,
-    :ignore_locked_versions, :environment
+    :ignore_locked_versions, :environment, :host_packages
   ) do
     def initialize(
       offline: false,
@@ -11,7 +11,8 @@ module Pray
       unlocked_packages: Set.new,
       refresh_source_revisions: false,
       ignore_locked_versions: false,
-      environment: nil
+      environment: nil,
+      host_packages: {}
     )
       super
     end

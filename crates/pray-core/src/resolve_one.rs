@@ -8,6 +8,7 @@ use crate::resolve_exports::{
     build_skill_file_index, load_export_bodies, load_package_file_bytes, select_exports,
 };
 use crate::resolve_git_sources::GitSourceSet;
+use crate::resolve_host_sources::HostSourceSet;
 use crate::source_path::{read_declared_file, DeclaredRead};
 use crate::{PrayError, PrayResult};
 use std::collections::BTreeMap;
@@ -18,6 +19,7 @@ pub(in crate::resolve) fn resolve_package(
     project_root: &Path,
     sources: &BTreeMap<String, ManifestSource>,
     git_sources: &GitSourceSet,
+    host_sources: &HostSourceSet<'_>,
     user_config: &crate::config::PrayConfig,
     declaration: &ManifestPackage,
     lockfile: Option<&Lockfile>,
@@ -25,12 +27,14 @@ pub(in crate::resolve) fn resolve_package(
 ) -> PrayResult<ResolvedPackage> {
     let PackageRootResolution {
         root,
+        artifact,
         signer_fingerprint,
         registry_latest_version,
     } = resolve_package_root(
         project_root,
         sources,
         git_sources,
+        host_sources,
         user_config,
         declaration,
         lockfile,
@@ -68,16 +72,19 @@ pub(in crate::resolve) fn resolve_package(
         project_root,
         sources,
         git_sources,
+        host_sources,
         user_config,
         lockfile,
         options,
     );
     let upstream =
         super::resolve_upstream::lock_path_upstream(&upstream_context, declaration, &spec)?;
-    let artifact = format!(
-        "path:{}",
-        spec_path.parent().unwrap_or(&spec_path).to_string_lossy()
-    );
+    let artifact = artifact.unwrap_or_else(|| {
+        format!(
+            "path:{}",
+            spec_path.parent().unwrap_or(&spec_path).to_string_lossy()
+        )
+    });
     Ok(ResolvedPackage {
         declaration: declaration.clone(),
         root,

@@ -33,6 +33,7 @@ import {
   annotateFailedGitRefresh,
   resolutionMayBenefitFromGitSourceRefresh,
 } from "./git-refresh.js";
+import { HostSourceSet } from "./host-sources.js";
 import { resolveLocalFile } from "./local.js";
 import { resolvePackageRoot, vendoredPackageRoot } from "./package-root.js";
 import { sourceMap } from "./source-map.js";
@@ -66,6 +67,7 @@ export async function resolveProject(
     options.refreshSourceRevisions,
     options.offline,
   );
+  const hostSources = new HostSourceSet(projectRoot, options);
 
   const packages: ResolvedPackage[] = [];
   const seen = new Set<string>();
@@ -77,6 +79,7 @@ export async function resolveProject(
         projectRoot,
         sources,
         gitSources,
+        hostSources,
         declaration,
         lockfile,
         options,
@@ -121,6 +124,9 @@ export async function resolveProject(
     if (checkout.revision) {
       sourceRevisions.set(name, checkout.revision);
     }
+  }
+  for (const [name, version] of hostSources.versions()) {
+    sourceRevisions.set(name, version);
   }
   return {
     manifestPath: resolve(manifestPath),
@@ -174,6 +180,7 @@ export async function resolvePackage(
   projectRoot: string,
   sources: Map<string, ManifestSource>,
   gitSources: ReturnType<typeof prepareGitSources>,
+  hostSources: HostSourceSet,
   declaration: ManifestPackage,
   lockfile: Lockfile | undefined,
   options: ResolveOptions,
@@ -191,6 +198,7 @@ export async function resolvePackage(
         projectRoot,
         sources,
         gitSources,
+        hostSources,
         declaration,
         lockfile,
         options,
@@ -215,7 +223,7 @@ export async function resolvePackage(
     spec,
     treeHash,
     artifactHash: treeHash,
-    artifact: `path:${resolve(root)}`,
+    artifact: resolution.artifact ?? `path:${resolve(root)}`,
     selectedExports,
     sourceChecksum: treeHash,
     exportBodies,
@@ -234,6 +242,7 @@ export async function resolvePackage(
         projectRoot,
         sources,
         gitSources,
+        hostSources,
         named,
         lockfile,
         options,

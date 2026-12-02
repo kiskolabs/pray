@@ -13,24 +13,29 @@ module Pray
         refresh: options.refresh || options.refresh_source_revisions,
         offline: options.offline
       )
+      host_sources = HostSourceSet.new(project.project_root, options)
       sources = Resolve.source_map(project.manifest.sources)
       changed = false
       project.packages.each do |package|
         next if selected && package.declaration.name != selected
-        next unless apply_one_path_upstream(project, package, previous, sources, git_sources, user_config, options)
+        next unless apply_one_path_upstream(
+          project, package, previous, sources, git_sources, host_sources, user_config, options
+        )
 
         changed = true
       end
       changed
     end
 
-    def apply_one_path_upstream(project, package, previous, sources, git_sources, user_config, options)
+    def apply_one_path_upstream(project, package, previous, sources, git_sources, host_sources, user_config, options)
       new_upstream = package.upstream
       return false unless new_upstream && package.declaration.path
 
       local_content = local_content_for_refresh(package.root, package.spec)
       if local_content.empty?
-        return materialize_empty_path_fork(project, package, previous, sources, git_sources, user_config, options, new_upstream)
+        return materialize_empty_path_fork(
+          project, package, previous, sources, git_sources, host_sources, user_config, options, new_upstream
+        )
       end
 
       old_upstream = previous&.package&.find { |entry| entry.name == package.declaration.name }&.upstream
@@ -38,7 +43,7 @@ module Pray
       return false if old_upstream.version == new_upstream.version && old_upstream.tree_hash == new_upstream.tree_hash
 
       old_package, new_package = resolve_upstream_pair(
-        project, previous, sources, git_sources, user_config, options, old_upstream, new_upstream
+        project, previous, sources, git_sources, host_sources, user_config, options, old_upstream, new_upstream
       )
       old_content, local_content, merged = merge_fork_content(package, old_upstream, new_upstream, old_package, new_package)
       write_content_files(package.root, old_content, merged)
@@ -46,9 +51,9 @@ module Pray
       true
     end
 
-    def materialize_empty_path_fork(project, package, previous, sources, git_sources, user_config, options, new_upstream)
+    def materialize_empty_path_fork(project, package, previous, sources, git_sources, host_sources, user_config, options, new_upstream)
       new_package = resolve_named(
-        project.project_root, sources, git_sources, user_config, previous, options,
+        project.project_root, sources, git_sources, host_sources, user_config, previous, options,
         new_upstream.name, "= #{new_upstream.version}", new_upstream.source
       )
       new_content = content_file_bytes(new_package.root, new_package.spec)
@@ -67,9 +72,9 @@ module Pray
       content_file_bytes(root, spec)
     end
 
-    def resolve_upstream_pair(project, previous, sources, git_sources, user_config, options, old_upstream, new_upstream)
+    def resolve_upstream_pair(project, previous, sources, git_sources, host_sources, user_config, options, old_upstream, new_upstream)
       old_package = resolve_named(
-        project.project_root, sources, git_sources, user_config, previous, options,
+        project.project_root, sources, git_sources, host_sources, user_config, previous, options,
         old_upstream.name, "= #{old_upstream.version}", old_upstream.source
       )
       resolved_old = LockedUpstream.new(
@@ -81,7 +86,7 @@ module Pray
       )
       ensure_locked_match!(old_upstream, resolved_old)
       new_package = resolve_named(
-        project.project_root, sources, git_sources, user_config, previous, options,
+        project.project_root, sources, git_sources, host_sources, user_config, previous, options,
         new_upstream.name, "= #{new_upstream.version}", new_upstream.source
       )
       [old_package, new_package]
@@ -113,11 +118,12 @@ module Pray
       Transaction.write_file(spec_path, PackageSpecRender.render_package_spec(updated))
     end
 
-    def resolve_named(project_root, sources, git_sources, user_config, lockfile, options, name, constraint, source)
+    def resolve_named(project_root, sources, git_sources, host_sources, user_config, lockfile, options, name, constraint, source)
       Resolve.resolve_package(
         project_root,
         sources,
         git_sources,
+        host_sources,
         user_config,
         ManifestPackage.new(name: name, constraint: constraint, source: source),
         lockfile,

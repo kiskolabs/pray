@@ -1,3 +1,4 @@
+import { isHostSourceKind } from "../host-source-kinds.js";
 import { formatPackageDeclaration } from "./package-declaration.js";
 import type {
   DestinationEntry,
@@ -149,11 +150,17 @@ function formatSource(source: ManifestSource): string {
       ? source.url.slice("git+".length)
       : source.url;
     parts.push(`git: "${url}"`);
+  } else if (isHostSourceKind(source.kind)) {
+    parts.push(`${source.kind}: "${source.url}"`);
   } else {
     parts.push(`"${source.url}"`);
   }
   if (source.subdir) {
-    parts.push(`distribution: "${source.subdir}"`);
+    if (isHostSourceKind(source.kind)) {
+      parts.push(`subdir: "${source.subdir}"`);
+    } else {
+      parts.push(`distribution: "${source.subdir}"`);
+    }
   }
   if (source.tag) {
     parts.push(`tag: "${source.tag}"`);

@@ -160,6 +160,30 @@ RSpec.describe "Pray parser" do
     expect(manifest.sources.first.url).to eq("git+https://github.com/amkisko/prayers")
   end
 
+  it "parses host package source keywords" do
+    manifest = Pray.parse_manifest(<<~PRAYFILE)
+      prayfile "1"
+      source "kisko", gem: "kisko-guidance"
+      source "acme", npm: "@acme/agent-rules", subdir: "guidance"
+      source "ops", crate: "acme-pray-ops"
+      source "team", hex: "acme_guidance"
+      source "ml", pypi: "acme-agent-rules"
+    PRAYFILE
+
+    expect(manifest.sources.map(&:kind)).to eq(%w[gem npm crate hex pypi])
+    expect(manifest.sources[0].url).to eq("kisko-guidance")
+    expect(manifest.sources[1].subdir).to eq("guidance")
+  end
+
+  it "rejects host source combined with path" do
+    expect do
+      Pray.parse_manifest(<<~PRAYFILE)
+        prayfile "1"
+        source "kisko", gem: "kisko-guidance", path: "prayers"
+      PRAYFILE
+    end.to raise_error(Pray::Error, /cannot combine/)
+  end
+
   it "parses git source subdir keyword" do
     manifest = Pray.parse_manifest(<<~PRAYFILE)
       prayfile "1"
@@ -528,5 +552,18 @@ RSpec.describe "Pray parser" do
     PRAYFILE
     expect(manifest.packages.map(&:name)).to include("project", "notes")
     expect(manifest.local.map(&:path)).to include(".agents/project.md")
+  end
+
+  it "rejects invalid host sources" do
+    [
+      'source "rules", "https://registry.7c3e9a1b", npm: "guidance"',
+      'source "rules", npm: "guidance", subdir: ""',
+      'source "rules", npm: "guidance", subdir: "C:guidance"',
+      'source "rules", npm: "@acme"',
+      'source "rules", pypi: ""',
+      'source "rules", gem: :guidance'
+    ].each do |declaration|
+      expect { Pray.parse_manifest(%(prayfile "1"\n#{declaration})) }.to raise_error(Pray::Error)
+    end
   end
 end

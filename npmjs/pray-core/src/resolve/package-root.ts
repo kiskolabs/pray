@@ -7,6 +7,11 @@ import {
   localGitSourceRoot,
   resolveDistributionRoot,
 } from "../git/sources.js";
+import {
+  DEFAULT_HOST_PRAYERS_SUBDIR,
+  isHostRelativePath,
+  isHostSourceKind,
+} from "../host-source-kinds.js";
 import { isLocalSourceUrl } from "../http/client.js";
 import { pathSourcePackageDirectory } from "../local-prayer.js";
 import type { Lockfile } from "../lockfile/types.js";
@@ -19,6 +24,7 @@ import { localRegistryRoot } from "../registry/local-root.js";
 import { declaredSourceDirectory } from "../source-path.js";
 import { lockfilePreferredVersion, type ResolveOptions } from "./context.js";
 import { annotateMissingGitCatalog } from "./git-refresh.js";
+import type { HostSourceSet } from "./host-sources.js";
 import { impliedSourceName } from "./implied-source.js";
 import { resolveTarballPackageRoot } from "./tarball.js";
 
@@ -26,6 +32,7 @@ export { impliedSourceName } from "./implied-source.js";
 
 export interface PackageRootResolution {
   root: string;
+  artifact?: string;
   signerFingerprint?: string;
   registryLatestVersion?: string;
 }
@@ -34,6 +41,7 @@ export async function resolvePackageRoot(
   projectRoot: string,
   sources: Map<string, ManifestSource>,
   gitSources: GitSourceSet,
+  hostSources: HostSourceSet,
   declaration: ManifestPackage,
   lockfile: Lockfile | undefined,
   options: ResolveOptions,
@@ -84,6 +92,26 @@ export async function resolvePackageRoot(
         root: declaredSourceDirectory(
           projectRoot,
           join(source.url, directory),
+          "package directory",
+        ),
+      };
+    }
+
+    if (isHostSourceKind(source.kind)) {
+      const prayersRoot = hostSources.prayersRoot(source);
+      const directory = pathSourcePackageDirectory(
+        sourceName,
+        declaration.name,
+      );
+      if (directory === "." || !isHostRelativePath(directory)) {
+        throw PrayError.resolution("invalid host prayer package name");
+      }
+      const subdir = source.subdir ?? DEFAULT_HOST_PRAYERS_SUBDIR;
+      return {
+        artifact: `host:${source.kind}:${source.url}/${subdir}/${directory}`,
+        root: declaredSourceDirectory(
+          prayersRoot,
+          directory,
           "package directory",
         ),
       };

@@ -10,7 +10,6 @@ use crate::package_upstream::{try_merge_content_files, LockedUpstream};
 use crate::resolve_context::ResolveOptions;
 use crate::resolve_git_sources::prepare_git_sources;
 use crate::PrayResult;
-use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PathUpstreamConflict {
@@ -34,21 +33,24 @@ pub fn plan_path_upstream_conflicts(
         previous,
         options,
     )?;
+    let host_sources =
+        crate::resolve_host_sources::HostSourceSet::new(&project.project_root, options);
     let sources = source_map(&project.manifest.sources);
+    let resolution_context = UpstreamResolutionContext::new(
+        &project.project_root,
+        &sources,
+        &git_sources,
+        &host_sources,
+        &user_config,
+        previous,
+        options,
+    );
     let mut conflicts = Vec::new();
     for package in &project.packages {
         if selected.is_some_and(|name| name != package.declaration.name) {
             continue;
         }
-        if let Some(conflict) = plan_one_path_upstream_conflict(
-            project,
-            package,
-            previous,
-            &sources,
-            &git_sources,
-            &user_config,
-            options,
-        )? {
+        if let Some(conflict) = plan_one_path_upstream_conflict(package, &resolution_context)? {
             conflicts.push(conflict);
         }
     }
@@ -56,13 +58,8 @@ pub fn plan_path_upstream_conflicts(
 }
 
 fn plan_one_path_upstream_conflict(
-    project: &ResolvedProject,
     package: &ResolvedPackage,
-    previous: Option<&Lockfile>,
-    sources: &BTreeMap<String, crate::manifest::ManifestSource>,
-    git_sources: &crate::resolve_git_sources::GitSourceSet,
-    user_config: &crate::config::PrayConfig,
-    options: &ResolveOptions,
+    resolution_context: &UpstreamResolutionContext<'_>,
 ) -> PrayResult<Option<PathUpstreamConflict>> {
     let Some(new_upstream) = &package.upstream else {
         return Ok(None);
@@ -71,7 +68,7 @@ fn plan_one_path_upstream_conflict(
         return Ok(None);
     }
     let local_content = local_content_for_refresh(&package.root, &package.spec)?;
-    let old_upstream = previous.and_then(|lockfile| {
+    let old_upstream = resolution_context.lockfile.and_then(|lockfile| {
         lockfile
             .package
             .iter()
@@ -89,14 +86,6 @@ fn plan_one_path_upstream_conflict(
     {
         return Ok(None);
     }
-    let resolution_context = UpstreamResolutionContext::new(
-        &project.project_root,
-        sources,
-        git_sources,
-        user_config,
-        previous,
-        options,
-    );
     let old_package = resolution_context.resolve(
         &old_upstream.name,
         &format!("= {}", old_upstream.version),

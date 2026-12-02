@@ -13,6 +13,7 @@ module Pray
         refresh: options.refresh || options.refresh_source_revisions,
         offline: options.offline
       )
+      host_sources = HostSourceSet.new(project.project_root, options)
       sources = Resolve.source_map(project.manifest.sources)
       lines = []
       project.packages.each do |package|
@@ -21,7 +22,7 @@ module Pray
 
         upstream = package.upstream
         resolved = resolve_named(
-          project.project_root, sources, git_sources, user_config, previous, options,
+          project.project_root, sources, git_sources, host_sources, user_config, previous, options,
           upstream.name, "= #{upstream.version}", upstream.source
         )
         upstream_content = content_file_bytes(resolved.root, resolved.spec)

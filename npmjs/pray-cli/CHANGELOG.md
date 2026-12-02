@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.27.0 (2026-12-02)
+
+- Let `pray install` use prayers from installed RubyGems, npm, Cargo, Hex, and PyPI packages declared in Prayfile (RFC 0122, experimental).
+
 ## 1.26.3 (2026-11-12)
 
 - Allow `pray install` to refresh the lock when a managed span already matches the fresh render but the lock ideal is stale. Keep failing when the on-disk body matches neither, and name move-aside recovery instead of a force flag.

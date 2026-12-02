@@ -36,11 +36,14 @@ pub fn plan_path_upstream_latest_constraints(
         previous,
         options,
     )?;
+    let host_sources =
+        crate::resolve_host_sources::HostSourceSet::new(&project.project_root, options);
     let sources = source_map(&project.manifest.sources);
     let context = UpstreamResolutionContext::new(
         &project.project_root,
         &sources,
         &git_sources,
+        &host_sources,
         &user_config,
         previous,
         options,

@@ -14,17 +14,25 @@ pub(super) fn parse_source(rest: &str) -> PrayResult<ManifestSource> {
             message: "source requires a name".to_string(),
         });
     }
-    if values.len() < 2 && !keywords.contains_key("path") && !keywords.contains_key("git") {
+    let host_keyword = super::host_source::host_keyword_in(&keywords);
+    if values.len() < 2
+        && !keywords.contains_key("path")
+        && !keywords.contains_key("git")
+        && host_keyword.is_none()
+    {
         return Err(PrayError::Parse {
             kind: "manifest",
-            message: "source requires a name and url, path:, or git:".to_string(),
+            message: "source requires a name and url, path:, git:, or a host package keyword"
+                .to_string(),
         });
     }
     let name = string_from_value(values.first().ok_or_else(|| PrayError::Parse {
         kind: "manifest",
         message: "source missing name".to_string(),
     })?)?;
-    let (kind, url) = if let Some(path) = keywords.get("path") {
+    let (kind, url) = if let Some(manager) = host_keyword {
+        super::host_source::parse_host_kind_and_url(&keywords, manager, values.len() > 1)?
+    } else if let Some(path) = keywords.get("path") {
         ("path".to_string(), string_from_value(path)?)
     } else if let Some(git) = keywords.get("git") {
         let mut url = string_from_value(git)?;
@@ -51,6 +59,7 @@ pub(super) fn parse_source(rest: &str) -> PrayResult<ManifestSource> {
         .or_else(|| keywords.get("distribution"))
         .map(string_from_value)
         .transpose()?;
+    super::host_source::validate_parsed_host_subdir(&kind, &subdir)?;
     let rev = keywords.get("rev").map(string_from_value).transpose()?;
     let tag = keywords.get("tag").map(string_from_value).transpose()?;
     Ok(ManifestSource {

@@ -1,3 +1,4 @@
+import type { HostPackageLocation } from "../host-source-kinds.js";
 import type { Lockfile } from "../lockfile/types.js";
 
 export interface ResolveOptions {
@@ -6,6 +7,8 @@ export interface ResolveOptions {
   ignoreLockedVersions: boolean;
   unlockedPackages: Set<string>;
   environment?: string;
+  /** Host package install roots keyed by `${kind}\0${packageName}`. */
+  hostPackages?: Map<string, HostPackageLocation>;
 }
 
 /** Default {@link ResolveOptions} for online, lockfile-respecting resolve. */
@@ -14,6 +17,7 @@ export const defaultResolveOptions = (): ResolveOptions => ({
   refreshSourceRevisions: false,
   ignoreLockedVersions: false,
   unlockedPackages: new Set(),
+  hostPackages: new Map(),
 });
 
 export function lockfilePreferredVersion(

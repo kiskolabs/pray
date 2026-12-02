@@ -1,5 +1,6 @@
 use crate::lockfile::Lockfile;
-use std::collections::BTreeSet;
+use crate::source_root_locator::HostPackageLocation;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ResolveOptions {
@@ -13,6 +14,8 @@ pub struct ResolveOptions {
     pub fail_on_yanked: bool,
     /// Selected render environment; does not change package resolution.
     pub environment: Option<String>,
+    /// Host package install roots keyed by (kind, package name). Used by tests and embedders.
+    pub host_packages: BTreeMap<(String, String), HostPackageLocation>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

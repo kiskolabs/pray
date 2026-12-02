@@ -23,6 +23,7 @@ spec/pray/git_materialize_recovery_spec.rb
 spec/pray/git_pinned_fetch_spec.rb
 spec/pray/git_refresh_spec.rb
 spec/pray/git_sources_spec.rb
+spec/pray/host_package_sources_spec.rb
 spec/pray/http_body_spec.rb
 spec/pray/install_git_global_cache_spec.rb
 spec/pray/install_spec.rb

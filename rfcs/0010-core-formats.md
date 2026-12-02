@@ -231,11 +231,15 @@ source "default", "https://agents.example.com"
 source "sample", "git+ssh://git@example.com/agent-index.git"
 source "team", "pray+ssh://pray@prayers.internal"
 source "local", path: "../agent-packages"
+source "kisko", gem: "kisko-guidance"
+source "acme", npm: "@acme/agent-rules"
 ```
 
 Source names must be unique.
 
-Supported source kinds: `registry`, `static_index`, `git`, `path`, `tarball`, `oci`, `pray_ssh`
+Supported source kinds: `registry`, `static_index`, `git`, `path`, `tarball`, `oci`, `pray_ssh`, `gem`, `npm`, `crate`, `hex`, `pypi`
+
+Host package sources (`gem`, `npm`, `crate`, `hex`, `pypi`) and optional `subdir:` are defined in RFC 0122.
 
 #### target
 

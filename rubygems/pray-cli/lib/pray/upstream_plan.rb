@@ -22,13 +22,14 @@ module Pray
         refresh: options.refresh || options.refresh_source_revisions,
         offline: options.offline
       )
+      host_sources = HostSourceSet.new(project.project_root, options)
       sources = Resolve.source_map(project.manifest.sources)
       conflicts = []
       project.packages.each do |package|
         next if selected && package.declaration.name != selected
 
         conflict = plan_one_path_upstream_conflict(
-          project, package, previous, sources, git_sources, user_config, options
+          project, package, previous, sources, git_sources, host_sources, user_config, options
         )
         conflicts << conflict if conflict
       end
@@ -52,7 +53,7 @@ module Pray
       raise Error.resolution(messages.join("\n"))
     end
 
-    def plan_one_path_upstream_conflict(project, package, previous, sources, git_sources, user_config, options)
+    def plan_one_path_upstream_conflict(project, package, previous, sources, git_sources, host_sources, user_config, options)
       new_upstream = package.upstream
       return nil unless new_upstream && package.declaration.path
 
@@ -64,7 +65,7 @@ module Pray
       return nil if old_upstream.version == new_upstream.version && old_upstream.tree_hash == new_upstream.tree_hash
 
       old_package, new_package = resolve_upstream_pair(
-        project, previous, sources, git_sources, user_config, options, old_upstream, new_upstream
+        project, previous, sources, git_sources, host_sources, user_config, options, old_upstream, new_upstream
       )
       old_content = content_file_bytes(old_package.root, old_package.spec)
       new_content = content_file_bytes(new_package.root, new_package.spec)

@@ -18,12 +18,15 @@ module Pray
         refresh: options.refresh || options.refresh_source_revisions,
         offline: options.offline
       )
+      host_sources = HostSourceSet.new(project.project_root, options)
       sources = Resolve.source_map(project.manifest.sources)
       plans = []
       project.packages.each do |package|
         next if selected && package.declaration.name != selected
 
-        plan = plan_one_path_upstream(project, package, sources, git_sources, user_config, previous, options)
+        plan = plan_one_path_upstream(
+          project, package, sources, git_sources, host_sources, user_config, previous, options
+        )
         plans << plan if plan
       end
       plans
@@ -52,7 +55,7 @@ module Pray
       derived
     end
 
-    def plan_one_path_upstream(project, package, sources, git_sources, user_config, lockfile, options)
+    def plan_one_path_upstream(project, package, sources, git_sources, host_sources, user_config, lockfile, options)
       upstream = package.spec.upstream
       return unless upstream && package.declaration.path
 
@@ -61,6 +64,7 @@ module Pray
         project.project_root,
         sources,
         git_sources,
+        host_sources,
         user_config,
         ManifestPackage.new(name: upstream.name, constraint: "*", source: source),
         lockfile,

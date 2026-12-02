@@ -4,6 +4,10 @@ use crate::manifest::{ManifestPackage, ManifestSource};
 use crate::registry::{resolve_local_registry_package_root, resolve_registry_package_root};
 use crate::resolve_context::{PackageResolutionContext, ResolveOptions};
 use crate::resolve_git_sources::{resolve_git_package_root, GitSourceSet};
+use crate::resolve_host_sources::HostSourceSet;
+use crate::source_root_locator::{
+    is_host_source_kind, validate_host_subdir, DEFAULT_HOST_PRAYERS_SUBDIR,
+};
 use crate::{PrayError, PrayResult};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,14 +15,17 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone)]
 pub(crate) struct PackageRootResolution {
     pub root: PathBuf,
+    pub artifact: Option<String>,
     pub signer_fingerprint: Option<String>,
     pub registry_latest_version: Option<String>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_package_root(
     project_root: &Path,
     sources: &BTreeMap<String, ManifestSource>,
     git_sources: &GitSourceSet,
+    host_sources: &HostSourceSet<'_>,
     user_config: &crate::config::PrayConfig,
     declaration: &ManifestPackage,
     lockfile: Option<&Lockfile>,
@@ -31,6 +38,7 @@ pub(crate) fn resolve_package_root(
                 local_path,
                 "package directory",
             )?,
+            artifact: None,
             signer_fingerprint: None,
             registry_latest_version: None,
         });
@@ -38,6 +46,7 @@ pub(crate) fn resolve_package_root(
     if let Some(path) = &declaration.path {
         return Ok(PackageRootResolution {
             root: crate::source_path::declared_directory(project_root, path, "package directory")?,
+            artifact: None,
             signer_fingerprint: None,
             registry_latest_version: None,
         });
@@ -49,6 +58,7 @@ pub(crate) fn resolve_package_root(
                 tarball,
                 options,
             )?,
+            artifact: None,
             signer_fingerprint: None,
             registry_latest_version: None,
         });
@@ -70,6 +80,7 @@ pub(crate) fn resolve_package_root(
             )?;
             return Ok(PackageRootResolution {
                 root: resolved.root,
+                artifact: None,
                 signer_fingerprint: resolved.signer_fingerprint,
                 registry_latest_version: resolved.registry_latest_version,
             });
@@ -83,6 +94,31 @@ pub(crate) fn resolve_package_root(
                     &path.to_string_lossy(),
                     "package directory",
                 )?,
+                artifact: None,
+                signer_fingerprint: None,
+                registry_latest_version: None,
+            });
+        }
+        if is_host_source_kind(&source.kind) {
+            let prayers_root = host_sources.prayers_root(source)?;
+            let directory = path_source_package_directory(&source_name, &declaration.name);
+            if directory == "." || validate_host_subdir(&directory).is_err() {
+                return Err(PrayError::Resolution(
+                    "invalid host prayer package name".into(),
+                ));
+            }
+            let subdir = source
+                .subdir
+                .as_deref()
+                .unwrap_or(DEFAULT_HOST_PRAYERS_SUBDIR);
+            let artifact = format!("host:{}:{}/{subdir}/{directory}", source.kind, source.url);
+            return Ok(PackageRootResolution {
+                root: crate::source_path::declared_directory(
+                    &prayers_root,
+                    &directory,
+                    "package directory",
+                )?,
+                artifact: Some(artifact),
                 signer_fingerprint: None,
                 registry_latest_version: None,
             });
@@ -92,6 +128,7 @@ pub(crate) fn resolve_package_root(
                 resolve_registry_package_root(project_root, &source.url, declaration, &context)?;
             return Ok(PackageRootResolution {
                 root: resolved.root,
+                artifact: None,
                 signer_fingerprint: resolved.signer_fingerprint,
                 registry_latest_version: resolved.registry_latest_version,
             });
@@ -107,6 +144,7 @@ pub(crate) fn resolve_package_root(
             )?;
             return Ok(PackageRootResolution {
                 root: resolved.root,
+                artifact: None,
                 signer_fingerprint: resolved.signer_fingerprint,
                 registry_latest_version: resolved.registry_latest_version,
             });
@@ -124,6 +162,7 @@ pub(crate) fn resolve_package_root(
     let slug = declaration.name.replace('/', "-");
     Ok(PackageRootResolution {
         root: project_root.join(slug),
+        artifact: None,
         signer_fingerprint: None,
         registry_latest_version: None,
     })

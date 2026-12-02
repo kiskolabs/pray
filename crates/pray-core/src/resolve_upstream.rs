@@ -52,21 +52,24 @@ pub fn apply_path_upstream_refreshes(
         previous,
         options,
     )?;
+    let host_sources =
+        crate::resolve_host_sources::HostSourceSet::new(&project.project_root, options);
     let sources = source_map(&project.manifest.sources);
+    let resolution_context = UpstreamResolutionContext::new(
+        &project.project_root,
+        &sources,
+        &git_sources,
+        &host_sources,
+        &user_config,
+        previous,
+        options,
+    );
     let mut changed = false;
     for package in &project.packages {
         if selected.is_some_and(|name| name != package.declaration.name) {
             continue;
         }
-        if apply_one_path_upstream(
-            project,
-            package,
-            previous,
-            &sources,
-            &git_sources,
-            &user_config,
-            options,
-        )? {
+        if apply_one_path_upstream(package, &resolution_context)? {
             changed = true;
         }
     }
@@ -74,13 +77,8 @@ pub fn apply_path_upstream_refreshes(
 }
 
 fn apply_one_path_upstream(
-    project: &ResolvedProject,
     package: &ResolvedPackage,
-    previous: Option<&Lockfile>,
-    sources: &BTreeMap<String, crate::manifest::ManifestSource>,
-    git_sources: &crate::resolve_git_sources::GitSourceSet,
-    user_config: &crate::config::PrayConfig,
-    options: &ResolveOptions,
+    resolution_context: &UpstreamResolutionContext<'_>,
 ) -> PrayResult<bool> {
     let Some(new_upstream) = &package.upstream else {
         return Ok(false);
@@ -89,15 +87,7 @@ fn apply_one_path_upstream(
         return Ok(false);
     }
     let local_content = local_content_for_refresh(&package.root, &package.spec)?;
-    let resolution_context = UpstreamResolutionContext::new(
-        &project.project_root,
-        sources,
-        git_sources,
-        user_config,
-        previous,
-        options,
-    );
-    let old_upstream = previous.and_then(|lockfile| {
+    let old_upstream = resolution_context.lockfile.and_then(|lockfile| {
         lockfile
             .package
             .iter()
@@ -105,7 +95,7 @@ fn apply_one_path_upstream(
             .and_then(|entry| entry.upstream.clone())
     });
     if should_materialize_empty_fork(&local_content, &package.spec, old_upstream.is_some()) {
-        return materialize_empty_path_fork(package, new_upstream, &resolution_context);
+        return materialize_empty_path_fork(package, new_upstream, resolution_context);
     }
     let Some(old_upstream) = old_upstream else {
         return Ok(false);

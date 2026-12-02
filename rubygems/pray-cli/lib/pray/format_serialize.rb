@@ -105,10 +105,18 @@ module Pray
       when "git"
         url = source.url.delete_prefix("git+")
         parts << %(git: "#{url}")
+      when *SourceRootLocator::HOST_SOURCE_KINDS
+        parts << %(#{source.kind}: "#{source.url}")
       else
         parts << %("#{source.url}")
       end
-      parts << %(distribution: "#{source.subdir}") if source.subdir
+      if source.subdir
+        parts << if SourceRootLocator.host_source_kind?(source.kind)
+          %(subdir: "#{source.subdir}")
+        else
+          %(distribution: "#{source.subdir}")
+        end
+      end
       parts << %(tag: "#{source.tag}") if source.tag
       parts << %(rev: "#{source.rev}") if source.rev
       parts.join(", ")

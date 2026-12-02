@@ -144,10 +144,17 @@ fn format_source(source: &ManifestSource) -> String {
             let url = source.url.strip_prefix("git+").unwrap_or(&source.url);
             parts.push(format!("git: \"{url}\""));
         }
+        kind if crate::source_root_locator::is_host_source_kind(kind) => {
+            parts.push(format!("{kind}: \"{}\"", source.url));
+        }
         _ => parts.push(format!("\"{}\"", source.url)),
     }
     if let Some(subdir) = &source.subdir {
-        parts.push(format!("distribution: \"{subdir}\""));
+        if crate::source_root_locator::is_host_source_kind(&source.kind) {
+            parts.push(format!("subdir: \"{subdir}\""));
+        } else {
+            parts.push(format!("distribution: \"{subdir}\""));
+        }
     }
     if let Some(tag) = &source.tag {
         parts.push(format!("tag: \"{tag}\""));

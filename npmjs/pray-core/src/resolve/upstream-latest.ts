@@ -9,6 +9,7 @@ import { parsePackageSpec } from "../package-spec/index.js";
 import { renderPackageSpec } from "../package-spec/render.js";
 import { writeProjectFile } from "../transaction/index.js";
 import type { ResolveOptions } from "./context.js";
+import { HostSourceSet } from "./host-sources.js";
 import { impliedSourceName } from "./package-root.js";
 import { resolvePackage } from "./project.js";
 import { sourceMap } from "./source-map.js";
@@ -36,6 +37,7 @@ export async function planPathUpstreamLatestConstraints(
     options.refreshSourceRevisions,
     options.offline,
   );
+  const hostSources = new HostSourceSet(project.projectRoot, options);
   const sources = sourceMap(project.manifest.sources);
   const plans: PathUpstreamLatestConstraint[] = [];
   for (const packageEntry of project.packages) {
@@ -47,6 +49,7 @@ export async function planPathUpstreamLatestConstraints(
       packageEntry,
       sources,
       gitSources,
+      hostSources,
       previous,
       options,
     );
@@ -81,6 +84,7 @@ async function planOnePathUpstream(
   packageEntry: ResolvedPackage,
   sources: Map<string, import("../manifest/types.js").ManifestSource>,
   gitSources: ReturnType<typeof prepareGitSources>,
+  hostSources: HostSourceSet,
   lockfile: Lockfile | undefined,
   options: ResolveOptions,
 ): Promise<PathUpstreamLatestConstraint | undefined> {
@@ -96,6 +100,7 @@ async function planOnePathUpstream(
     project.projectRoot,
     sources,
     gitSources,
+    hostSources,
     namedPackage(upstream.name, "*", source),
     lockfile,
     options,

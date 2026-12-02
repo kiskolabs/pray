@@ -4,6 +4,7 @@ import type { LockedUpstream, Lockfile } from "../lockfile/types.js";
 import type { ManifestPackage, ManifestSource } from "../manifest/types.js";
 import { printlnStdout } from "../output.js";
 import type { ResolveOptions } from "./context.js";
+import { HostSourceSet } from "./host-sources.js";
 import { resolvePackage } from "./project.js";
 import { sourceMap } from "./source-map.js";
 import type { ResolvedPackage, ResolvedProject } from "./types.js";
@@ -35,6 +36,7 @@ export async function planPathUpstreamConflicts(
     options.refreshSourceRevisions,
     options.offline,
   );
+  const hostSources = new HostSourceSet(project.projectRoot, options);
   const sources = sourceMap(project.manifest.sources);
   const conflicts: PathUpstreamConflict[] = [];
   for (const packageEntry of project.packages) {
@@ -47,6 +49,7 @@ export async function planPathUpstreamConflicts(
       previous,
       sources,
       gitSources,
+      hostSources,
       options,
     );
     if (conflict) {
@@ -95,6 +98,7 @@ async function planOnePathUpstreamConflict(
   previous: Lockfile | undefined,
   sources: Map<string, ManifestSource>,
   gitSources: ReturnType<typeof prepareGitSources>,
+  hostSources: HostSourceSet,
   options: ResolveOptions,
 ): Promise<PathUpstreamConflict | undefined> {
   const newUpstream = packageEntry.upstream;
@@ -124,6 +128,7 @@ async function planOnePathUpstreamConflict(
     project.projectRoot,
     sources,
     gitSources,
+    hostSources,
     previous,
     options,
     oldUpstream.name,
@@ -142,6 +147,7 @@ async function planOnePathUpstreamConflict(
     project.projectRoot,
     sources,
     gitSources,
+    hostSources,
     previous,
     options,
     newUpstream.name,
@@ -167,6 +173,7 @@ function resolveNamed(
   projectRoot: string,
   sources: Map<string, ManifestSource>,
   gitSources: ReturnType<typeof prepareGitSources>,
+  hostSources: HostSourceSet,
   lockfile: Lockfile | undefined,
   options: ResolveOptions,
   name: string,
@@ -189,6 +196,7 @@ function resolveNamed(
     projectRoot,
     sources,
     gitSources,
+    hostSources,
     declaration,
     lockfile,
     options,

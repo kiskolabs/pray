@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 mod blocks;
 mod call;
 mod decls;
+mod host_source;
 mod policy;
 mod publish;
 
