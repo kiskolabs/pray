@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Run `pray --rm` with a temporary copy of persistent trust state.
+- Import Git signer keys after confirmation with `--trust`. Add `--global` to use the default trust policy.
+
 ## 1.27.0 (2026-12-02)
 
 - Let `pray install` use prayers from installed RubyGems, npm, Cargo, Hex, and PyPI packages declared in Prayfile (RFC 0122, experimental).

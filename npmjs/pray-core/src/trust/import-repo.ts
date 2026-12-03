@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
+import { devNull } from "node:os";
 import { PrayError } from "../errors.js";
 import { gitEnvironment } from "../git/environment.js";
 import { gitSourceCachedRepository } from "../git/lookup.js";
 import {
   appendMissingKeys,
   mutableRuleForMatchPrefix,
-  normalizeKey,
 } from "./policy-helpers.js";
 import { loadTrustPolicy, saveTrustPolicy } from "./store.js";
 
@@ -33,30 +33,37 @@ export function importSigningKeysFromRepository(
   return result.added;
 }
 
-function repositorySigningKeys(repository: string): string[] {
-  const keys: string[] = [];
-  for (const format of ["%GK", "%GF"] as const) {
-    const value = gitLogFormat(repository, format);
-    if (!value) {
-      continue;
-    }
-    const normalized = normalizeKey(value);
-    if (!keys.includes(normalized)) {
-      keys.push(normalized);
-    }
-  }
-  return keys;
-}
-
-function gitLogFormat(repository: string, format: string): string | undefined {
-  const result = spawnSync("git", ["log", "-1", `--format=${format}`], {
-    cwd: repository,
-    encoding: "utf8",
-    env: gitEnvironment(),
-  });
+export function repositorySigningKeys(
+  repository: string,
+  revision = "HEAD",
+): string[] {
+  const result = spawnSync(
+    "git",
+    [
+      "--no-replace-objects",
+      "-c",
+      `gpg.ssh.allowedSignersFile=${devNull}`,
+      "log",
+      "-1",
+      "--no-show-signature",
+      "--format=%G?%n%GF%n%GK",
+      "--end-of-options",
+      revision,
+      "--",
+    ],
+    {
+      cwd: repository,
+      encoding: "utf8",
+      env: gitEnvironment(),
+      stdio: ["ignore", "pipe", "ignore"],
+    },
+  );
   if (result.status !== 0) {
-    return undefined;
+    return [];
   }
-  const value = (result.stdout ?? "").trim();
-  return value.length > 0 ? value : undefined;
+  const [signature, ...keys] = result.stdout.trim().split("\n");
+  if (signature !== "G" && signature !== "U") {
+    return [];
+  }
+  return [...new Set(keys.map((key) => key.trim()).filter(Boolean))];
 }

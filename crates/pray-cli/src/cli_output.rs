@@ -21,37 +21,34 @@ pub(crate) fn extract_global_flags(arguments: Vec<String>) -> (GlobalFlags, Vec<
         quiet: false,
         verbose: 0,
     };
-    let filtered = arguments
-        .into_iter()
-        .filter(|argument| match argument.as_str() {
-            "--rm" => {
-                flags.ephemeral = true;
-                false
+    let mut filtered = Vec::new();
+    let mut arguments = arguments.into_iter();
+    let mut command_start = 0;
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--path" | "--file-path" | "--env" | "--environment"
+                if filtered.len() == command_start =>
+            {
+                filtered.push(argument);
+                filtered.extend(arguments.next());
+                command_start = filtered.len();
             }
-            "--trust" => {
-                flags.trust_import = true;
-                false
-            }
-            "--global" => {
+            "--rm" => flags.ephemeral = true,
+            "--trust" => flags.trust_import = true,
+            "--global" if !is_trust_list(&filtered[command_start..]) => {
                 flags.trust_global = true;
-                false
             }
-            "--no-input" => {
-                flags.no_input = true;
-                false
-            }
-            "--quiet" | "-q" => {
-                flags.quiet = true;
-                false
-            }
-            "--verbose" | "-v" => {
-                flags.verbose += 1;
-                false
-            }
-            _ => true,
-        })
-        .collect();
+            "--no-input" => flags.no_input = true,
+            "--quiet" | "-q" => flags.quiet = true,
+            "--verbose" | "-v" => flags.verbose += 1,
+            _ => filtered.push(argument),
+        }
+    }
     (flags, filtered)
+}
+
+fn is_trust_list(arguments: &[String]) -> bool {
+    matches!(arguments, [command, subcommand, ..] if command == "trust" && subcommand == "list")
 }
 
 pub(crate) fn configure(quiet: bool, verbose: u32) {

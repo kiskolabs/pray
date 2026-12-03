@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ask for confirmation before importing the signer of the selected Git revision into the client trust policy.
+
 ## 1.27.0 (2026-12-02)
 
 - Resolve prayers from installed RubyGems, npm, Cargo, Hex, and PyPI packages and record portable artifact references and reported host versions in the lockfile (RFC 0122, experimental).

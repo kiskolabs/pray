@@ -72,18 +72,15 @@ pub(crate) fn finalize_git_repository(
     catalog: PathBuf,
     revision: String,
 ) -> PrayResult<(PathBuf, String)> {
-    gate_git_source(
-        &effective_trust_home()?,
-        clone_url,
-        trust_repository,
-        Some(&revision),
-    )?;
+    let home = effective_trust_home()?;
+    gate_git_source(&home, clone_url, trust_repository, Some(&revision))?;
     if crate::client_trust::env_truthy("PRAY_TRUST_IMPORT") {
         let global_scope = crate::client_trust::env_truthy("PRAY_TRUST_GLOBAL");
-        crate::client_trust::prompt_import_signing_keys_for_source(
-            &effective_trust_home()?,
+        crate::client_trust::prompt_import_signing_keys_for_revision(
+            &home,
             clone_url,
             trust_repository,
+            &revision,
             global_scope,
         )?;
     }

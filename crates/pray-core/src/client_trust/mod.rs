@@ -1,3 +1,4 @@
+mod assessment;
 mod commands;
 mod enforce;
 mod feed;
@@ -29,5 +30,6 @@ pub use policy::{
     best_rule, load_policy, load_policy_or_default, normalize_key, save_policy, ClientTrustPolicy,
     ClientTrustRule,
 };
+pub(crate) use prompt::prompt_import_signing_keys_for_revision;
 pub use prompt::{prompt_import_signing_keys_for_source, prompt_untrusted_source_consent};
 pub use ssh_host::{gate_pray_ssh_host, gate_pray_ssh_publisher, gate_pray_ssh_publisher_optional};

@@ -13,6 +13,7 @@
  * @module
  */
 
+import { rmSync } from "node:fs";
 import { PrayError } from "pray-core/errors.js";
 import { configureOutput } from "pray-core/output.js";
 import {
@@ -20,37 +21,53 @@ import {
   setActiveInvocationContext,
 } from "pray-core/project-context/runtime.js";
 import { runTransaction } from "pray-core/transaction/index.js";
+import { prepareEphemeralHome } from "pray-core/trust/home.js";
 import { dispatchCommand } from "./dispatch.js";
+import { extractGlobalFlags } from "./global-flags.js";
 import { conciseHelpText, maybePrintHelp } from "./help.js";
 import { initializeInvocation, projectRoot } from "./invocation.js";
 import { unknownCommandMessage } from "./suggest.js";
 
+let lastInvocation: Promise<unknown> = Promise.resolve();
+
 /** Run the `pray` CLI with the given argv-style argument list; returns the process exit code. */
-export async function runCli(argumentsList: string[]): Promise<number> {
-  const previousContext = activeInvocationContext();
+export function runCli(argumentsList: string[]): Promise<number> {
+  // Invocation context and environment are shared by commands in this process.
+  const argumentsCopy = [...argumentsList];
+  const invocation = lastInvocation.then(() => run(argumentsCopy));
+  lastInvocation = invocation.catch(() => undefined);
+  return invocation;
+}
+
+async function run(argumentsList: string[]): Promise<number> {
   try {
-    const filteredArguments = [...argumentsList];
-    if (filteredArguments.includes("--no-input")) {
-      process.env.PRAY_NO_INPUT = "1";
-      while (true) {
-        const index = filteredArguments.indexOf("--no-input");
-        if (index < 0) {
-          break;
-        }
-        filteredArguments.splice(index, 1);
-      }
+    return await runWithInvocation(argumentsList);
+  } catch (error) {
+    if (error instanceof PrayError) {
+      process.stderr.write(`${error.toString()}\n`);
+      return error.exitCode();
     }
-    let quiet = false;
-    let verbose = 0;
-    for (let index = filteredArguments.length - 1; index >= 0; index -= 1) {
-      const argument = filteredArguments[index];
-      if (argument === "--quiet" || argument === "-q") {
-        quiet = true;
-        filteredArguments.splice(index, 1);
-      } else if (argument === "--verbose" || argument === "-v") {
-        verbose += 1;
-        filteredArguments.splice(index, 1);
-      }
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`${message}\n`);
+    return 1;
+  }
+}
+
+async function runWithInvocation(argumentsList: string[]): Promise<number> {
+  const previousContext = activeInvocationContext();
+  const previousEnvironment = new Map<string, string | undefined>();
+  let ephemeralHome: string | undefined;
+  try {
+    const {
+      remaining: filteredArguments,
+      environment,
+      ephemeral,
+      quiet,
+      verbose,
+    } = extractGlobalFlags(argumentsList);
+    for (const [name, value] of Object.entries(environment)) {
+      previousEnvironment.set(name, process.env[name]);
+      process.env[name] = value;
     }
     configureOutput(quiet, verbose);
 
@@ -76,6 +93,11 @@ export async function runCli(argumentsList: string[]): Promise<number> {
     }
 
     const [command, ...rest] = initializeInvocation(filteredArguments);
+    if (ephemeral) {
+      ephemeralHome = prepareEphemeralHome();
+      previousEnvironment.set("PRAY_HOME", process.env.PRAY_HOME);
+      process.env.PRAY_HOME = ephemeralHome;
+    }
     const execute = async (): Promise<number> => dispatchCommand(command, rest);
     return await ([
       "update",
@@ -90,15 +112,12 @@ export async function runCli(argumentsList: string[]): Promise<number> {
     !(command === "render" && rest.includes("--check"))
       ? runTransaction(projectRoot(), execute)
       : execute());
-  } catch (error) {
-    if (error instanceof PrayError) {
-      process.stderr.write(`${error.toString()}\n`);
-      return error.exitCode();
-    }
-    const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`${message}\n`);
-    return 1;
   } finally {
     setActiveInvocationContext(previousContext);
+    for (const [name, value] of previousEnvironment) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    if (ephemeralHome) rmSync(ephemeralHome, { recursive: true, force: true });
   }
 }

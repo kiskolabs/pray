@@ -22,7 +22,12 @@ pub fn gate_git_source(
     }
     enforce_source_trust(home, source_url, repository, revision)?;
     if load_policy(home)?.is_some() {
-        super::prompt::prompt_untrusted_source_consent(home, source_url, repository)?;
+        super::prompt::prompt_untrusted_source_consent_for_revision(
+            home,
+            source_url,
+            repository,
+            commit_ref(revision)?,
+        )?;
     }
     Ok(())
 }

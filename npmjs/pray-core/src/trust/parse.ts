@@ -47,6 +47,13 @@ function parseTrustRule(value: unknown, context: string): TrustRule {
       context,
     );
   }
+  if (record.require_signed_packages !== undefined) {
+    rule.require_signed_packages = requireBoolean(
+      record.require_signed_packages,
+      "require_signed_packages",
+      context,
+    );
+  }
   if (record.allowed_signing_keys !== undefined) {
     rule.allowed_signing_keys = requireStringArray(
       record.allowed_signing_keys,

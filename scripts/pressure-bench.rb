@@ -34,7 +34,11 @@ if self_test
     resources wall_ms=3.5 cpu_ms=2.25 peak_rss_bytes=4096000 iterations=50 warmup=5
   TEXT
   parsed = PressureBench.parse_compat_output(sample)
-  abort("self-test parse failed") unless parsed["resolve_p95_us"] == 100_584.04
+  expected_stages = {
+    "parse_p95_us" => 9.5, "resolve_p95_us" => 100_584.04,
+    "render_p95_us" => 20.0, "lock_p95_us" => 4714.04
+  }
+  abort("self-test stage separation failed") unless parsed.slice(*expected_stages.keys) == expected_stages
   abort("self-test digest failed") unless parsed["output_sha256"] == "sha256:abc"
   summary = PressureBench.summarize([parsed, parsed.merge("wall_ms" => 4.5)])
   abort("self-test median failed") unless summary["wall_ms"]["median"] == 4.0
@@ -47,6 +51,8 @@ if self_test
   puts "pressure-bench self-test ok"
   exit 0
 end
+
+abort("gate, propose, and write require at least three samples per load") if (gate || propose || write) && SAMPLES < 3
 
 COMPAT = {
   "rust" => ->(env) {

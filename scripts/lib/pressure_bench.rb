@@ -3,7 +3,11 @@
 require "json"
 
 module PressureBench
-  SAMPLE_KEYS = %w[wall_ms cpu_ms peak_rss_bytes resolve_p95_us].freeze
+  STAGES = %w[parse resolve render lock].freeze
+  SAMPLE_KEYS = [
+    "wall_ms", "cpu_ms", "peak_rss_bytes", "input_bytes", "output_bytes",
+    *STAGES.map { |stage| "#{stage}_p95_us" }
+  ].freeze
   DEFAULT_IMPLS = %w[rust ruby npm].freeze
 
   module_function
@@ -25,18 +29,15 @@ module PressureBench
   def parse_compat_output(text)
     # Ruby /m makes "." match newlines; keep each series on one physical line.
     resources = parse_fields(text[/^resources ([^\n]+)/m, 1])
-    resolve = parse_fields(text[/^resolve ([^\n]+)/m, 1])
     fixture = parse_fields(text[/^fixture ([^\n]+)/m, 1])
     raise "missing resources line" if resources.empty?
-    raise "missing resolve line" if resolve.empty?
 
-    {
-      "wall_ms" => resources.fetch("wall_ms"),
-      "cpu_ms" => resources.fetch("cpu_ms"),
-      "peak_rss_bytes" => resources.fetch("peak_rss_bytes"),
-      "resolve_p95_us" => resolve.fetch("p95_us"),
-      "output_sha256" => fixture["output_sha256"]
-    }
+    stages = STAGES.to_h do |stage|
+      fields = parse_fields(text[/^#{stage} ([^\n]+)/, 1])
+      ["#{stage}_p95_us", fields.fetch("p95_us")]
+    end
+    resources.slice("wall_ms", "cpu_ms", "peak_rss_bytes")
+      .merge(fixture.slice("input_bytes", "output_bytes", "output_sha256"), stages)
   end
 
   def median(values)

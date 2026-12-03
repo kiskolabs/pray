@@ -1,3 +1,5 @@
+import { envTruthy } from "../terminal.js";
+import { promptImportSigningKeys } from "../trust/prompt.js";
 import { quarantineLegacyProjectGitCheckouts } from "./legacy.js";
 import { materializeCatalogTree } from "./materialize.js";
 import { gitSourceCacheDirectory } from "./paths.js";
@@ -20,6 +22,9 @@ export function ensureGitRepository(
     offline,
     projectRoot,
   );
+  if (envTruthy("PRAY_TRUST_IMPORT")) {
+    promptImportSigningKeys(cloneUrl, db, revision);
+  }
   quarantineLegacyProjectGitCheckouts(projectRoot, cloneUrl);
   const cacheDirectory = gitSourceCacheDirectory(
     projectRoot,

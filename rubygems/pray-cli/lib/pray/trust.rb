@@ -2,14 +2,15 @@
 
 require "perfect_toml"
 require "fileutils"
+require_relative "trust_home"
 
 module Pray
   TrustRule = Struct.new(
-    :match_prefix, :allow, :require_signed_commit,
+    :match_prefix, :allow, :require_signed_commit, :require_signed_packages,
     :allowed_signing_keys, :allowed_host_keys, :allowed_publishers
   ) do
     def initialize(
-      match_prefix: nil, allow: true, require_signed_commit: false,
+      match_prefix: nil, allow: true, require_signed_commit: false, require_signed_packages: false,
       allowed_signing_keys: [], allowed_host_keys: [], allowed_publishers: []
     )
       super
@@ -28,12 +29,8 @@ module Pray
     module_function
 
     def trust_home
-      return ENV["PRAY_HOME"] if ENV["PRAY_HOME"]
-
-      home = ENV["HOME"]
-      raise Error.manifest("HOME is not set; set PRAY_HOME to configure trust policy") unless home
-
-      File.join(home, ".pray")
+      path = ENV["PRAY_HOME"]
+      (path && !path.strip.empty?) ? path : TrustHome.persistent_home
     end
 
     def trust_policy_path(home = trust_home)
@@ -71,6 +68,7 @@ module Pray
         match_prefix: data["match_prefix"],
         allow: data.fetch("allow", true),
         require_signed_commit: data.fetch("require_signed_commit", false),
+        require_signed_packages: data.fetch("require_signed_packages", false),
         allowed_signing_keys: Array(data["allowed_signing_keys"]),
         allowed_host_keys: Array(data["allowed_host_keys"]),
         allowed_publishers: Array(data["allowed_publishers"])
@@ -156,6 +154,7 @@ module Pray
       [
         "allow = #{rule.allow}",
         "require_signed_commit = #{rule.require_signed_commit}",
+        "require_signed_packages = #{rule.require_signed_packages}",
         "allowed_signing_keys = #{toml_array(rule.allowed_signing_keys)}",
         "allowed_host_keys = #{toml_array(rule.allowed_host_keys)}",
         "allowed_publishers = #{toml_array(rule.allowed_publishers)}"

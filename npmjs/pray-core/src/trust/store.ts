@@ -1,13 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "smol-toml";
 import { PrayError } from "../errors.js";
+import { persistentPrayHome } from "./home.js";
 import { parseTrustPolicyValue } from "./parse.js";
 import type { TrustPolicy } from "./types.js";
 
 export function trustHome(): string {
-  return process.env.PRAY_HOME ?? join(homedir(), ".pray");
+  const configured = process.env.PRAY_HOME;
+  return configured?.trim() ? configured : persistentPrayHome();
 }
 
 export function trustPolicyPath(): string {

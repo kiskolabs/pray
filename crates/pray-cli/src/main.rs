@@ -125,9 +125,20 @@ fn main() {
 
 fn run(arguments: Vec<String>) -> PrayResult<()> {
     let (flags, filtered) = cli_output::extract_global_flags(arguments);
+    if flags.trust_global && !flags.trust_import {
+        return Err(PrayError::Unsupported(
+            "--global requires --trust on install, update, or refresh".into(),
+        ));
+    }
     let filtered = invocation::initialize(filtered)?;
     if flags.no_input {
         std::env::set_var("PRAY_NO_INPUT", "1");
+    }
+    if flags.trust_import {
+        std::env::set_var("PRAY_TRUST_IMPORT", "1");
+    }
+    if flags.trust_global {
+        std::env::set_var("PRAY_TRUST_GLOBAL", "1");
     }
     cli_output::configure(flags.quiet, flags.verbose);
     if let Some(()) = maybe_print_help(&filtered)? {
@@ -138,14 +149,6 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
     } else {
         None
     };
-    if flags.trust_import {
-        std::env::set_var("PRAY_TRUST_IMPORT", "1");
-    }
-    if flags.trust_global && !flags.trust_import {
-        return Err(PrayError::Unsupported(
-            "--global requires --trust on install, update, or refresh".into(),
-        ));
-    }
 
     let execute = || match parse_command(filtered.clone())? {
         Command::Manifest => manifest_command(),
@@ -271,7 +274,7 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
     }
 
     if let Some(home) = ephemeral_home {
-        let _ = fs::remove_dir_all(home);
+        return result.and(fs::remove_dir_all(home).map_err(Into::into));
     }
     result
 }

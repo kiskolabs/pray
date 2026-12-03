@@ -1,4 +1,4 @@
-function envTruthy(name: string): boolean {
+export function envTruthy(name: string): boolean {
   const value = process.env[name];
   if (!value) {
     return false;

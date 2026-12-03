@@ -4,6 +4,7 @@ require "fileutils"
 
 require_relative "invocation"
 require_relative "cache_clean"
+require_relative "cli/global_flags"
 require_relative "cli/parse"
 require_relative "cli/help"
 require_relative "cli/suggest"
@@ -27,36 +28,30 @@ module Pray
 
     def run(arguments)
       previous_context = Invocation.context
-      arguments = arguments.dup
-      if arguments.delete("--no-input")
-        ENV["PRAY_NO_INPUT"] = "1"
-      end
-      quiet = false
-      verbose = 0
-      arguments.reject! do |argument|
-        if argument == "--quiet" || argument == "-q"
-          quiet = true
-          true
-        elsif argument == "--verbose" || argument == "-v"
-          verbose += 1
-          true
-        else
-          false
-        end
-      end
-      Terminal.configure_output!(quiet: quiet, verbose: verbose)
-      arguments = Invocation.initialize(arguments)
-      return if maybe_print_help(arguments)
+      GlobalFlags.with_flags(arguments) do |remaining, ephemeral|
+        previous_context = Invocation.context
+        remaining = Invocation.initialize(remaining)
+        next if maybe_print_help(remaining)
 
-      command = parse_command(arguments)
+        command = parse_command(remaining)
+        if ephemeral
+          TrustHome.with_ephemeral_home { execute(command) }
+        else
+          execute(command)
+        end
+      ensure
+        Invocation.context = previous_context
+      end
+    end
+
+    def execute(command)
       if %i[install apply update unlock add remove render plan verify drift].include?(command.first)
         Transaction.run(Invocation.invocation_context.project_root) { dispatch(command) }
       else
         dispatch(command)
       end
-    ensure
-      Invocation.context = previous_context
     end
+    private :execute
 
     def maybe_print_help(arguments)
       if arguments.empty?

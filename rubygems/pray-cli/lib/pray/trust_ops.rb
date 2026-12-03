@@ -179,23 +179,19 @@ module Pray
       File.read(path)
     end
 
-    def repository_signing_keys(repository)
-      keys = []
-      key = git_format(repository, "%GK")
-      keys << normalize_key(key) unless key.empty?
-      fingerprint = git_format(repository, "%GF")
-      keys << normalize_key(fingerprint) unless fingerprint.empty?
-      keys.uniq
-    end
-
-    def git_format(repository, format)
-      output = IO.popen(
-        [GitRun.git_env, "git", "-C", repository, "log", "-1", "--format=#{format}"],
-        err: File::NULL, &:read
+    def repository_signing_keys(repository, revision: "HEAD")
+      output, status = Open3.capture2(
+        GitRun.git_env, "git", "--no-replace-objects", "-C", repository,
+        "-c", "gpg.ssh.allowedSignersFile=#{File::NULL}", "log", "-1", "--no-show-signature",
+        "--format=%G?%n%GF%n%GK", "--end-of-options", revision, "--",
+        err: File::NULL, stdin_data: ""
       )
-      return "" unless $?.success?
+      return [] unless status.success?
 
-      output.to_s.strip
+      signature, *keys = output.lines
+      return [] unless %w[G U].include?(signature&.strip)
+
+      keys.map(&:strip).reject(&:empty?).uniq
     end
   end
 end

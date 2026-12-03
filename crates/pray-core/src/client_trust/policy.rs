@@ -169,18 +169,7 @@ pub fn append_missing_keys(rule: &mut ClientTrustRule, keys: &[String]) -> usize
     append_missing_identity_list(&mut rule.allowed_signing_keys, keys)
 }
 
-pub fn keys_missing_for_trust_scope(
-    home: &Path,
-    source_url: &str,
-    keys: &[String],
-    global_scope: bool,
-) -> PrayResult<Vec<String>> {
-    let policy = load_policy_or_default(home)?;
-    let rule = if global_scope {
-        &policy.default
-    } else {
-        best_rule(&policy, source_url)
-    };
+pub(super) fn missing_signing_keys(rule: &ClientTrustRule, keys: &[String]) -> Vec<String> {
     let mut missing = Vec::new();
     for key in keys {
         let normalized = normalize_key(key);
@@ -196,7 +185,7 @@ pub fn keys_missing_for_trust_scope(
         }
         missing.push(normalized);
     }
-    Ok(missing)
+    missing
 }
 
 pub fn format_rule_block(scope: &str, rule: &ClientTrustRule) -> String {

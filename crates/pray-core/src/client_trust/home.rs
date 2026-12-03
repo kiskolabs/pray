@@ -1,5 +1,6 @@
 use crate::{PrayError, PrayResult};
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 pub fn persistent_pray_home() -> PrayResult<PathBuf> {
@@ -25,40 +26,59 @@ pub fn effective_trust_home() -> PrayResult<PathBuf> {
 
 pub fn prepare_ephemeral_home() -> PrayResult<PathBuf> {
     let persistent = persistent_pray_home()?;
-    let temp_root = std::env::temp_dir().join(format!("pray-ephemeral-{}", std::process::id()));
-    fs::create_dir_all(&temp_root)?;
-    copy_trust_state(&persistent, &temp_root)?;
+    let mut random = [0; 16];
+    getrandom::fill(&mut random).map_err(|error| io::Error::other(error.to_string()))?;
+    let suffix = u128::from_ne_bytes(random);
+    let temp_root = std::env::temp_dir().join(format!("pray-ephemeral-{suffix:032x}"));
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(&temp_root)?;
+    if let Err(error) = copy_trust_state(&persistent, &temp_root) {
+        let _ = fs::remove_dir_all(&temp_root);
+        return Err(error);
+    }
     std::env::set_var("PRAY_HOME", temp_root.as_os_str());
     Ok(temp_root)
 }
 
 pub fn copy_trust_state(from_home: &Path, to_home: &Path) -> PrayResult<()> {
-    let source_policy = from_home.join("trust.toml");
-    if source_policy.is_file() {
-        let destination = to_home.join("trust.toml");
-        if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent)?;
+    for (name, directory) in [("trust.toml", false), ("trust", true)] {
+        let source = from_home.join(name);
+        let metadata = match fs::metadata(&source) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+        if (directory && metadata.is_dir()) || (!directory && metadata.is_file()) {
+            fs::create_dir_all(to_home)?;
+            copy_entry(&source, &to_home.join(name), metadata.file_type())?;
         }
-        fs::copy(&source_policy, &destination)?;
-    }
-
-    let source_trust_dir = from_home.join("trust");
-    if source_trust_dir.is_dir() {
-        copy_dir_recursive(&source_trust_dir, &to_home.join("trust"))?;
     }
     Ok(())
 }
 
-fn copy_dir_recursive(source: &Path, destination: &Path) -> PrayResult<()> {
-    fs::create_dir_all(destination)?;
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        let target = destination.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_dir_recursive(&entry.path(), &target)?;
-        } else {
-            fs::copy(entry.path(), target)?;
+fn copy_entry(source: &Path, destination: &Path, entry: fs::FileType) -> PrayResult<()> {
+    if entry.is_file() || (entry.is_symlink() && fs::metadata(source)?.is_file()) {
+        fs::copy(source, destination)?;
+    } else if entry.is_dir() {
+        fs::create_dir_all(destination)?;
+        for child in fs::read_dir(source)? {
+            let child = child?;
+            copy_entry(
+                &child.path(),
+                &destination.join(child.file_name()),
+                child.file_type()?,
+            )?;
         }
+    } else {
+        return Err(PrayError::Unsupported(format!(
+            "unsupported trust state entry: {}",
+            source.display()
+        )));
     }
     Ok(())
 }

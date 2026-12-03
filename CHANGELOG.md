@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import confirmed Git signer keys into the default trust policy with `--trust --global`. Keep `--rm` trust state private and clean it up after failed commands.
+
 ## 1.27.0 (2026-12-02)
 
 - Add experimental support for installing prayers from local RubyGems, npm, Cargo, Hex, and PyPI packages. Declare the host package in Prayfile and keep the lockfile portable across machines (RFC 0122).

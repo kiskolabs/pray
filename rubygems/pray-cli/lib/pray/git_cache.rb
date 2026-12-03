@@ -6,6 +6,7 @@ require_relative "git_run"
 require_relative "git_store"
 require_relative "git_materialize"
 require_relative "git_legacy"
+require_relative "terminal"
 
 module Pray
   module GitCache
@@ -19,6 +20,10 @@ module Pray
         offline: offline,
         working_directory: project_root
       )
+      if Terminal.env_truthy?("PRAY_TRUST_IMPORT")
+        require_relative "trust_prompt"
+        TrustPrompt.import_signing_keys(clone_url, db, revision)
+      end
       GitLegacy.quarantine_legacy_project_git_checkouts(project_root, clone_url)
       catalog = git_source_cache_directory(project_root, clone_url, sparse_subdir)
       GitMaterialize.materialize_catalog_tree(
