@@ -1,6 +1,6 @@
 prayfile_lock = "1"
 spec = "0.1"
-generated_by = "pray 1.27.0"
+generated_by = "pray 1.27.1"
 manifest_hash = "sha256:85603948a2b26449729cf81f11dcc8d991c315669cd27dc28c7d7bcbae02926c"
 
 [[source]]

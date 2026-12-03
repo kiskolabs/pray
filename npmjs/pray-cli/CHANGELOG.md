@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.27.1 (2026-12-03)
+
 - Run `pray --rm` with a temporary copy of persistent trust state.
 - Import Git signer keys after confirmation with `--trust`. Add `--global` to use the default trust policy.
 

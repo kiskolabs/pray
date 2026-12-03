@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.27.1 (2026-12-03)
+
 - Ask for confirmation before importing the signer of the selected Git revision into the client trust policy.
 
 ## 1.27.0 (2026-12-02)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.27.1 (2026-12-03)
+
 - Import confirmed Git signer keys into the default trust policy with `--trust --global`. Keep `--rm` trust state private and clean it up after failed commands.
 
 ## 1.27.0 (2026-12-02)
