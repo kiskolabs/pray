@@ -20,7 +20,11 @@ jobs:
           cache: npm
           cache-dependency-path: npmjs/package-lock.json
       - name: Assert npm and jsr versions match
-        run: ./scripts/release/versions_test.sh
+        run: |
+          set -euo pipefail
+          # shellcheck source=scripts/release/common.sh
+          source ./scripts/release/common.sh
+          release_assert_jsr_match "$(pwd)"
       - name: Check which packages need publish
         id: registry
         run: |

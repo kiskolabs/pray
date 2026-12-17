@@ -7,7 +7,8 @@
 #   scripts/release/tag.sh --version 1.28.0 --commit SHA --publish
 #
 # Default remote is origin. Override with --remote or PRAY_RELEASE_GIT_REMOTE.
-# Push must succeed before make release-github --verify-tag can create a release.
+# github.com push URLs are required; other mirrors on the same remote are
+# best-effort. Push must succeed on github.com before github.sh --verify-tag.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,6 +18,8 @@ source "${SCRIPT_DIR}/common.sh"
 source "${SCRIPT_DIR}/changelog.sh"
 # shellcheck source=git_tag.sh
 source "${SCRIPT_DIR}/git_tag.sh"
+# shellcheck source=git_remote.sh
+source "${SCRIPT_DIR}/git_remote.sh"
 
 ROOT="$(release_repo_root)"
 CHANGELOG="${ROOT}/CHANGELOG.md"
@@ -84,7 +87,6 @@ else
   echo "tag ${TAG} already at ${COMMIT}"
 fi
 
-echo "==> git push ${REMOTE} ${TAG}"
-git push "${REMOTE}" "${TAG}"
+release_git_push_tag_to_remote "${REMOTE}" "${TAG}"
 release_assert_git_tag_commit "${TAG}" "${COMMIT}"
 echo "git tag publish finished"

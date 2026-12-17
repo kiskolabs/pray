@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { runCli } from "./cli/main.js";
@@ -87,6 +93,28 @@ describe("package upstream refresh", () => {
     });
   });
 
+  it("moves an exact constraint without replacing a populated fork with no locked base", async () => {
+    await withWorkspace(async (workspace) => {
+      const catalog = await catalogAfterUpstreamBump(workspace, "= 1.4.3");
+      process.chdir(catalog);
+      unlinkSync(join(catalog, "Prayfile.lock"));
+      assert.equal(await runCli(["update", "--latest"]), 0);
+      assert.ok(
+        readFileSync(
+          join(catalog, "packages/fork-base/fork-base.prayspec"),
+          "utf8",
+        ).includes("= 1.4.4"),
+      );
+      assert.equal(
+        readFileSync(
+          join(catalog, "packages/fork-base/exports/testing-basics.md"),
+          "utf8",
+        ),
+        "Testing guidance\n",
+      );
+    });
+  });
+
   it("does not rewrite an upstream pin on --latest --dry-run", async () => {
     await withWorkspace(async (workspace) => {
       const catalog = await catalogAfterUpstreamBump(workspace, "= 1.4.3");
@@ -102,12 +130,17 @@ describe("package upstream refresh", () => {
         return true;
       }) as typeof process.stdout.write;
       try {
-        assert.equal(await runCli(["update", "--latest", "--dry-run"]), 0);
+        assert.equal(
+          await runCli(["update", "--latest", "--dry-run", "--diff"]),
+          0,
+        );
       } finally {
         process.stdout.write = previousWrite;
       }
       const stdout = chunks.join("");
       assert.match(stdout, /fork\/base upstream/);
+      assert.ok(stdout.includes("+Testing guidance v2"));
+      assert.match(stdout, /plan: [0-9a-f]{24}\n$/);
       assert.match(
         readFileSync(
           join(catalog, "packages/fork-base/fork-base.prayspec"),

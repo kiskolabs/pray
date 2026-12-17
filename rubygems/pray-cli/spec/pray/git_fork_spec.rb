@@ -86,9 +86,20 @@ RSpec.describe "Git path forks" do
     cli("install")
     expect(locked.commit).to eq(base)
     expect(cli("outdated", "--remote")).to include("sample/fork", next_commit)
-    cli("update", "sample/fork", "--dry-run")
+    preview = cli("update", "sample/fork", "--dry-run", "--diff")
+    expect(preview).to include("-Original details.", "+Revised details.")
+    id = preview.lines.last.delete_prefix("plan: ").strip
+    expect(id).to match(/\A[a-f0-9]{24}\z/)
+    expect(cli("update", "sample/fork", "--dry-run", "--expect", id)).to end_with("plan: #{id}\n")
+    local = File.join(@project, "fork/local.md")
+    original = File.binread(local)
+    File.write(local, "local edit")
+    expect(cli("update", "sample/fork", "--expect", id, "--dry-run", success: false)).to include("computed", id)
+    File.binwrite(local, original)
+    stale = "0" * 24
+    expect(cli("update", "sample/fork", "--expect", stale, success: false)).to include(id, stale)
     expect(locked.commit).to eq(base)
-    output = cli("update", "sample/fork")
+    output = cli("update", "sample/fork", "--expect", id)
     group = output.lines.find { |line| line.include?("line-merged:") }
     expect(group).to include("vendor/review/SKILL.md")
     expect(group).not_to include("details.md")

@@ -1,5 +1,6 @@
+use super::fork_changes::{Files, ForkChanges};
 use crate::git_upstream::{GitPin, GitUpstream, LockedGitUpstream};
-use crate::git_upstream_cache::{GitSnapshot, GitUpstreamCache};
+use crate::git_upstream_cache::GitUpstreamCache;
 use crate::lockfile::{LockedPackage, Lockfile};
 use crate::manifest::{Manifest, ManifestPackage};
 use crate::package_spec::{parse_package_spec, PackageSpec};
@@ -8,36 +9,13 @@ use crate::package_upstream::{describe_conflicts, merge_file_trees};
 use crate::resolve_context::ResolveOptions;
 use crate::source_path::{declared_directory, read_declared_file, DeclaredRead};
 use crate::{PrayError, PrayResult};
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-
-type Files = BTreeMap<String, Vec<u8>>;
-
-#[derive(Debug, Clone)]
-pub(crate) struct GitForkChanges {
-    edits: BTreeMap<String, GitForkEdit>,
-    spec_path: PathBuf,
-    previous_spec: String,
-    line_merged: Vec<String>,
-}
-
-#[derive(Debug, Clone)]
-struct GitForkEdit {
-    before: Option<Vec<u8>>,
-    after: Option<Arc<[u8]>>,
-}
-
-impl GitForkChanges {
-    pub(crate) fn file(&self, path: &str) -> Option<Arc<[u8]>> {
-        self.edits.get(path)?.after.clone()
-    }
-}
+use std::collections::BTreeSet;
+use std::path::Path;
 
 pub(super) struct ResolvedGitFork {
     pub(super) lock: LockedGitUpstream,
     pub(super) files: Option<Files>,
-    pub(super) changes: Option<GitForkChanges>,
+    pub(super) changes: Option<ForkChanges>,
 }
 
 pub(super) fn resolve_git_fork(
@@ -79,22 +57,40 @@ pub(super) fn resolve_git_fork(
         .transpose()?;
     if let Some(base) = &base {
         cache.retain(&base.lock.commit)?;
-        if !refresh
-            || matches!(&upstream.pin, GitPin::Commit(commit) if *commit == base.lock.commit)
-        {
-            return Ok(Some(unchanged(base)));
+    }
+    let fixed = base.as_ref().is_some_and(
+        |base| matches!(&upstream.pin, GitPin::Commit(commit) if *commit == base.lock.commit),
+    );
+    let selected = if base.is_some() && (!refresh || fixed) {
+        None
+    } else {
+        Some(cache.selected(options.offline)?)
+    };
+    let unchanged = base.as_ref().filter(|base| {
+        selected
+            .as_ref()
+            .is_none_or(|next| next.lock.tree_hash == base.lock.tree_hash)
+    });
+    if let Some(base) = unchanged {
+        if !refresh || !options.plan_path_upstreams {
+            return Ok(Some(ResolvedGitFork {
+                lock: base.lock.clone(),
+                files: None,
+                changes: None,
+            }));
         }
     }
-    let next = cache.selected(options.offline)?;
-    if let Some(base) = &base {
-        if base.lock.tree_hash == next.lock.tree_hash {
-            return Ok(Some(unchanged(base)));
+    let next = unchanged
+        .or(selected.as_ref())
+        .expect("selected or locked Git snapshot");
+    if unchanged.is_none() {
+        if let Some(base) = &base {
+            if !matches!(upstream.pin, GitPin::Commit(_)) {
+                cache.ensure_ancestor(&base.lock.commit, &next.lock.commit)?;
+            }
         }
-        if !matches!(upstream.pin, GitPin::Commit(_)) {
-            cache.ensure_ancestor(&base.lock.commit, &next.lock.commit)?;
-        }
+        cache.retain(&next.lock.commit)?;
     }
-    cache.retain(&next.lock.commit)?;
     drop(cache);
     let previous_files = base
         .as_ref()
@@ -122,43 +118,38 @@ pub(super) fn resolve_git_fork(
     })?;
     let mut final_files =
         crate::resolve_exports::load_package_file_bytes_excluding(root, spec, &managed)?;
-    let edits = managed
-        .iter()
-        .filter_map(|path| {
-            let before = local.get(path);
-            let after = merged.files.get(path);
-            (before != after).then(|| {
-                (
-                    path.clone(),
-                    GitForkEdit {
-                        before: before.cloned(),
-                        after: after.map(|bytes| Arc::from(bytes.as_slice())),
-                    },
-                )
-            })
-        })
-        .collect();
+    let rewrite = unchanged.is_none()
+        || spec
+            .files
+            .iter()
+            .any(|path| managed.contains(path) && !merged.files.contains_key(path));
+    let next_spec = if rewrite {
+        spec.files = final_files
+            .keys()
+            .chain(merged.files.keys())
+            .cloned()
+            .collect();
+        spec.files.sort();
+        spec.validate_relative_paths()?;
+        render_package_spec(spec)
+    } else {
+        spec_file.1.to_owned()
+    };
+    let mut changes = ForkChanges::new(
+        spec_file,
+        next_spec,
+        &previous_files,
+        &next_files,
+        local,
+        &merged,
+    );
+    changes.keep_local(&final_files);
     final_files.extend(merged.files);
-    spec.files = final_files.keys().cloned().collect();
-    spec.validate_relative_paths()?;
     Ok(Some(ResolvedGitFork {
-        lock: next.lock,
+        lock: next.lock.clone(),
         files: Some(final_files),
-        changes: Some(GitForkChanges {
-            edits,
-            spec_path: spec_file.0.to_path_buf(),
-            previous_spec: spec_file.1.to_string(),
-            line_merged: merged.line_merged,
-        }),
+        changes: Some(changes),
     }))
-}
-
-fn unchanged(base: &GitSnapshot) -> ResolvedGitFork {
-    ResolvedGitFork {
-        lock: base.lock.clone(),
-        files: None,
-        changes: None,
-    }
 }
 
 fn mapped_files(upstream: &GitUpstream, files: &Files) -> Files {
@@ -168,7 +159,7 @@ fn mapped_files(upstream: &GitUpstream, files: &Files) -> Files {
         .collect()
 }
 
-fn read_mapped_files(root: &Path, paths: &BTreeSet<String>) -> PrayResult<Files> {
+pub(super) fn read_mapped_files(root: &Path, paths: &BTreeSet<String>) -> PrayResult<Files> {
     let mut files = Files::new();
     let mut remaining = crate::resource_limits::MAX_ARCHIVE_TOTAL_BYTES;
     for path in paths {
@@ -198,7 +189,7 @@ pub fn git_fork_line_merges(
     project: &super::ResolvedProject,
 ) -> impl Iterator<Item = (&str, &[String])> {
     project.packages.iter().filter_map(|package| {
-        let changes = package.git_upstream_changes.as_ref()?;
+        let changes = package.fork_changes.as_ref()?;
         Some((
             package.declaration.name.as_str(),
             changes.line_merged.as_slice(),
@@ -210,13 +201,13 @@ pub fn apply_git_fork_changes(project: &super::ResolvedProject) -> PrayResult<()
     if project
         .packages
         .iter()
-        .all(|package| package.git_upstream_changes.is_none())
+        .all(|package| package.fork_changes.is_none())
     {
         return Ok(());
     }
     crate::transaction::run(&project.project_root, || {
         for package in &project.packages {
-            let Some(changes) = &package.git_upstream_changes else {
+            let Some(changes) = &package.fork_changes else {
                 continue;
             };
             for (path, edit) in &changes.edits {
@@ -229,7 +220,7 @@ pub fn apply_git_fork_changes(project: &super::ResolvedProject) -> PrayResult<()
             crate::transaction::replace(
                 &changes.spec_path,
                 Some(changes.previous_spec.as_bytes()),
-                Some(render_package_spec(&package.spec).as_bytes()),
+                Some(changes.next_spec.as_bytes()),
             )?;
         }
         Ok(())
@@ -240,7 +231,7 @@ pub fn ensure_git_forks_imported(project: &super::ResolvedProject) -> PrayResult
     if let Some(package) = project
         .packages
         .iter()
-        .find(|package| package.git_upstream_changes.is_some())
+        .find(|package| package.fork_changes.is_some())
     {
         return Err(PrayError::Resolution(format!(
             "Run `pray install` to import the Git upstream for {} first.",

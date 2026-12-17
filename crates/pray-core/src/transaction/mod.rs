@@ -94,6 +94,15 @@ pub fn write_file(path: &Path, bytes: impl AsRef<[u8]>) -> PrayResult<()> {
     Ok(())
 }
 
+pub fn replace_checked(path: &Path, before: Option<&[u8]>, after: &[u8]) -> PrayResult<()> {
+    if !replace(path, before, Some(after))? {
+        return Err(owner::failure(
+            "update requires a project write transaction",
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn remove_file(path: &Path) -> PrayResult<()> {
     if ACTIVE.with(|active| active.borrow().is_some()) {
         let before = crate::render_file::read_regular_bytes(path, &path.display().to_string())?;

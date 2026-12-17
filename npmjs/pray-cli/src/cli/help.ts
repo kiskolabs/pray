@@ -11,7 +11,7 @@ const WORKFLOW_COMMANDS = [
 const PACKAGE_COMMANDS = [
   "add <name> [constraint] [--path PATH]  declare a package in Prayfile",
   "remove <name>                          remove a package from Prayfile",
-  "update [package] [--major|--latest|--dry-run|--json]  re-resolve packages and git sources within constraints",
+  "update [package] [--major|--latest] [--dry-run [--diff]] [--expect ID] [--json]  re-resolve packages and git sources within constraints",
   "unlock <package>                       clear a locked package pin",
   "vendor                                 copy resolved packages locally",
   "clean [--unused]                       remove local state or unused registry entries",
@@ -98,13 +98,16 @@ const COMMAND_HELP: Record<string, string> = {
     "Usage: pray format\n       pray fmt",
   update:
     "re-resolve package versions and git sources within current constraints\n\n" +
-    "Usage: pray update [package] [--major] [--latest] [--dry-run] [--json]\n\n" +
+    "Usage: pray update [package] [--major] [--latest] [--dry-run [--diff]] [--expect ID] [--json]\n\n" +
     "With no package name, update re-resolves the whole graph within constraints\n" +
     "and refreshes git source revisions. A package name unlocks that package only.\n" +
     "Path-fork packages can refresh from upstream.\n" +
     "When a branded path fork conflicts, reset conflicting content to the locked upstream,\n" +
     "run update --latest, re-apply overlays, then bump the fork version.\n" +
     "Listed local compose files are re-embedded by pray install, not by update.\n\n" +
+    "--dry-run prints a plan ID even with --quiet. It does not update project files.\n" +
+    "--diff requires --dry-run and shows up to 20 fork files and 64 KiB of changes.\n" +
+    "--expect ID checks 24 lowercase hex digits before applying or previewing the update.\n" +
     "--major requires a package name.\n" +
     "--latest rewrites Prayfile constraints and exact spec.upstream pins to admit the latest versions, then refreshes those trees.\n" +
     "--latest --dry-run previews those versions and checks destination conflicts.\n" +

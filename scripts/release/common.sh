@@ -30,6 +30,21 @@ release_configure_ruby_environment() {
   local package_dir="$1"
   local ruby_build
   package_dir="$(cd "${package_dir}" && pwd)"
+
+  # Drop parent `bundle exec` activation so isolated Gem.path is authoritative.
+  unset BUNDLE_GEMFILE || true
+  if [[ -n "${RUBYOPT:-}" ]]; then
+    RUBYOPT="${RUBYOPT//-rbundler\/setup/}"
+    RUBYOPT="${RUBYOPT//-rbundler/}"
+    RUBYOPT="${RUBYOPT#"${RUBYOPT%%[![:space:]]*}"}"
+    RUBYOPT="${RUBYOPT%"${RUBYOPT##*[![:space:]]}"}"
+    if [[ -z "${RUBYOPT}" ]]; then
+      unset RUBYOPT
+    else
+      export RUBYOPT
+    fi
+  fi
+
   ruby_build="$(
     ruby -rrbconfig -e '
       parts = [RUBY_ENGINE, RUBY_VERSION, RUBY_PATCHLEVEL, RbConfig::CONFIG.fetch("arch")]

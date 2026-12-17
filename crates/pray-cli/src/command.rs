@@ -29,6 +29,8 @@ pub(crate) enum Command {
         name: String,
     },
     Update {
+        diff: bool,
+        expect: Option<String>,
         package: Option<String>,
         major: bool,
         latest: bool,

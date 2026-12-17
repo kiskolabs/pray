@@ -3,7 +3,7 @@
 module Pray
   module GitFork
     Result = Struct.new(:lock, :files, :changes)
-    Changes = Struct.new(:spec_path, :spec_before, :before, :after, :line_merged)
+    Changes = Struct.new(:spec_path, :spec_before, :before, :after, :line_merged, :base, :upstream, :spec_after)
 
     module_function
 
@@ -14,6 +14,8 @@ module Pray
       refresh = options.refresh_git_upstreams &&
         (options.ignore_locked_versions || options.unlocked_packages.include?(declaration.name))
       base, selected = select_snapshots(upstream, declaration.name, previous, refresh, options.offline)
+      unchanged = !selected
+      selected ||= base if refresh && options.update_manifest
       return Result.new(base.lock) unless selected
 
       before = mapped(upstream, base&.files || {})
@@ -23,11 +25,19 @@ module Pray
       line_merged = []
       merged = merge_files(declaration.name, before, after, local, base&.lock&.commit, selected.lock.commit, line_merged)
 
+      files, next_spec = combined_files(root, spec, paths, merged, unchanged, local, spec_text)
+      Result.new(selected.lock, files, Changes.new(spec_path, spec_text.b, local, files, line_merged, before, after, next_spec))
+    end
+
+    def combined_files(root, spec, paths, merged, unchanged, local, spec_text)
       files = (spec.files - paths).to_h { |path| [path, SourcePath.read(root, path, "package file")] }
+      local.merge!(files)
       files.merge!(merged)
+      return [files, spec_text.b] if unchanged && (spec.files - files.keys).empty?
+
       spec.files = files.keys.sort
       spec.validate_relative_paths!
-      Result.new(selected.lock, files, Changes.new(spec_path, spec_text.b, local, merged, line_merged))
+      [files, PackageSpecRender.render_package_spec(spec).b]
     end
 
     def merge_files(name, before, after, local, base, selected, line_merged)
@@ -106,7 +116,7 @@ module Pray
         (changes.before.keys | changes.after.keys).sort.each do |path|
           Transaction.replace(File.join(package.root, path), changes.before[path], changes.after[path])
         end
-        Transaction.replace(changes.spec_path, changes.spec_before, PackageSpecRender.render_package_spec(package.spec).b)
+        Transaction.replace(changes.spec_path, changes.spec_before, changes.spec_after)
         line_merges[package.declaration.name] = changes.line_merged if line_merges && !changes.line_merged.empty?
       end
     end

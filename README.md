@@ -556,6 +556,20 @@ To accept intentional changes after plan review, run `pray apply`.
 
 Writes dest and `Prayfile.lock` from current inputs. `--check` writes nothing and fails unless dest already matches that fresh render. The dry-run of a write is `pray plan`.
 
+### Review an update
+
+Run the preview with the same package and constraint options you intend to apply.
+
+```sh
+pray update sample/fork --dry-run --diff
+pray update sample/fork --dry-run --expect "$PLAN_ID"
+pray update sample/fork --expect "$PLAN_ID"
+```
+
+Set `PLAN_ID` to the 24 lowercase hexadecimal digits on the final `plan:` line. The second command verifies the plan without writing. The last applies it only if the ID still matches. If it changed, review a fresh preview. Repeat `--latest` on each command when reviewing constraint changes.
+
+Every successful dry-run prints the ID, even with `--quiet` or no changes. Omit `--diff` to skip file contents. The diff can show local and upstream text, so protect captured output. The display covers at most 20 changed fork files and 64 KiB. Omitted changes still affect the ID. A preview may populate the source cache. Full JSON previews are unavailable. See [Experimental RFC 0125](rfcs/0125-update-preview.md).
+
 ### Other commands
 
 Example command set:

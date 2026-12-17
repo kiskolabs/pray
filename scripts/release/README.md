@@ -2,6 +2,13 @@
 
 Manual release helpers for language registries and pray distribution points.
 
+Helper contracts live under `spec/` and run with RSpec from this directory:
+
+```sh
+bundle install
+make test
+```
+
 Publishing is intentional and operator-driven. Scripts default to dry-run / build-only unless `--publish` is passed.
 
 ## Surfaces
@@ -13,7 +20,7 @@ Publishing is intentional and operator-driven. Scripts default to dry-run / buil
 | `jsr.sh` | jsr.io (`@kiskolabs/pray-core`, then `@kiskolabs/pray-cli`) | publish dry-run | `--publish` |
 | `rubygems.sh` | RubyGems (`pray-cli`) | build gem | `--publish` |
 | `distribution.sh` | pray distribution point | requires `--root` / `--server` | omit `--dry-run` |
-| `all.sh` | registries, then git tag, then GitHub Release | dry-run | `--publish` plus DP args; `--skip-tag` / `--skip-github` |
+| `all.sh` | registries, then git tag, then GitHub Release | dry-run | `--publish` plus DP args; `--from` / `--only`; `--skip-*` |
 | `tag.sh` | annotated git tag `vX.Y.Z` at HEAD | print plan | `--publish` (create if needed and push) |
 | `github.sh` | GitHub Release for `vX.Y.Z` | print title and one CHANGELOG section | `--publish` (create or edit); `--all` rewrites existing releases |
 | `aur_bump.sh` | `packaging/aur/pray-cli/PKGBUILD` | rewrite version and sha256 | n/a (no upload) |
@@ -85,7 +92,21 @@ scripts/release/all.sh --publish --root ./prayers --server https://pray-offline.
 
 `make release-all` runs the same publish path, then `make clean` (`cargo clean`) so workspace `target/` does not accumulate. The script alone does not clean.
 
-If a full publish stops after one or more registries succeed, resume with `make release-all` (or the remaining surface scripts). Completed crates.io, npm, jsr.io, and RubyGems versions are skipped automatically.
+If a full publish stops after Ctrl+C or a failure, resume from that surface:
+
+```sh
+make release-all FROM=npm
+make release-all FROM=tag
+make release-all ONLY=github
+# or
+./scripts/release/all.sh --publish --from jsr --root ./prayers
+```
+
+Steps in order: `crates`, `npm`, `jsr`, `rubygems`, `distribution`, `tag`, `github`.
+`--from` runs that step and everything after; `--only` runs one step. A plain
+`make release-all` also works: completed crates.io, npm, jsr.io, and RubyGems
+versions are skipped automatically. On interrupt or failure, `all.sh` prints a
+`FROM=` resume hint for the step that was running.
 
 npm publish with account 2FA: set `NPM_OTP` to an authenticator code for that run (`NPM_OTP=123456 make release-npm`). The script does not pipe `npm publish` (that broke 2FA with EOTP). CI should use a granular token that can publish without OTP.
 
@@ -102,7 +123,7 @@ make release-tag
 make release-github
 ```
 
-Refuse confirmation on either step exits non-zero so a registry-only cut cannot look finished. Default tag remote is `origin` (`PRAY_RELEASE_GIT_REMOTE` / `--remote`).
+Refuse confirmation on either step exits non-zero so a registry-only cut cannot look finished. Default tag remote is `origin` (`PRAY_RELEASE_GIT_REMOTE` / `--remote`). Tag push prefers `github.com` push URLs and treats other mirrors as best-effort so a secondary GitLab SSH failure does not stop `github.sh`.
 
 Platform CLI archives (always unsigned in CI) are built by `.github/workflows/build-cli-release.yml` after the tag exists. The attach job creates the GitHub Release from CHANGELOG when missing, or uploads assets onto the existing release. `github.sh` / `make release-github` only writes notes and does not remove assets. Operator codesign, notarize, Trusted Signing, and cosign stay local against those archives; see `docs/releasing.md` and `packaging/README.md`.
 

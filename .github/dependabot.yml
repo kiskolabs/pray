@@ -39,6 +39,16 @@ updates:
         patterns:
           - "*"
 
+  - package-ecosystem: bundler
+    directory: /scripts/release
+    open-pull-requests-limit: 5
+    schedule:
+      interval: weekly
+    groups:
+      release-scripts:
+        patterns:
+          - "*"
+
   - package-ecosystem: github-actions
     directory: /
     open-pull-requests-limit: 10

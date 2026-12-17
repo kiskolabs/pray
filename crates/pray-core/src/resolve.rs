@@ -50,7 +50,8 @@ pub struct ResolvedPackage {
     pub explicit: bool,
     pub upstream: Option<crate::package_upstream::LockedUpstream>,
     pub git_upstream: Option<crate::git_upstream::LockedGitUpstream>,
-    pub(crate) git_upstream_changes: Option<git_fork::GitForkChanges>,
+    pub(crate) spec_before: String,
+    pub(crate) fork_changes: Option<fork_changes::ForkChanges>,
 }
 
 #[derive(Debug, Clone)]
@@ -141,8 +142,12 @@ pub(crate) use implied_source::implied_source_name;
 mod package_root;
 pub(crate) use package_root::{resolve_package_root, PackageRootResolution};
 
+#[path = "resolve_fork_changes.rs"]
+mod fork_changes;
 #[path = "resolve_git_fork.rs"]
 mod git_fork;
+#[path = "resolve_preview.rs"]
+mod preview;
 #[path = "resolve_upstream.rs"]
 pub mod resolve_upstream;
 pub use crate::resolve_git_materialize_confirm::confirm_git_source_revisions_materializable;

@@ -23,6 +23,9 @@ mod latest;
 mod lock;
 #[path = "resolve_upstream_plan.rs"]
 mod plan;
+#[path = "resolve_upstream_refresh.rs"]
+mod refresh;
+pub(super) use refresh::plan_refresh;
 #[path = "resolve_upstream_context.rs"]
 mod resolution_context;
 

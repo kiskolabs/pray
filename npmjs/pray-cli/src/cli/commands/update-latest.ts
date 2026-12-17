@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import {
   latestConstraintForPackage,
   versionSatisfies,
@@ -10,30 +10,23 @@ import { replacePackageDeclaration } from "pray-core/manifest/package-declaratio
 import { printlnStdout } from "pray-core/output.js";
 import { resolveProject } from "pray-core/resolve/project.js";
 import {
-  applyPathUpstreamLatestConstraints,
   type PathUpstreamLatestConstraint,
   planPathUpstreamLatestConstraints,
 } from "pray-core/resolve/upstream-latest.js";
-import { reportPathUpstreamWouldConflicts } from "pray-core/resolve/upstream-plan.js";
-import { applyPathUpstreamRefreshes } from "pray-core/resolve/upstream-refresh.js";
 import {
   lockfilePath,
   manifestPath,
   resolveCurrentProject,
 } from "../invocation.js";
 import {
-  printPackageLineMerges,
+  type UpdateInputs,
   updateResolveOptions,
   writeUpdate,
 } from "./update-core.js";
 
-export async function updateLatestCommand(
-  packageName: string | undefined,
-  json: boolean,
-  dryRun = false,
-): Promise<void> {
+export async function updateLatestCommand(inputs: UpdateInputs): Promise<void> {
+  const { packageName, json, before: originalText } = inputs;
   const path = manifestPath();
-  const originalText = readFileSync(path, "utf8");
   let manifestText = originalText;
   const options = updateResolveOptions(packageName);
   const project = await resolveCurrentProject(options);
@@ -112,50 +105,21 @@ export async function updateLatestCommand(
     }
   }
 
-  const lineMerges = new Map<string, string[]>();
-  const constraintsChanged =
-    manifestUpdates.length > 0 || upstreamPlans.length > 0;
-  let candidate = project;
-  if (constraintsChanged) {
-    if (!dryRun) applyPathUpstreamLatestConstraints(upstreamPlans);
-    candidate = await resolveProject(
-      path,
-      options,
-      parseManifest(manifestText),
-    );
-  }
-  if (dryRun) {
-    await reportPathUpstreamWouldConflicts(
-      candidate,
-      previous,
-      packageName,
-      options,
-    );
-  } else if (
-    await applyPathUpstreamRefreshes(
-      candidate,
-      previous,
-      packageName,
-      options,
-      lineMerges,
-    )
-  ) {
-    candidate = await resolveProject(
-      path,
-      options,
-      parseManifest(manifestText),
-    );
-  }
+  options.upstreamConstraints = new Map(
+    upstreamPlans.map((plan) => [plan.packageName, plan.newConstraint]),
+  );
+  const candidate = await resolveProject(
+    path,
+    options,
+    parseManifest(manifestText),
+  );
   await writeUpdate(
     candidate,
-    packageName,
-    json,
+    inputs,
     manifestUpdates,
-    manifestText === originalText ? undefined : manifestText,
-    dryRun,
+    manifestText,
     upstreamConstraintUpdates,
   );
-  if (!json && !dryRun) printPackageLineMerges(lineMerges);
 }
 
 function printLatestUpstreamConstraints(

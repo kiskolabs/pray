@@ -3,6 +3,8 @@ import type { LockedUpstream, Lockfile } from "../lockfile/types.js";
 import type { ManifestPackage, ManifestSource } from "../manifest/types.js";
 import type { PackageSpec } from "../package-spec/types.js";
 import type { ResolveOptions } from "./context.js";
+import { planRefresh } from "./fork-refresh.js";
+import type { GitForkChanges } from "./git-fork.js";
 import { impliedSourceName } from "./package-root.js";
 import type { ResolvedPackage } from "./types.js";
 
@@ -15,7 +17,8 @@ export async function lockPathUpstream(
   lockfile: Lockfile | undefined,
   options: ResolveOptions,
   resolveNamed: ResolveNamed,
-): Promise<LockedUpstream | undefined> {
+  local: { root: string; specPath: string; specBefore: Buffer },
+): Promise<{ pin: LockedUpstream; changes?: GitForkChanges } | undefined> {
   const upstream = spec.upstream;
   if (!upstream) {
     return undefined;
@@ -39,6 +42,8 @@ export async function lockPathUpstream(
       `locked upstream name mismatch for ${declaration.name}: expected ${locked.name}, found ${upstream.name}`,
     );
   }
+  const override = options.upstreamConstraints?.get(declaration.name);
+  if (override) upstream.constraint = override;
   const name = !refresh && locked ? locked.name : upstream.name;
   const constraint =
     refresh || !locked ? upstream.constraint : `= ${locked.version}`;
@@ -79,7 +84,31 @@ export async function lockPathUpstream(
   if (!refresh && locked) {
     ensureLockedUpstreamMatches(locked, resolvedUpstream);
   }
-  return resolvedUpstream;
+  if (!refresh || !options.upstreamConstraints)
+    return { pin: resolvedUpstream };
+  let previous: ResolvedPackage | undefined;
+  if (locked) {
+    previous =
+      locked.version === resolvedUpstream.version
+        ? resolved
+        : await resolveNamed({
+            ...resolved.declaration,
+            name: locked.name,
+            source: locked.source,
+            constraint: `= ${locked.version}`,
+          });
+    ensureLockedUpstreamMatches(locked, {
+      name: previous.spec.name,
+      version: previous.spec.version,
+      source: previous.declaration.source,
+      tree_hash: previous.treeHash,
+      artifact_hash: previous.artifactHash,
+    });
+  }
+  return {
+    pin: resolvedUpstream,
+    changes: planRefresh(local, spec, previous, resolved, !!override),
+  };
 }
 
 export function ensureLockedUpstreamMatches(

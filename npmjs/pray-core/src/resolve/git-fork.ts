@@ -29,6 +29,9 @@ import {
 export interface GitForkChanges {
   specPath: string;
   specBefore: Buffer;
+  specAfter?: Buffer;
+  base: Map<string, Buffer>;
+  upstream: Map<string, Buffer>;
   before: Map<string, Buffer>;
   after: Map<string, Buffer>;
   lineMerged: string[];
@@ -63,7 +66,7 @@ export function resolveGitFork(
     options.refreshGitUpstreams &&
     (options.ignoreLockedVersions ||
       options.unlockedPackages.has(declaration.name));
-  const { base, selected } = withGitUpstreamCache(upstream, (cache) => {
+  const { base, selected: next } = withGitUpstreamCache(upstream, (cache) => {
     let base: ReturnType<typeof cache.locked> | undefined;
     if (lock) {
       try {
@@ -89,6 +92,8 @@ export function resolveGitFork(
     return { base, selected };
   });
 
+  const selected =
+    next ?? (refresh && options.upstreamConstraints ? base : undefined);
   if (base && !selected) return { lock: base.lock };
   if (!selected) return undefined;
   const before = mapped(upstream, base?.files ?? new Map());
@@ -113,15 +118,31 @@ export function resolveGitFork(
 
   const files = new Map(merged);
   for (const path of spec.files) {
-    if (!paths.has(path))
-      files.set(path, readSourceFile(root, path, "package file"));
+    if (!paths.has(path)) {
+      const bytes = readSourceFile(root, path, "package file");
+      files.set(path, bytes);
+      local.set(path, bytes);
+    }
   }
-  spec.files = [...files.keys()].sort();
+  const rewrite = next || spec.files.some((path) => !files.has(path));
+  if (rewrite)
+    spec.files = [...files.keys()].sort((a, b) =>
+      Buffer.compare(Buffer.from(a), Buffer.from(b)),
+    );
   validateRelativePaths(spec);
   return {
     lock: selected.lock,
     files,
-    changes: { specPath, specBefore, before: local, after: merged, lineMerged },
+    changes: {
+      specPath,
+      specBefore,
+      specAfter: rewrite ? undefined : specBefore,
+      base: before,
+      upstream: after,
+      before: local,
+      after: files,
+      lineMerged,
+    },
   };
 }
 
@@ -134,7 +155,10 @@ function mapped(
   );
 }
 
-function localFiles(root: string, paths: Set<string>): Map<string, Buffer> {
+export function localFiles(
+  root: string,
+  paths: Set<string>,
+): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
   let total = 0;
   for (const path of [...paths].sort()) {

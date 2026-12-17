@@ -3,7 +3,8 @@
 module Pray
   ResolveOptions = Struct.new(
     :offline, :refresh, :unlocked_packages, :refresh_source_revisions,
-    :ignore_locked_versions, :environment, :host_packages, :refresh_git_upstreams
+    :ignore_locked_versions, :environment, :host_packages, :refresh_git_upstreams,
+    :update_manifest, :upstream_constraints
   ) do
     def initialize(
       offline: false,
@@ -13,7 +14,9 @@ module Pray
       ignore_locked_versions: false,
       environment: nil,
       host_packages: {},
-      refresh_git_upstreams: false
+      refresh_git_upstreams: false,
+      update_manifest: nil,
+      upstream_constraints: {}
     )
       super
     end

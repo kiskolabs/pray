@@ -48,6 +48,8 @@ Core workflow:
 ```bash
 pray init
 pray install
+pray update --dry-run --diff
+pray update --expect "$PLAN_ID"
 pray plan
 pray verify
 pray drift

@@ -19,4 +19,3 @@ npmjs/pray-cli/src/registry/index.ts	338
 npmjs/pray-cli/src/render/provisioned.ts	304
 rubygems/pray-cli/lib/pray/literal.rb	382
 rubygems/pray-cli/lib/pray/registry.rb	339
-rubygems/pray-cli/lib/pray/resolve.rb	348

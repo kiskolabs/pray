@@ -62,14 +62,31 @@ RSpec.describe "package upstream refresh" do
     expect(File.read(File.join(catalog, "Prayfile.lock"))).to include("1.4.4")
   end
 
+  it "previews a package fork without moving its lock" do
+    catalog = catalog_after_upstream_bump("~> 1.4")
+    lock = File.join(catalog, "Prayfile.lock")
+    before = File.binread(lock)
+    expect { Dir.chdir(catalog) { Pray::CLI.run(%w[update --dry-run]) } }
+      .to output(/plan: [0-9a-f]{24}/).to_stdout
+    expect(File.binread(lock)).to eq(before)
+  end
+
   it "does not rewrite an upstream pin on --latest --dry-run" do
     catalog = catalog_after_upstream_bump("= 1.4.3")
-    expect { Dir.chdir(catalog) { Pray::CLI.run(["update", "--latest", "--dry-run"]) } }
-      .to output(/fork\/base upstream/).to_stdout
+    expect { Dir.chdir(catalog) { Pray::CLI.run(%w[update --latest --dry-run --diff]) } }
+      .to output(/fork\/base upstream.*\+Testing guidance v2.*plan: /m).to_stdout
     spec = File.read(File.join(catalog, "packages/fork-base/fork-base.prayspec"))
     expect(spec).to include("= 1.4.3")
     expect(File.read(File.join(catalog, "packages/fork-base/exports/testing-basics.md")))
       .to eq("Testing guidance\n")
+  end
+
+  it "moves an exact constraint without replacing a populated fork that has no locked base" do
+    catalog = catalog_after_upstream_bump("= 1.4.3")
+    File.unlink(File.join(catalog, "Prayfile.lock"))
+    Dir.chdir(catalog) { Pray::CLI.run(%w[update --latest]) }
+    expect(File.read(File.join(catalog, "packages/fork-base/fork-base.prayspec"))).to include("= 1.4.4")
+    expect(File.read(File.join(catalog, "packages/fork-base/exports/testing-basics.md"))).to eq("Testing guidance\n")
   end
 
   it "does not copy spec.upstream into published registry metadata" do

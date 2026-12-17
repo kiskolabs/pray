@@ -9,7 +9,7 @@ use crate::update_report::{
     merge_selected_package_update, print_constraint_blocked_packages, print_update_json_report,
     print_update_summary,
 };
-use pray_core::lockfile::{read_lockfile, write_lockfile, write_lockfile_if_changed};
+use pray_core::lockfile::{read_lockfile, write_lockfile};
 use pray_core::manifest::{parse_manifest, read_manifest_text};
 use pray_core::render::{
     layout_rendered_targets_with_previous_lockfile, render_project,
@@ -18,12 +18,34 @@ use pray_core::render::{
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
 
+struct Update {
+    package: Option<String>,
+    json: bool,
+    dry_run: bool,
+    latest: bool,
+    diff: bool,
+    expect: Option<String>,
+    before: String,
+    after: String,
+    lock: Option<String>,
+}
+
+fn read_lock() -> PrayResult<Option<String>> {
+    match std::fs::read_to_string(lockfile_path()) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
 pub(crate) fn update_command(
     package: Option<String>,
     major: bool,
     latest: bool,
     dry_run: bool,
     json: bool,
+    diff: bool,
+    expect: Option<String>,
 ) -> PrayResult<()> {
     if major && latest {
         return Err(PrayError::Unsupported(
@@ -41,82 +63,44 @@ pub(crate) fn update_command(
                 "major updates are not supported with --dry-run".to_string(),
             ));
         }
-        return update_latest_command(package, json, false);
     }
-    if latest {
-        if dry_run && json {
-            return Err(PrayError::Unsupported(
-                "--json is not supported with --dry-run".to_string(),
-            ));
+    if dry_run && json {
+        return Err(PrayError::Unsupported(
+            "--json is not supported with --dry-run".into(),
+        ));
+    }
+    let before = read_manifest_text(&manifest_path())?;
+    if let Some(name) = &package {
+        if !parse_manifest(&before)?
+            .packages
+            .iter()
+            .any(|entry| entry.name == *name)
+        {
+            return Err(PrayError::Manifest(format!("package {name} not found")));
         }
-        return update_latest_command(package, json, dry_run);
     }
-
-    if dry_run {
-        return preview_remote_updates(package.as_deref(), json);
+    let request = Update {
+        package,
+        json,
+        dry_run,
+        latest: latest || major,
+        diff,
+        expect,
+        after: before.clone(),
+        before,
+        lock: read_lock()?,
+    };
+    if request.latest {
+        return latest::update_latest_command(request);
     }
-
-    update_command_with_manifest_constraints(package, json, Vec::new())
+    let mut options = update_resolve_options(request.package.as_deref());
+    options.plan_path_upstreams = true;
+    let project = resolve_project_with_options(&manifest_path(), &options)?;
+    write_update(project, request, vec![], vec![])
 }
 
 #[path = "commands_update_latest.rs"]
 mod latest;
-use latest::update_latest_command;
-
-fn update_command_with_manifest_constraints(
-    package: Option<String>,
-    json: bool,
-    manifest_constraint_updates: Vec<serde_json::Value>,
-) -> PrayResult<()> {
-    let manifest_path = manifest_path();
-    let manifest_text = read_manifest_text(&manifest_path)?;
-    if let Some(package_name) = &package {
-        let manifest = parse_manifest(&manifest_text)?;
-        if !manifest
-            .packages
-            .iter()
-            .any(|declaration| declaration.name == *package_name)
-        {
-            return Err(PrayError::Manifest(format!(
-                "package {package_name} not found"
-            )));
-        }
-    }
-
-    let options = update_resolve_options(package.as_deref());
-    let previous_lockfile = read_lockfile(&lockfile_path()).ok();
-    let project = resolve_project_with_options(&manifest_path, &options)?;
-    let report = pray_core::resolve::apply_path_upstream_refreshes_with_report(
-        &project,
-        previous_lockfile.as_ref(),
-        package.as_deref(),
-        &options,
-    )?;
-    let project = if report.changed {
-        resolve_project_with_options(&manifest_path, &options)?
-    } else {
-        project
-    };
-    write_update(
-        project,
-        package,
-        json,
-        manifest_constraint_updates,
-        None,
-        false,
-        Vec::new(),
-    )?;
-    print_package_line_merges(&report, json);
-    Ok(())
-}
-
-fn print_package_line_merges(report: &pray_core::resolve::PathUpstreamRefresh, json: bool) {
-    if !json {
-        for (name, paths) in &report.line_merges {
-            crate::update_summary::print_line_merges(name, paths);
-        }
-    }
-}
 
 fn update_resolve_options(package: Option<&str>) -> ResolveOptions {
     let mut options = ResolveOptions {
@@ -133,17 +117,25 @@ fn update_resolve_options(package: Option<&str>) -> ResolveOptions {
 
 fn write_update(
     project: pray_core::resolve::ResolvedProject,
-    package: Option<String>,
-    json: bool,
+    request: Update,
     manifest_constraint_updates: Vec<serde_json::Value>,
-    manifest_update: Option<String>,
-    dry_run: bool,
     upstream_constraint_updates: Vec<serde_json::Value>,
 ) -> PrayResult<()> {
-    let previous_lockfile = read_lockfile(&lockfile_path()).ok();
-    if !dry_run {
-        pray_core::resolve::apply_git_fork_changes(&project)?;
-    }
+    let Update {
+        package,
+        json,
+        dry_run,
+        diff,
+        expect,
+        before,
+        after,
+        lock,
+        latest,
+    } = request;
+    let previous_lockfile = lock
+        .as_deref()
+        .map(pray_core::lockfile::parse_lockfile)
+        .transpose()?;
     let rendered = render_project(&project)?;
     let laid_out = layout_rendered_targets_with_previous_lockfile(
         &project,
@@ -164,16 +156,69 @@ fn write_update(
         &lockfile_path(),
         previous_lockfile.as_ref(),
     )?;
+    let id = project
+        .update_plan(
+            &before,
+            &after,
+            lock.as_deref(),
+            &merged_lockfile,
+            package.as_deref(),
+        )?
+        .id();
+    if let Some(expected) = expect.filter(|value| value != &id) {
+        return Err(PrayError::Integrity(format!(
+            "update plan mismatch: expected {expected}, computed {id}"
+        )));
+    }
+    if !dry_run {
+        pray_core::resolve::confirm_git_source_revisions_materializable(&project)?;
+    }
+    if read_manifest_text(&project.manifest_path)? != before || read_lock()? != lock {
+        return Err(PrayError::Integrity(
+            "project changed during update. Run the preview again.".into(),
+        ));
+    }
+    project.verify_update_inputs()?;
     if dry_run {
-        print_materialization_report(&preview, MaterializationMode::Plan);
+        if latest {
+            print_materialization_report(&preview, MaterializationMode::Plan);
+        } else {
+            print_remote_summary(
+                previous_lockfile.as_ref(),
+                &merged_lockfile,
+                package.as_deref(),
+                &project,
+            )?;
+        }
+        if diff && !crate::cli_output::quiet() {
+            print!("{}", project.update_diff());
+        }
+        println!("plan: {id}");
         return Ok(());
     }
-    pray_core::resolve::confirm_git_source_revisions_materializable(&project)?;
+    pray_core::resolve::apply_git_fork_changes(&project)?;
     write_rendered_targets_with_previous_lockfile(&project, &rendered, previous_lockfile.as_ref())?;
-    if let Some(text) = manifest_update {
-        pray_core::transaction::write_file(&project.manifest_path, text)?;
+    if before != after {
+        pray_core::transaction::replace_checked(
+            &project.manifest_path,
+            Some(before.as_bytes()),
+            after.as_bytes(),
+        )?;
     }
-    write_lockfile_if_changed(&lockfile_path(), &merged_lockfile)?;
+    let serialized = merged_lockfile.serialized()?;
+    pray_core::transaction::replace_checked(
+        &lockfile_path(),
+        lock.as_deref().map(str::as_bytes),
+        serialized.as_bytes(),
+    )?;
+    project.verify_update_result()?;
+    if read_manifest_text(&project.manifest_path)? != after
+        || read_lock()?.as_ref() != Some(&serialized)
+    {
+        return Err(PrayError::Integrity(
+            "project changed during update. Run the preview again.".into(),
+        ));
+    }
     if json {
         print_update_json_report(
             &manifest_constraint_updates,
@@ -231,60 +276,9 @@ pub(crate) fn unlock_command(package: String) -> PrayResult<()> {
     Ok(())
 }
 
-pub(crate) fn constraint_preview_options() -> ResolveOptions {
-    ResolveOptions {
-        refresh_source_revisions: true,
-        ignore_locked_versions: true,
-        ..ResolveOptions::default()
-    }
-}
-
-pub(crate) fn remote_preview_options() -> ResolveOptions {
-    ResolveOptions {
-        refresh_git_upstreams: true,
-        ..constraint_preview_options()
-    }
-}
-
-pub(crate) fn preview_remote_updates(selected_package: Option<&str>, json: bool) -> PrayResult<()> {
-    if json {
-        return Err(PrayError::Unsupported(
-            "--json is not supported with --dry-run".to_string(),
-        ));
-    }
-    let previous_lockfile = read_lockfile(&lockfile_path()).ok();
-    let options = match selected_package {
-        Some(name) => update_resolve_options(Some(name)),
-        None => remote_preview_options(),
-    };
-    let project = resolve_project_with_options(&manifest_path(), &options)?;
-    latest::report_path_upstream_would_conflicts(
-        &project,
-        previous_lockfile.as_ref(),
-        selected_package,
-        &options,
-    )?;
-    let rendered = render_project(&project)?;
-    let laid_out = layout_rendered_targets_with_previous_lockfile(
-        &project,
-        &rendered,
-        previous_lockfile.as_ref(),
-    )?;
-    let updated_lockfile = build_lockfile(&project, &laid_out)?;
-    if print_update_summary(
-        previous_lockfile.as_ref(),
-        &updated_lockfile,
-        selected_package,
-        &project,
-        "Remote update preview",
-    )? {
-        print_constraint_blocked_packages(&project, "Remote update preview", false)?;
-        return Ok(());
-    }
-    if print_constraint_blocked_packages(&project, "Outdated packages", true)? {
-        return Ok(());
-    }
-    crate::cli_output::println_stdout("Outdated packages");
-    crate::cli_output::println_stdout("All packages up to date");
-    Ok(())
-}
+#[path = "commands_update_remote.rs"]
+mod remote;
+use remote::print_remote_summary;
+pub(crate) use remote::{
+    constraint_preview_options, preview_remote_updates, remote_preview_options,
+};

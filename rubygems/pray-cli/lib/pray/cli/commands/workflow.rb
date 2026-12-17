@@ -101,67 +101,6 @@ module Pray
       Plan.print_materialization_report(preview, :plan)
     end
 
-    def update_command(arguments)
-      if arguments.include?("--json")
-        raise Error.unsupported("this Ruby CLI does not support --json for update")
-      end
-      if arguments.include?("--major")
-        raise Error.unsupported(
-          "to update beyond the current constraint, edit the package version in Prayfile, then run `pray update`"
-        )
-      end
-      package = arguments.reject { |argument| argument.start_with?("--") }.first
-      offline = arguments.include?("--offline")
-      if package
-        manifest = Pray.parse_manifest(Pray.read_manifest_text(manifest_path))
-        unless manifest.packages.any? { |entry| entry.name == package }
-          raise Error.manifest("package #{package} not found")
-        end
-      end
-      if arguments.include?("--latest")
-        return update_latest_command(package, dry_run: arguments.include?("--dry-run"), offline: offline)
-      end
-      unlocked = package ? Set[package] : Set.new
-      options = ResolveOptions.new(
-        offline: offline,
-        refresh: true,
-        refresh_source_revisions: true,
-        ignore_locked_versions: package.nil?,
-        unlocked_packages: unlocked
-      )
-      if arguments.include?("--dry-run")
-        options.refresh_git_upstreams = true
-        candidate = resolve_current_project(options)
-        unless candidate.packages.any? { |entry| entry.git_upstream && (!package || entry.declaration.name == package) }
-          raise Error.unsupported("use `pray plan` to preview the current Prayfile")
-        end
-
-        rendered = Render.render_project(candidate)
-        preview = Plan.build_materialization_preview(
-          candidate, rendered, build_lockfile(candidate, rendered), lockfile_path, candidate.previous_lockfile
-        )
-        Plan.print_materialization_report(preview, :plan)
-        return
-      end
-      install_update(package, offline, unlocked)
-    end
-
-    def install_update(package, offline, unlocked)
-      install_command(
-        {
-          locked: false,
-          frozen: false,
-          offline: offline,
-          refresh: true,
-          refresh_git_upstreams: true,
-          ignore_locked_versions: package.nil?,
-          unlocked_packages: unlocked,
-          upstream_selection: package
-        },
-        line_merges: Terminal.quiet? ? nil : {}
-      )
-    end
-
     def unlock_command(name)
       raise Error.manifest("unlock requires a package name") unless name
 

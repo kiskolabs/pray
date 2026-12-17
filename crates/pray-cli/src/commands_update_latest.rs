@@ -1,9 +1,7 @@
-use super::{print_package_line_merges, update_resolve_options, write_update};
-use crate::project_paths::{lockfile_path, manifest_path, resolve_project_with_options};
+use super::{update_resolve_options, write_update, Update};
+use crate::project_paths::{manifest_path, resolve_project_with_options};
 use pray_core::constraint::{latest_constraint_for_package, version_satisfies};
-use pray_core::lockfile::read_lockfile;
-use pray_core::manifest::{parse_manifest, read_manifest_text, replace_package_declaration};
-use pray_core::resolve::{apply_path_upstream_refreshes_with_report, PathUpstreamRefresh};
+use pray_core::manifest::{parse_manifest, replace_package_declaration};
 use pray_core::{PrayError, PrayResult};
 
 #[path = "commands_update_upstream.rs"]
@@ -11,20 +9,18 @@ mod upstream;
 pub(crate) use upstream::report_path_upstream_would_conflicts;
 use upstream::{
     latest_upstream_constraint_updates_json, plan_latest_upstream_constraints,
-    print_latest_upstream_constraints, resolve_after_latest_upstream,
+    print_latest_upstream_constraints,
 };
 
-pub(super) fn update_latest_command(
-    package: Option<String>,
-    json: bool,
-    dry_run: bool,
-) -> PrayResult<()> {
+pub(super) fn update_latest_command(mut request: Update) -> PrayResult<()> {
+    let package = &request.package;
+    let json = request.json;
+    let manifest_text = &request.before;
     let manifest_path = manifest_path();
-    let manifest_text = read_manifest_text(&manifest_path)?;
     let mut options = update_resolve_options(package.as_deref());
     let project = resolve_project_with_options(&manifest_path, &options)?;
 
-    if let Some(package_name) = &package {
+    if let Some(package_name) = package {
         if !project
             .manifest
             .packages
@@ -41,7 +37,7 @@ pub(super) fn update_latest_command(
     let mut manifest_updates = Vec::new();
 
     for resolved in &project.packages {
-        if let Some(package_name) = &package {
+        if let Some(package_name) = package {
             if resolved.declaration.name != *package_name {
                 continue;
             }
@@ -108,49 +104,22 @@ pub(super) fn update_latest_command(
     }
 
     options.environment = project.environment.clone();
-    let (candidate, report) = if !manifest_updates.is_empty() || !upstream_plans.is_empty() {
-        resolve_after_latest_upstream(
-            &manifest_path,
-            &project.project_root,
-            parse_manifest(&updated_text)?,
-            &options,
-            package.as_deref(),
-            &upstream_plans,
-            dry_run,
-        )?
-    } else if dry_run {
-        let previous = read_lockfile(&lockfile_path()).ok();
-        upstream::report_path_upstream_would_conflicts(
-            &project,
-            previous.as_ref(),
-            package.as_deref(),
-            &options,
-        )?;
-        (project, PathUpstreamRefresh::default())
-    } else {
-        let previous = read_lockfile(&lockfile_path()).ok();
-        let report = apply_path_upstream_refreshes_with_report(
-            &project,
-            previous.as_ref(),
-            package.as_deref(),
-            &options,
-        )?;
-        let candidate = if report.changed {
-            resolve_project_with_options(&manifest_path, &options)?
-        } else {
-            project
-        };
-        (candidate, report)
-    };
+    options.plan_path_upstreams = true;
+    options.upstream_constraints = upstream_plans
+        .into_iter()
+        .map(|plan| (plan.package_name, plan.new_constraint))
+        .collect();
+    let candidate = pray_core::resolve::resolve_manifest_in_context(
+        &manifest_path,
+        &project.project_root,
+        parse_manifest(&updated_text)?,
+        &options,
+    )?;
+    request.after = updated_text;
     write_update(
         candidate,
-        package,
-        json,
+        request,
         manifest_constraint_updates,
-        (updated_text != manifest_text).then_some(updated_text),
-        dry_run,
         upstream_constraint_updates,
-    )?;
-    print_package_line_merges(&report, json);
-    Ok(())
+    )
 }

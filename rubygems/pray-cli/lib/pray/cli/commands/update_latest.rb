@@ -2,19 +2,7 @@
 
 module Pray
   module CLI
-    def update_latest_command(package, dry_run:, offline:)
-      path = manifest_path
-      original_text = Pray.read_manifest_text(path)
-      manifest_text = original_text
-      unlocked = package ? Set[package] : Set.new
-      options = ResolveOptions.new(
-        offline: offline,
-        refresh: true,
-        refresh_source_revisions: true,
-        refresh_git_upstreams: dry_run,
-        ignore_locked_versions: package.nil?,
-        unlocked_packages: unlocked
-      )
+    def latest_manifest(package, options, manifest_text)
       project = resolve_current_project(options)
       if package && project.manifest.packages.none? { |entry| entry.name == package }
         raise Error.manifest("package #{package} not found")
@@ -53,14 +41,8 @@ module Pray
       )
       print_latest_constraint_plans(manifest_updates, upstream_plans)
 
-      if dry_run
-        Upstream.report_path_upstream_would_conflicts(project, previous, package, options)
-        return
-      end
-
-      Upstream.apply_path_upstream_latest_constraints(upstream_plans)
-      Transaction.write_file(path, manifest_text) if manifest_text != original_text
-      install_update(package, offline, unlocked)
+      options.upstream_constraints = upstream_plans.to_h { |plan| [plan.package_name, plan.new_constraint] }
+      manifest_text
     end
 
     def print_latest_constraint_plans(manifest_updates, upstream_plans)

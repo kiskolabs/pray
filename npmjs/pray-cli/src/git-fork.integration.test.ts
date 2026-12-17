@@ -51,9 +51,27 @@ test("imports and updates a Git fork while preserving local edits", (context) =>
   cli(["install"]);
   assert.equal(locked(), base);
   assert.ok(cli(["outdated", "--remote"]).includes(next));
-  cli(["update", "sample/fork", "--dry-run"]);
+  const preview = cli(["update", "sample/fork", "--dry-run", "--diff"]);
+  assert.ok(preview.includes("-Original details.\n+Revised details."));
+  const id = preview.trim().split("plan: ").at(-1) ?? "";
+  assert.match(id, /^[a-f0-9]{24}$/);
+  assert.ok(
+    cli(["update", "sample/fork", "--dry-run", "--expect", id]).includes(id),
+  );
+  const local = join(project, "fork/local.md");
+  const original = readFileSync(local);
+  writeFileSync(local, "local edit");
+  assert.ok(
+    cli(["update", "sample/fork", "--expect", id, "--dry-run"], false).includes(
+      id,
+    ),
+  );
+  writeFileSync(local, original);
+  const stale = "0".repeat(24);
+  const mismatch = cli(["update", "sample/fork", "--expect", stale], false);
+  assert.ok(mismatch.includes(id) && mismatch.includes(stale));
   assert.equal(locked(), base);
-  const output = cli(["update", "sample/fork"]);
+  const output = cli(["update", "sample/fork", "--expect", id]);
   const group = output
     .split("\n")
     .find((line) => line.includes("line-merged:"));

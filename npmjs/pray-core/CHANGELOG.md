@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compute content-bound update plan IDs and bounded path-fork diffs for RFC-0125.
+
 ## 1.29.0 (2026-12-17)
 
 - Keep Git declarations inside packaged prayspecs and reject credential-shaped or query-bearing network Git URLs before opening the origin cache.

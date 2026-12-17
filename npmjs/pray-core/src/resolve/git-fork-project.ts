@@ -31,7 +31,7 @@ export function applyGitForkChanges(project: ResolvedProject): void {
     replaceProjectFile(
       changes.specPath,
       changes.specBefore,
-      Buffer.from(renderPackageSpec(entry.spec)),
+      changes.specAfter ?? Buffer.from(renderPackageSpec(entry.spec)),
     );
   }
 }

@@ -4,9 +4,9 @@ import type { LockedUpstream, Lockfile } from "../lockfile/types.js";
 import type { ManifestPackage, ManifestSource } from "../manifest/types.js";
 import { findPrayspecFile } from "../package-spec/discovery.js";
 import { renderPackageSpec } from "../package-spec/render.js";
-import type { PackageSpec } from "../package-spec/types.js";
 import { writeProjectFile } from "../transaction/index.js";
 import type { ResolveOptions } from "./context.js";
+import { forkSpecAfterRefresh } from "./fork-refresh.js";
 import { HostSourceSet } from "./host-sources.js";
 import { resolvePackage } from "./project.js";
 import { sourceMap } from "./source-map.js";
@@ -21,7 +21,6 @@ import {
   describeContentConflict,
   isCleanReplica,
   mergeFileTrees,
-  nextUpstreamConstraint,
   upstreamMergeConflictMessage,
 } from "./upstream-merge.js";
 
@@ -209,29 +208,6 @@ function writeRefreshedSpec(
     mergedContentPaths,
   );
   writeProjectFile(specPath, renderPackageSpec(updated));
-}
-
-function forkSpecAfterRefresh(
-  local: PackageSpec,
-  newUpstream: PackageSpec,
-  cleanReplica: boolean,
-  mergedContentPaths: readonly string[],
-): PackageSpec {
-  return {
-    ...local,
-    files: [...mergedContentPaths],
-    exports: cleanReplica ? new Map(newUpstream.exports) : local.exports,
-    templates: cleanReplica ? new Map(newUpstream.templates) : local.templates,
-    upstream: local.upstream
-      ? {
-          name: newUpstream.name,
-          constraint: nextUpstreamConstraint(
-            local.upstream.constraint,
-            newUpstream.version,
-          ),
-        }
-      : local.upstream,
-  };
 }
 
 function resolveNamed(

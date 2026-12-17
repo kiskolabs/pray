@@ -22,7 +22,7 @@ pub(super) fn quote_excerpt(bytes: &[u8]) -> String {
     quoted
 }
 
-pub(super) fn escape_display_controls(text: &str) -> String {
+pub(crate) fn escape_display_controls(text: &str) -> String {
     let mut escaped = String::new();
     for character in text.chars() {
         if character.is_control()

@@ -185,3 +185,60 @@ export function mergeSelectedPackageUpdate(
     }),
   };
 }
+
+export function printUpdateJsonReport(
+  manifestConstraintUpdates: Array<{
+    name: string;
+    from_constraint: string;
+    to_constraint: string;
+    registry_latest_version: string;
+  }>,
+  previous: Lockfile | undefined,
+  updated: Lockfile | undefined,
+  selectedPackage: string | undefined,
+  project: ResolvedProject,
+  upstreamConstraintUpdates: Array<{
+    name: string;
+    from_constraint: string;
+    to_constraint: string;
+    latest_version: string;
+  }> = [],
+): void {
+  const summary = buildUpdateSummary(
+    previous,
+    updated ?? {
+      prayfile_lock: "1",
+      spec: "prayfile-1",
+      generated_by: "",
+      manifest_hash: "",
+      source: [],
+      package: [],
+      target: [],
+      managed_span: [],
+      provisioned: [],
+    },
+    selectedPackage,
+    project,
+  );
+  const constraintBlocked = constraintBlockedPackagesJson(project);
+  const status =
+    manifestConstraintUpdates.length === 0 &&
+    upstreamConstraintUpdates.length === 0 &&
+    summary.updatedPackages.length === 0 &&
+    constraintBlocked.length === 0
+      ? "up_to_date"
+      : "updated";
+  process.stdout.write(
+    `${JSON.stringify(
+      {
+        status,
+        manifest_constraint_updates: manifestConstraintUpdates,
+        upstream_constraint_updates: upstreamConstraintUpdates,
+        updated_packages: summary.updatedPackages,
+        constraint_blocked_packages: constraintBlocked,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+}

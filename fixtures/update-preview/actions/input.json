@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "manifest_before": "cba06b5736faf67e54b07b561eae94395e774c517a7d910a54369e1263ccfbd4",
+  "manifest_after": "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437",
+  "lock_before": "0c030586945fe504b604ecc2e875c38ede400cd5cd73da9730302162e6b02c6f",
+  "packages": [
+    {
+      "name": "z",
+      "source": null,
+      "spec_before": "d4f02eaafd1a9e9de7d10972ca8e47fa7a985825c3c9c1e249c72683cb3e4f19",
+      "spec_after": "358d542b2f69e243f58f9ca1c33b0be62d0abe4c02be4e2dd82c90d324797788",
+      "paths": [],
+      "to": null,
+      "from": {
+        "constraint": "~> 1",
+        "version": "1.2.0",
+        "commit": null,
+        "tree": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138598ce9e7b759eb8292110622",
+        "artifact": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c"
+      }
+    },
+    {
+      "name": "a",
+      "source": "z",
+      "spec_before": "d4f02eaafd1a9e9de7d10972ca8e47fa7a985825c3c9c1e249c72683cb3e4f19",
+      "spec_after": "358d542b2f69e243f58f9ca1c33b0be62d0abe4c02be4e2dd82c90d324797788",
+      "paths": [],
+      "to": {
+        "constraint": "~> 1",
+        "version": "1.2.0",
+        "commit": null,
+        "tree": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138598ce9e7b759eb8292110622",
+        "artifact": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c"
+      },
+      "from": null
+    },
+    {
+      "name": "a",
+      "source": null,
+      "spec_before": "d4f02eaafd1a9e9de7d10972ca8e47fa7a985825c3c9c1e249c72683cb3e4f19",
+      "spec_after": "358d542b2f69e243f58f9ca1c33b0be62d0abe4c02be4e2dd82c90d324797788",
+      "paths": [
+        {
+          "path": "x/𐀀",
+          "action": "line-merged",
+          "base": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+          "upstream": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d",
+          "before": "2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6",
+          "after": "18ac3e7343f016890c510e93f935261169d9e3f565436429830faf0934f4f8e4"
+        },
+        {
+          "path": "x/",
+          "action": "deleted",
+          "base": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+          "upstream": null,
+          "before": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+          "after": null
+        },
+        {
+          "path": "x/ä",
+          "action": "kept",
+          "base": "3f79bb7b435b05321651daefd374cdc681dc06faa65e374e38337b88ca046dea",
+          "upstream": "3f79bb7b435b05321651daefd374cdc681dc06faa65e374e38337b88ca046dea",
+          "before": null,
+          "after": null
+        },
+        {
+          "path": "x/\b\f\n\r\t\u001b\"\\",
+          "action": "replaced",
+          "base": null,
+          "upstream": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "before": null,
+          "after": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "x/abc",
+          "action": "kept",
+          "base": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+          "upstream": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+          "before": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d",
+          "after": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"
+        }
+      ],
+      "to": {
+        "constraint": null,
+        "version": null,
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tree": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138598ce9e7b759eb8292110622",
+        "artifact": null
+      },
+      "from": null
+    },
+    {
+      "name": "a",
+      "source": "b",
+      "spec_before": "d4f02eaafd1a9e9de7d10972ca8e47fa7a985825c3c9c1e249c72683cb3e4f19",
+      "spec_after": "358d542b2f69e243f58f9ca1c33b0be62d0abe4c02be4e2dd82c90d324797788",
+      "paths": [],
+      "to": {
+        "constraint": "~> 1",
+        "version": "1.2.0",
+        "commit": null,
+        "tree": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138598ce9e7b759eb8292110622",
+        "artifact": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c"
+      },
+      "from": {
+        "constraint": "~> 1",
+        "version": "1.2.0",
+        "commit": null,
+        "tree": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138598ce9e7b759eb8292110622",
+        "artifact": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c"
+      }
+    }
+  ]
+}

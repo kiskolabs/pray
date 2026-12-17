@@ -1,26 +1,40 @@
 import { PrayError } from "pray-core/errors.js";
 import {
-  previewRemoteUpdates,
+  type UpdateFlags,
+  updateInputs,
   updateWithManifestConstraints,
 } from "./update-core.js";
 import { updateLatestCommand } from "./update-latest.js";
 
-export interface UpdateFlags {
-  packageName?: string;
-  major: boolean;
-  latest: boolean;
-  dryRun: boolean;
-  json: boolean;
-}
-
+export type { UpdateFlags } from "./update-core.js";
 export function parseUpdateArguments(argumentsList: string[]): UpdateFlags {
   let packageName: string | undefined;
   let major = false;
   let latest = false;
   let dryRun = false;
   let json = false;
-  for (const argument of argumentsList) {
+  let diff = false;
+  let expect: string | undefined;
+  const args = argumentsList.values();
+  for (const argument of args) {
     switch (argument) {
+      case "--diff":
+        diff = true;
+        break;
+      case "--expect": {
+        const value = args.next().value;
+        if (
+          expect ||
+          !value ||
+          value.length !== 24 ||
+          !/^[a-f0-9]+$/.test(value)
+        )
+          throw PrayError.usage(
+            "--expect requires one ID of 24 lowercase hexadecimal digits",
+          );
+        expect = value;
+        break;
+      }
       case "--major":
         major = true;
         break;
@@ -43,7 +57,8 @@ export function parseUpdateArguments(argumentsList: string[]): UpdateFlags {
         packageName = argument;
     }
   }
-  return { packageName, major, latest, dryRun, json };
+  if (diff && !dryRun) throw PrayError.usage("--diff requires --dry-run");
+  return { packageName, major, latest, dryRun, json, diff, expect };
 }
 
 export async function runUpdateCommand(argumentsList: string[]): Promise<void> {
@@ -58,21 +73,12 @@ export async function runUpdateCommand(argumentsList: string[]): Promise<void> {
     if (flags.dryRun) {
       throw PrayError.usage("major updates are not supported with --dry-run");
     }
-    await updateLatestCommand(flags.packageName, flags.json, false);
-    return;
   }
-  if (flags.latest) {
-    if (flags.dryRun && flags.json) {
-      throw PrayError.usage("--json is not supported with --dry-run");
-    }
-    await updateLatestCommand(flags.packageName, flags.json, flags.dryRun);
-    return;
-  }
-  if (flags.dryRun) {
-    await previewRemoteUpdates(flags.packageName, flags.json);
-    return;
-  }
-  await updateWithManifestConstraints(flags.packageName, flags.json, []);
+  if (flags.json && flags.dryRun)
+    throw PrayError.usage("--json is not supported with --dry-run");
+  const inputs = updateInputs(flags);
+  if (flags.major || flags.latest) return updateLatestCommand(inputs);
+  await updateWithManifestConstraints(inputs);
 }
 
 export { previewRemoteUpdates } from "./update-core.js";

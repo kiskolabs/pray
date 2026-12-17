@@ -11,6 +11,22 @@ describe("update flags", () => {
     assert.equal(flags.json, true);
   });
 
+  it("rejects unreviewable options before resolution", () => {
+    assert.throws(() => parseUpdateArguments(["--diff"]), /requires --dry-run/);
+    for (const id of [
+      "",
+      "A".repeat(24),
+      "0".repeat(23),
+      "f".repeat(25),
+      `${"0".repeat(24)}\n`,
+    ]) {
+      assert.throws(
+        () => parseUpdateArguments(["--expect", id]),
+        /24 lowercase/,
+      );
+    }
+  });
+
   it("reports unknown flags as usage errors", () => {
     assert.throws(
       () => parseUpdateArguments(["--unknown"]),

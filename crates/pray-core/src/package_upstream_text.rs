@@ -1,5 +1,5 @@
 #[path = "package_upstream_diff.rs"]
-mod diff;
+pub(crate) mod diff;
 
 use super::report::quote_excerpt;
 use diff::Edit;

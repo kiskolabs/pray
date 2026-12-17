@@ -14,6 +14,58 @@ module Pray
 
     module_function
 
+    def plan_refresh(spec, root, spec_path, text, locked, selected, pin, options)
+      paths = content_paths(spec.files)
+      adopt = !locked && !paths.empty?
+      incoming = adopt ? {} : verified_files(selected, pin)
+      base = base_files(locked, pin, incoming) { |old| yield(old) }
+      local = GitFork.local_files(root, paths | base.keys | incoming.keys)
+      lines = []
+      merged, conflicts = merge_file_trees(base, incoming, local, line_merged: lines)
+      unless conflicts.empty?
+        raise Error.resolution(
+          merge_conflict_message(spec.name, pin.name, locked&.version || "none", pin.version, conflicts.map(&:describe))
+        )
+      end
+      rewrite = !adopt && (locked&.version != pin.version || paths.empty?)
+      if rewrite
+        spec = refreshed_spec(spec, selected, base, local, merged)
+      end
+      next_spec = if rewrite || options.upstream_constraints.key?(spec.name)
+        PackageSpecRender.render_package_spec(spec).b
+      else
+        text.b
+      end
+      changes = GitFork::Changes.new(spec_path, text.b, local, merged, lines, base, incoming, next_spec)
+      [spec, GitFork::Result.new(nil, merged, changes)]
+    end
+
+    def refreshed_spec(spec, selected, base, local, merged)
+      updated = PackageSpecRender.fork_spec_after_refresh(spec, selected.spec, clean_replica?(base, local), merged.keys.sort)
+      updated.validate_relative_paths!
+      updated
+    end
+
+    def base_files(locked, pin, incoming)
+      if locked && locked.version == pin.version
+        ensure_locked_match!(locked, pin)
+        incoming
+      elsif locked
+        verified_files(yield(locked), locked)
+      else
+        {}
+      end
+    end
+
+    def verified_files(package, pin)
+      files = Resolve.load_package_file_bytes(package.root, package.spec)
+      ensure_locked_match!(pin, LockedUpstream.new(
+        name: package.spec.name, version: package.spec.version, source: pin.source,
+        tree_hash: PackageSpec.tree_hash_from_file_bytes(files), artifact_hash: package.artifact_hash
+      ))
+      files.reject { |path, _| identity_path?(path) }
+    end
+
     def plan_path_upstream_conflicts(project, previous, selected, options)
       user_config = Config.load_user_config
       git_sources = GitSources.prepare_git_sources(

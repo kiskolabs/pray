@@ -1,4 +1,4 @@
-.PHONY: build clean install test test-rs test-rb test-ts ruby-test \
+.PHONY: build clean install test test-rs test-rb test-ts test-release ruby-test \
 	bench bench-compat bench-scaling pressure-bench size-check loc-check rfc-ids \
 	audit audit-rust audit-ruby audit-npm \
 	libyears libyears-rust libyears-ruby libyears-npm bump-homebrew bump-aur \
@@ -12,6 +12,8 @@ TAG ?= v$(VERSION)
 ROOT ?= ./prayers
 SERVER ?=
 SIGNING_KEY ?=
+FROM ?=
+ONLY ?=
 
 build:
 	cargo build --workspace
@@ -22,7 +24,7 @@ clean:
 install:
 	cargo install --path crates/pray-cli --locked --force
 
-test: test-rs test-rb test-ts
+test: test-rs test-rb test-ts test-release
 
 test-rs:
 	cargo test --workspace --locked
@@ -33,6 +35,9 @@ test-rb:
 test-ts:
 	npm --prefix npmjs/pray-core test
 	npm --prefix npmjs/pray-cli test
+
+test-release:
+	$(MAKE) -C scripts/release test
 
 # Alias kept for older scripts and muscle memory.
 ruby-test: test-rb
@@ -137,19 +142,22 @@ release-distribution:
 	if [ -n "$(SIGNING_KEY)" ]; then args="$$args --signing-key $(SIGNING_KEY)"; fi; \
 	./scripts/release/distribution.sh $$args
 
-# After a successful full publish, wipe target/ so release and tooling artifacts do not accumulate.
+# Registries, then annotated tag, then GitHub Release (all.sh). Wipe target/ after.
+# Resume: make release-all FROM=npm  or  make release-all ONLY=github
 release-all:
 	@args="--publish --root $(ROOT)"; \
 	if [ -n "$(SERVER)" ]; then args="$$args --server $(SERVER)"; fi; \
 	if [ -n "$(SIGNING_KEY)" ]; then args="$$args --signing-key $(SIGNING_KEY)"; fi; \
+	if [ -n "$(FROM)" ]; then args="$$args --from $(FROM)"; fi; \
+	if [ -n "$(ONLY)" ]; then args="$$args --only $(ONLY)"; fi; \
 	./scripts/release/all.sh $$args
 	$(MAKE) clean
 
-# GitHub Release title is vX.Y.Z. Notes are that version's CHANGELOG.md section.
-# Requires CHANGELOG section for the workspace version. Creates annotated tag at HEAD.
+# Annotated tag vX.Y.Z at HEAD from CHANGELOG. Pushes github.com URLs before mirrors.
 release-tag:
 	./scripts/release/tag.sh --publish
 
+# GitHub Release notes for the workspace version (after the tag is on github.com).
 release-github:
 	./scripts/release/github.sh --publish
 

@@ -16,7 +16,7 @@ module Pray
       PACKAGE_COMMANDS = [
         "add <name> [constraint] [--path PATH]  declare a package in Prayfile",
         "remove <name>                          remove a package from Prayfile",
-        "update [package]                       re-resolve packages and git sources within constraints",
+        "update [package] [--dry-run [--diff]] [--expect ID]  re-resolve packages and git sources within constraints",
         "unlock <package>                       clear a locked package pin",
         "vendor                                 copy resolved packages locally",
         "clean                                  remove local cache and vendor trees"
@@ -121,18 +121,18 @@ module Pray
         "update" => <<~TEXT.strip,
           re-resolve package versions and git sources within current constraints
 
-          Usage: pray update [package] [--latest] [--dry-run]
+          Usage: pray update [package] [--latest] [--dry-run [--diff]] [--expect ID]
 
-          With no package name, update re-resolves the whole graph within constraints
-          and refreshes git source revisions. A package name unlocks that package only.
-          Path-fork packages can refresh from upstream.
+          Refresh all packages and Git sources, or unlock only the named package.
           When a branded path fork conflicts, reset conflicting content to the locked upstream,
           run update --latest, re-apply overlays, then bump the fork version.
           Listed local compose files are re-embedded by pray install, not by update.
 
           --latest adjusts constraints to allow the latest package versions.
           --latest also rewrites exact spec.upstream pins in path packages, then refreshes those trees.
-          --dry-run previews Git fork updates or, with --latest, planned constraint changes.
+          --dry-run prints a plan ID even with --quiet. It does not update project files.
+          --diff requires --dry-run and shows up to 20 fork files and 64 KiB of changes.
+          --expect ID checks 24 lowercase hex digits before applying or previewing the update.
         TEXT
         "plan" => <<~TEXT.strip,
           preview what install or apply would write after patch

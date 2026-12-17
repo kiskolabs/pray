@@ -135,6 +135,9 @@ impl Project {
     pub fn failure(&self, arguments: &[&str], diagnostics: &[&str]) {
         let output = self.run(arguments);
         assert!(!output.status.success(), "{output:?}");
+        assert!(!String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .any(|line| line.starts_with("plan: ")));
         let message = String::from_utf8(output.stderr).unwrap();
         for expected in diagnostics {
             assert!(

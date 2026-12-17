@@ -21,6 +21,7 @@ import {
   resolveRegistryPackageRoot,
 } from "../registry/index.js";
 import { localRegistryRoot } from "../registry/local-root.js";
+import { registryTrustRule } from "../registry/signature.js";
 import { declaredSourceDirectory } from "../source-path.js";
 import { lockfilePreferredVersion, type ResolveOptions } from "./context.js";
 import { annotateMissingGitCatalog } from "./git-refresh.js";
@@ -217,3 +218,19 @@ export function vendoredPackageRoot(
 }
 
 export { discoverDistributionRoot, localGitSourceRoot };
+
+export function permitsUnverifiedVendor(
+  declaration: ManifestPackage,
+  sources: Map<string, ManifestSource>,
+): boolean {
+  if (declaration.path || declaration.tarball) return true;
+  const sourceName = impliedSourceName(declaration, sources);
+  const source = sourceName && sources.get(sourceName);
+  if (
+    !source ||
+    !["registry", "static index", "git", "pray_ssh"].includes(source.kind)
+  )
+    return true;
+  const rule = registryTrustRule(source.url.replace(/^git\+/, ""));
+  return !rule.require_signed_packages && !rule.allowed_publishers?.length;
+}

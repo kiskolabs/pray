@@ -63,7 +63,7 @@ pub(in crate::resolve) fn resolve_package(
         )));
     }
     spec.satisfy_constraint(&declaration.constraint)?;
-    let (git_upstream, planned_files, git_upstream_changes) = super::git_fork::resolve_git_fork(
+    let (git_upstream, mut planned_files, mut fork_changes) = super::git_fork::resolve_git_fork(
         declaration,
         &mut spec,
         (&spec_path, &spec_text),
@@ -73,14 +73,6 @@ pub(in crate::resolve) fn resolve_package(
     )?
     .map(|fork| (Some(fork.lock), fork.files, fork.changes))
     .unwrap_or_default();
-    let selected_exports = select_exports(declaration, &spec)?;
-    let file_bytes = match planned_files {
-        Some(files) => files,
-        None => load_package_file_bytes(&root, &spec)?,
-    };
-    let tree_hash = PackageSpec::tree_hash_from_file_bytes(&file_bytes)?;
-    let export_bodies = load_export_bodies(&file_bytes, &spec, &selected_exports)?;
-    let skill_files = build_skill_file_index(&spec);
     let upstream_context = super::resolve_upstream::UpstreamResolutionContext::new(
         project_root,
         sources,
@@ -90,8 +82,40 @@ pub(in crate::resolve) fn resolve_package(
         lockfile,
         options,
     );
+    if let (Some(pin), Some(constraint)) = (
+        &mut spec.upstream,
+        options.upstream_constraints.get(&declaration.name),
+    ) {
+        pin.constraint.clone_from(constraint);
+    }
     let upstream =
         super::resolve_upstream::lock_path_upstream(&upstream_context, declaration, &spec)?;
+    if let Some((pin, selected)) = &upstream {
+        if options.plan_path_upstreams
+            && (options.ignore_locked_versions
+                || options.unlocked_packages.contains(&declaration.name))
+        {
+            let (files, changes) = super::resolve_upstream::plan_refresh(
+                &upstream_context,
+                &root,
+                (&spec_path, &spec_text),
+                &mut spec,
+                pin,
+                selected,
+            )?;
+            planned_files = Some(files);
+            fork_changes = Some(changes);
+        }
+    }
+    let upstream = upstream.map(|(pin, _)| pin);
+    let selected_exports = select_exports(declaration, &spec)?;
+    let file_bytes = match planned_files {
+        Some(files) => files,
+        None => load_package_file_bytes(&root, &spec)?,
+    };
+    let tree_hash = PackageSpec::tree_hash_from_file_bytes(&file_bytes)?;
+    let export_bodies = load_export_bodies(&file_bytes, &spec, &selected_exports)?;
+    let skill_files = build_skill_file_index(&spec);
     let artifact = artifact.unwrap_or_else(|| {
         format!(
             "path:{}",
@@ -114,6 +138,7 @@ pub(in crate::resolve) fn resolve_package(
         explicit: false,
         upstream,
         git_upstream,
-        git_upstream_changes,
+        spec_before: spec_text,
+        fork_changes,
     })
 }

@@ -9,7 +9,7 @@ pub(in crate::resolve) fn lock_path_upstream(
     context: &UpstreamResolutionContext<'_>,
     declaration: &ManifestPackage,
     spec: &crate::package_spec::PackageSpec,
-) -> PrayResult<Option<LockedUpstream>> {
+) -> PrayResult<Option<(LockedUpstream, super::ResolvedPackage)>> {
     let Some(upstream) = &spec.upstream else {
         return Ok(None);
     };
@@ -54,15 +54,15 @@ pub(in crate::resolve) fn lock_path_upstream(
     let resolved = context.resolve(&name, &constraint, source.as_deref())?;
     let resolved_upstream = LockedUpstream {
         name,
-        version: resolved.spec.version,
+        version: resolved.spec.version.clone(),
         source,
-        tree_hash: resolved.tree_hash,
-        artifact_hash: resolved.artifact_hash,
+        tree_hash: resolved.tree_hash.clone(),
+        artifact_hash: resolved.artifact_hash.clone(),
     };
     if let (Some(locked), false) = (&locked, refresh) {
         ensure_locked_upstream_matches(locked, &resolved_upstream)?;
     }
-    Ok(Some(resolved_upstream))
+    Ok(Some((resolved_upstream, resolved)))
 }
 
 pub(super) fn implied_upstream_source(

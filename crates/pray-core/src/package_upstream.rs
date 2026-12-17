@@ -71,11 +71,12 @@ pub use overlay::{overlay_drift_line, overlay_file_changes, OverlayFileChange};
 
 #[path = "package_upstream_report.rs"]
 mod report;
-pub(crate) use report::describe_conflicts;
 pub use report::format_fork_paths;
+pub(crate) use report::{describe_conflicts, escape_display_controls};
 
 #[path = "package_upstream_text.rs"]
 mod text;
+pub(crate) use text::diff;
 
 pub fn merge_content_files(
     old_content: &BTreeMap<String, Vec<u8>>,

@@ -59,7 +59,7 @@ module Pray
         artifact_hash: resolved.artifact_hash
       )
       ensure_locked_match!(locked, resolved_upstream) if !refresh && locked
-      resolved_upstream
+      [resolved_upstream, resolved]
     end
 
     def resolution_input(declaration, spec, sources, locked, refresh)

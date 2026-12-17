@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preview path-fork changes with `pray update --dry-run --diff` and verify the reviewed plan with `--expect ID` (RFC-0125).
+
 ## 1.29.0 (2026-12-17)
 
 - Prefer platform binaries in Rust `pray upgrade` from `PRAY_RELEASE_ORIGIN` (default `https://pray.kisko.dev`), then GitHub Releases, then `cargo install` with a temporary build directory removed afterward.

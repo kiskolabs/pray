@@ -1,12 +1,12 @@
 use std::ops::Range;
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Edit {
+pub(crate) struct Edit {
     pub base: Range<usize>,
     pub side: Range<usize>,
 }
 
-pub(super) fn edits(base: &[&[u8]], side: &[&[u8]]) -> Option<Vec<Edit>> {
+pub(crate) fn edits(base: &[&[u8]], side: &[&[u8]]) -> Option<Vec<Edit>> {
     let prefix = base.iter().zip(side).take_while(|(a, b)| a == b).count();
     let suffix = base[prefix..]
         .iter()

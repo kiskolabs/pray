@@ -65,14 +65,31 @@ pub(crate) fn parse_remove_command(arguments: std::vec::IntoIter<String>) -> Pra
     Ok(Command::Remove { name })
 }
 
-pub(crate) fn parse_update_command(arguments: std::vec::IntoIter<String>) -> PrayResult<Command> {
+pub(crate) fn parse_update_command(
+    mut arguments: std::vec::IntoIter<String>,
+) -> PrayResult<Command> {
     let mut package = None;
     let mut major = false;
     let mut latest = false;
     let mut dry_run = false;
     let mut json = false;
-    for argument in arguments {
+    let mut diff = false;
+    let mut expect = None;
+    while let Some(argument) = arguments.next() {
         match argument.as_str() {
+            "--diff" => diff = true,
+            "--expect" => {
+                let value = arguments.next().unwrap_or_default();
+                if expect.is_some()
+                    || value.len() != 24
+                    || !value.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f'))
+                {
+                    return Err(PrayError::Unsupported(
+                        "--expect requires one ID of 24 lowercase hexadecimal digits".into(),
+                    ));
+                }
+                expect = Some(value);
+            }
             "--major" => major = true,
             "--latest" => latest = true,
             "--dry-run" => dry_run = true,
@@ -93,7 +110,12 @@ pub(crate) fn parse_update_command(arguments: std::vec::IntoIter<String>) -> Pra
             }
         }
     }
+    if diff && !dry_run {
+        return Err(PrayError::Unsupported("--diff requires --dry-run".into()));
+    }
     Ok(Command::Update {
+        diff,
+        expect,
         package,
         major,
         latest,

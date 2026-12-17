@@ -1,17 +1,14 @@
 use crate::project_paths::lockfile_path;
 use pray_core::lockfile::read_lockfile;
-use pray_core::manifest::Manifest;
+
 use pray_core::package_upstream::{format_fork_paths, upstream_merge_conflict_message};
 use pray_core::resolve::resolve_upstream::{
-    apply_path_upstream_latest_constraints, plan_path_upstream_conflicts,
-    plan_path_upstream_latest_constraints, PathUpstreamLatestConstraint,
+    plan_path_upstream_conflicts, plan_path_upstream_latest_constraints,
+    PathUpstreamLatestConstraint,
 };
-use pray_core::resolve::{
-    apply_path_upstream_refreshes_with_report, PathUpstreamRefresh, ResolvedProject,
-};
+use pray_core::resolve::ResolvedProject;
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
-use std::path::Path;
 
 pub(super) fn plan_latest_upstream_constraints(
     project: &ResolvedProject,
@@ -45,46 +42,6 @@ pub(super) fn latest_upstream_constraint_updates_json(
             })
         })
         .collect()
-}
-
-pub(super) fn resolve_after_latest_upstream(
-    manifest_path: &Path,
-    project_root: &Path,
-    manifest: Manifest,
-    options: &ResolveOptions,
-    selected: Option<&str>,
-    plans: &[PathUpstreamLatestConstraint],
-    dry_run: bool,
-) -> PrayResult<(ResolvedProject, PathUpstreamRefresh)> {
-    if !dry_run {
-        apply_path_upstream_latest_constraints(plans)?;
-    }
-    let mut candidate = pray_core::resolve::resolve_manifest_in_context(
-        manifest_path,
-        project_root,
-        manifest.clone(),
-        options,
-    )?;
-    let previous = read_lockfile(&lockfile_path()).ok();
-    if dry_run {
-        report_path_upstream_would_conflicts(&candidate, previous.as_ref(), selected, options)?;
-        return Ok((candidate, PathUpstreamRefresh::default()));
-    }
-    let report = apply_path_upstream_refreshes_with_report(
-        &candidate,
-        previous.as_ref(),
-        selected,
-        options,
-    )?;
-    if report.changed {
-        candidate = pray_core::resolve::resolve_manifest_in_context(
-            manifest_path,
-            project_root,
-            manifest,
-            options,
-        )?;
-    }
-    Ok((candidate, report))
 }
 
 pub(crate) fn report_path_upstream_would_conflicts(

@@ -66,11 +66,22 @@ the post-registry steps. `github.sh` refuse confirmation now exits 2.
 - After a chosen Latest tag exists as a GitHub Release, refresh Homebrew
   and AUR checksums.
 - Optionally backfill `v1.22.0` through `v1.24.0`.
+- Optionally create GitHub Releases for the six backfilled tags
+  (`github.sh --publish --version …` with `--latest=false`).
 - Finish npm / JSR / RubyGems for 1.28.0 if those surfaces should match
   crates.io before calling distribution packaging done.
 - Commit the script fix and issue note when ready.
-- If `git push origin <tag>` fails on the GitLab push URL, set
-  `PRAY_RELEASE_GIT_REMOTE` or `--remote` to the working GitHub remote.
+
+## Effects (follow-up)
+
+`scripts/release/git_remote.sh` makes `tag.sh` push `github.com` URLs
+before other remotes and treat non-github mirrors as best-effort, so a
+broken `git@gitlab.com:…` push URL on `origin` no longer aborts
+`make release-all` before `github.sh`.
+
+`all.sh` accepts `--from` / `--only` (Makefile `FROM=` / `ONLY=`) so an
+interrupted cut can restart at any surface; interrupt and failure paths
+print a `FROM=` resume hint.
 
 ## Source
 

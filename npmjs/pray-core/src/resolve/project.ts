@@ -26,7 +26,7 @@ import {
 } from "../package-spec/index.js";
 import { treeHashFromFileBytes } from "../package-spec/tree-hash.js";
 import { activeInvocationContext } from "../project-context/runtime.js";
-import { registryTrustRule } from "../registry/signature.js";
+
 import { readSourceFile } from "../source-path.js";
 import { defaultResolveOptions, type ResolveOptions } from "./context.js";
 import { rejectDependencyCycles, validateOptionalReferrals } from "./deps.js";
@@ -43,7 +43,7 @@ import {
 import { HostSourceSet } from "./host-sources.js";
 import { resolveLocalFile } from "./local.js";
 import {
-  impliedSourceName,
+  permitsUnverifiedVendor,
   resolvePackageRoot,
   vendoredPackageRoot,
 } from "./package-root.js";
@@ -232,34 +232,7 @@ export async function resolvePackage(
     previous,
     options,
   );
-  const selectedExports = selectExports(declaration, spec);
-  const treeHash = fork?.files
-    ? treeHashFromFileBytes(fork.files)
-    : treeHashForRoot(root, spec);
-  const exportBodies = loadExportBodies(
-    root,
-    spec,
-    selectedExports,
-    fork?.files,
-  );
-  const skillFiles = buildSkillFileIndex(spec);
-  const resolved: ResolvedPackage = {
-    declaration,
-    root,
-    spec,
-    treeHash,
-    artifactHash: treeHash,
-    artifact: resolution.artifact ?? `path:${resolve(root)}`,
-    selectedExports,
-    sourceChecksum: treeHash,
-    exportBodies,
-    skillFiles,
-    signerFingerprint: resolution.signerFingerprint,
-    registryLatestVersion: resolution.registryLatestVersion,
-    gitUpstream: fork?.lock,
-    gitForkChanges: fork?.changes,
-  };
-  resolved.upstream = await lockPathUpstream(
+  const upstream = await lockPathUpstream(
     declaration,
     spec,
     sources,
@@ -275,24 +248,34 @@ export async function resolvePackage(
         lockfile,
         options,
       ),
+    { root, specPath, specBefore: specBytes },
   );
+  const files = upstream?.changes?.after ?? fork?.files;
+  const selectedExports = selectExports(declaration, spec);
+  const treeHash = files
+    ? treeHashFromFileBytes(files)
+    : treeHashForRoot(root, spec);
+  const exportBodies = loadExportBodies(root, spec, selectedExports, files);
+  const skillFiles = buildSkillFileIndex(spec);
+  const resolved: ResolvedPackage = {
+    declaration,
+    root,
+    spec,
+    treeHash,
+    artifactHash: treeHash,
+    artifact: resolution.artifact ?? `path:${resolve(root)}`,
+    selectedExports,
+    sourceChecksum: treeHash,
+    exportBodies,
+    skillFiles,
+    signerFingerprint: resolution.signerFingerprint,
+    registryLatestVersion: resolution.registryLatestVersion,
+    gitUpstream: fork?.lock,
+    specBefore: specBytes,
+    upstream: upstream?.pin,
+    gitForkChanges: upstream?.changes ?? fork?.changes,
+  };
   return resolved;
-}
-
-function permitsUnverifiedVendor(
-  declaration: ManifestPackage,
-  sources: Map<string, ManifestSource>,
-): boolean {
-  if (declaration.path || declaration.tarball) return true;
-  const sourceName = impliedSourceName(declaration, sources);
-  const source = sourceName && sources.get(sourceName);
-  if (
-    !source ||
-    !["registry", "static index", "git", "pray_ssh"].includes(source.kind)
-  )
-    return true;
-  const rule = registryTrustRule(source.url.replace(/^git\+/, ""));
-  return !rule.require_signed_packages && !rule.allowed_publishers?.length;
 }
 
 export { defaultResolveOptions, type ResolveOptions } from "./context.js";

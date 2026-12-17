@@ -11,7 +11,7 @@ pub(super) fn collect_tree_files(
 ) -> PrayResult<()> {
     let (only, except) = filters;
     let (package, export) = origin;
-    if package.git_upstream_changes.is_none() && !source_root.is_dir() {
+    if package.fork_changes.is_none() && !source_root.is_dir() {
         return Err(PrayError::Render(format!(
             "folder source directory missing: {}",
             source_root.display()

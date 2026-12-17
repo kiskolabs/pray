@@ -337,7 +337,7 @@ fn update_keeps_exact_upstream_pin_until_latest() {
 #[test]
 fn update_latest_dry_run_does_not_rewrite_upstream_pin() {
     let catalog = catalog_after_upstream_bump("= 1.4.3");
-    let preview = run_pray(&catalog, &["update", "--latest", "--dry-run"]);
+    let preview = run_pray(&catalog, &["update", "--latest", "--dry-run", "--diff"]);
     assert_success(&preview, "update --latest --dry-run");
     let stdout = String::from_utf8_lossy(&preview.stdout);
     assert!(
@@ -353,6 +353,17 @@ fn update_latest_dry_run_does_not_rewrite_upstream_pin() {
     let testing = fs::read_to_string(catalog.join("packages/fork-base/exports/testing-basics.md"))
         .expect("fork export");
     assert_eq!(testing, "Testing guidance\n");
+    assert!(stdout.contains("+Testing guidance v2"));
+    let id = stdout
+        .lines()
+        .last()
+        .unwrap()
+        .strip_prefix("plan: ")
+        .unwrap();
+    assert_success(
+        &run_pray(&catalog, &["update", "--latest", "--expect", id]),
+        "apply reviewed latest",
+    );
 }
 
 #[test]
@@ -546,5 +557,30 @@ fn outdated_lists_path_fork_file_drift() {
     assert!(
         stdout.contains("README.md") && stdout.contains("differs"),
         "outdated should list fork drift:\n{stdout}"
+    );
+}
+
+#[test]
+fn latest_without_lock_updates_only_the_constraint_of_a_populated_fork() {
+    let catalog = catalog_after_upstream_bump("= 1.4.3");
+    fs::remove_file(catalog.join("Prayfile.lock")).unwrap();
+    let preview = run_pray(&catalog, &["update", "--latest", "--dry-run"]);
+    assert_success(&preview, "preview without lock");
+    let stdout = String::from_utf8_lossy(&preview.stdout);
+    let id = stdout
+        .lines()
+        .last()
+        .unwrap()
+        .strip_prefix("plan: ")
+        .unwrap();
+    assert_success(
+        &run_pray(&catalog, &["update", "--latest", "--expect", id]),
+        "apply without lock",
+    );
+    let spec = fs::read_to_string(catalog.join("packages/fork-base/fork-base.prayspec")).unwrap();
+    assert!(spec.contains("= 1.4.4"));
+    assert_eq!(
+        fs::read_to_string(catalog.join("packages/fork-base/exports/testing-basics.md")).unwrap(),
+        "Testing guidance\n"
     );
 }

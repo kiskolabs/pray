@@ -200,3 +200,86 @@ fn a_branch_moved_to_unrelated_history_leaves_the_fork_and_lock_unchanged() {
     project.failure(&["update"], &["sample/fork", &project.origin.base]);
     assert_eq!(project.snapshot(), before);
 }
+
+#[test]
+fn preview_binds_reviewed_content_before_writing() {
+    let project = Project::new();
+    project.failure(&["update", "--diff"], &["requires --dry-run"]);
+    project.failure(
+        &["update", "--expect", "AAAAAAAAAAAAAAAAAAAAAAAA"],
+        &["24 lowercase"],
+    );
+    project.success(&["install"]);
+    project.origin.branch(&project.origin.updated);
+    let before = project.snapshot();
+    let output = project.success(&["update", "--dry-run", "--diff"]);
+    assert!(output.contains("--- a/vendor/review/details.md"));
+    assert!(output.contains("-Original details.\n+Revised details."));
+    let id = output
+        .lines()
+        .last()
+        .unwrap()
+        .strip_prefix("plan: ")
+        .unwrap();
+    assert_eq!(id.len(), 24);
+    assert_eq!(
+        project.success(&["--quiet", "update", "--dry-run", "--expect", id]),
+        format!("plan: {id}\n")
+    );
+    assert_eq!(project.snapshot(), before);
+    project.write(GUIDE, &project.origin.history.independent_local_edit);
+    let edited = project.snapshot();
+    let preview = project.success(&["update", "--dry-run"]);
+    let next = preview
+        .lines()
+        .last()
+        .unwrap()
+        .strip_prefix("plan: ")
+        .unwrap();
+    assert_ne!(id, next);
+    project.failure(&["update", "--expect", id], &[id, next]);
+    project.failure(&["update", "--expect", id, "--dry-run"], &[id, next]);
+    assert_eq!(project.snapshot(), edited);
+    project.success(&["update", "--expect", next]);
+    assert_eq!(project.read(GUIDE), project.origin.history.merged);
+}
+
+#[test]
+fn unchanged_git_upstream_still_binds_local_bytes() {
+    let project = Project::new();
+    project.success(&["install"]);
+    let original = project.success(&["update", "--dry-run"]);
+    let id = original
+        .lines()
+        .last()
+        .unwrap()
+        .strip_prefix("plan: ")
+        .unwrap();
+    let local = project.read("fork/local.md");
+    project.write("fork/local.md", "Fork-specific edit.\n");
+    project.failure(&["update", "--dry-run", "--expect", id], &[id, "computed"]);
+    project.write("fork/local.md", &local);
+    project.write(DETAILS, "Local note.\n");
+    let edited = project.snapshot();
+    project.failure(&["update", "--expect", id], &[id, "computed"]);
+    assert_eq!(project.snapshot(), edited);
+}
+
+#[test]
+fn unchanged_git_fork_preserves_local_absence() {
+    let project = Project::new();
+    project.success(&["install"]);
+    fs::remove_file(project.root.join(DETAILS)).unwrap();
+    let before = project.snapshot();
+    let output = project.success(&["update", "--dry-run", "--diff"]);
+    assert_eq!(project.snapshot(), before);
+    assert!(!output.contains("+++ b/"));
+    let id = output
+        .lines()
+        .last()
+        .unwrap()
+        .strip_prefix("plan: ")
+        .unwrap();
+    project.success(&["update", "--expect", id]);
+    assert!(!project.root.join(DETAILS).exists());
+}

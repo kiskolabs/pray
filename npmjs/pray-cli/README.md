@@ -31,6 +31,8 @@ From a project with a `Prayfile`:
 ```sh
 pray manifest
 pray install
+pray update --dry-run --diff
+pray update --expect "$PLAN_ID"
 pray verify --strict
 pray drift
 pray publish --root ./prayers

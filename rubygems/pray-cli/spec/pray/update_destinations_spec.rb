@@ -67,16 +67,34 @@ RSpec.describe "destination recovery" do
   it "rejects unavailable update options before changing the project" do
     manifest = File.read(manifest_path)
     lockfile = File.read(File.join(root, "Prayfile.lock"))
-    %w[--major --json].each do |option|
+    %w[--major --json --diff --expect].each do |option|
       expect { Pray::CLI.run(["--path", root, "update", option]) }
         .to raise_error(Pray::Error)
       expect(File.read(manifest_path)).to eq(manifest)
       expect(File.read(File.join(root, "Prayfile.lock"))).to eq(lockfile)
     end
     expect { Pray::CLI.run(["--path", root, "update", "--dry-run"]) }
-      .to raise_error(Pray::Error)
+      .to output(/plan: [0-9a-f]{24}\n\z/).to_stdout
     expect(File.read(manifest_path)).to eq(manifest)
     expect(File.read(File.join(root, "Prayfile.lock"))).to eq(lockfile)
+  end
+
+  %w[Prayfile Prayfile.lock package/files/a.md].each do |target|
+    it "keeps concurrent changes to #{target} and rolls back rendered updates" do
+      path = File.join(root, target)
+      edited = File.binread(path) + "\n# concurrent edit\n"
+      output = File.join(root, "INSTRUCTIONS.md")
+      original = File.binread(output)
+      File.write(File.join(root, "local.md"), "new rules\n")
+      allow(Pray::Render).to receive(:write_rendered_targets).and_wrap_original do |write, *args|
+        write.call(*args)
+        File.binwrite(path, edited)
+      end
+
+      expect { Pray::CLI.run(["--path", root, "update"]) }.to raise_error(Pray::Error, /changed/)
+      expect(File.binread(path)).to eq(edited)
+      expect(File.binread(output)).to eq(original)
+    end
   end
 
   it "rejects oversized destinations before changing output" do

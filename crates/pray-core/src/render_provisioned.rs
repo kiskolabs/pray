@@ -89,7 +89,7 @@ fn substitute_bytes(
 
 fn pending_git_file(package: &ResolvedPackage, source: &Path) -> Option<Arc<[u8]>> {
     let path = source.strip_prefix(&package.root).ok()?.to_str()?;
-    package.git_upstream_changes.as_ref()?.file(path)
+    package.fork_changes.as_ref()?.file(path)
 }
 
 fn collect_exact_file_bindings(

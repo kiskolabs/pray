@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preview path-fork changes with `pray update --dry-run --diff` and verify the reviewed plan with `--expect ID` (RFC-0125).
+
 ## 1.29.0 (2026-12-17)
 
 - Keep Git declarations inside packaged prayspecs and reject credential-shaped or query-bearing network Git URLs before opening the origin cache.

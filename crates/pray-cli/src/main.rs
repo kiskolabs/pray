@@ -165,12 +165,14 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
         } => add_command(name, constraint, path),
         Command::Remove { name } => remove_command(name),
         Command::Update {
+            diff,
+            expect,
             package,
             major,
             latest,
             dry_run,
             json,
-        } => update_command(package, major, latest, dry_run, json),
+        } => update_command(package, major, latest, dry_run, json, diff, expect),
         Command::Unlock { package } => unlock_command(package),
         Command::Install {
             locked,
