@@ -133,8 +133,8 @@ if [[ ${#planned[@]} -eq 0 ]]; then
 fi
 
 if ! release_confirm "Write GitHub Release notes for ${#planned[@]} tag(s)?"; then
-  echo "skipped github release publish"
-  exit 0
+  echo "refused github release publish; release remains incomplete without notes" >&2
+  exit 2
 fi
 
 for version in "${planned[@]}"; do

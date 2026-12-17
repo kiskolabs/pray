@@ -13,7 +13,8 @@ Publishing is intentional and operator-driven. Scripts default to dry-run / buil
 | `jsr.sh` | jsr.io (`@kiskolabs/pray-core`, then `@kiskolabs/pray-cli`) | publish dry-run | `--publish` |
 | `rubygems.sh` | RubyGems (`pray-cli`) | build gem | `--publish` |
 | `distribution.sh` | pray distribution point | requires `--root` / `--server` | omit `--dry-run` |
-| `all.sh` | all of the above | dry-run registries | `--publish` plus DP args |
+| `all.sh` | registries, then git tag, then GitHub Release | dry-run | `--publish` plus DP args; `--skip-tag` / `--skip-github` |
+| `tag.sh` | annotated git tag `vX.Y.Z` at HEAD | print plan | `--publish` (create if needed and push) |
 | `github.sh` | GitHub Release for `vX.Y.Z` | print title and one CHANGELOG section | `--publish` (create or edit); `--all` rewrites existing releases |
 | `aur_bump.sh` | `packaging/aur/pray-cli/PKGBUILD` | rewrite version and sha256 | n/a (no upload) |
 
@@ -90,11 +91,18 @@ npm publish with account 2FA: set `NPM_OTP` to an authenticator code for that ru
 
 `gem push` uses the same rule: the script does not pipe it, so the RubyGems OTP or WebAuthn prompt stays on the terminal. Optional one-time code: `GEM_HOST_OTP_CODE`. After a failed push, a version already on RubyGems is skipped.
 
-Create or edit the GitHub Release for the workspace version:
+Create and push the annotated git tag, then create or edit the GitHub Release.
+`all.sh --publish` runs both after language registries unless skipped:
 
 ```sh
+scripts/release/tag.sh --publish
 scripts/release/github.sh --publish
+# or
+make release-tag
+make release-github
 ```
+
+Refuse confirmation on either step exits non-zero so a registry-only cut cannot look finished. Default tag remote is `origin` (`PRAY_RELEASE_GIT_REMOTE` / `--remote`).
 
 Platform CLI archives (always unsigned in CI) are built by `.github/workflows/build-cli-release.yml` after the tag exists. The attach job creates the GitHub Release from CHANGELOG when missing, or uploads assets onto the existing release. `github.sh` / `make release-github` only writes notes and does not remove assets. Operator codesign, notarize, Trusted Signing, and cosign stay local against those archives; see `docs/releasing.md` and `packaging/README.md`.
 
@@ -115,9 +123,10 @@ make release-npm
 make release-jsr
 make release-rubygems
 make release-distribution ROOT=./prayers
+make release-tag
 make release-github
 make release-github-sync
 make bump-aur
 ```
 
-`github.sh` reads `CHANGELOG.md`. Title is `vX.Y.Z` so the GitHub name is never empty. Notes stop at the next `##` version heading. `--all` edits releases that already exist; it does not create tags or notify for missing versions.
+`tag.sh` reads `CHANGELOG.md` for the annotated-tag message body. `github.sh` reads the same file for Release notes. Title is `vX.Y.Z` so the GitHub name is never empty. Notes stop at the next `##` version heading. `--all` edits releases that already exist; it does not create tags or notify for missing versions.

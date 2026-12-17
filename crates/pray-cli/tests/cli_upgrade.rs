@@ -44,6 +44,8 @@ fn upgrade_command_is_documented_in_help() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("cargo install"));
     assert!(stdout.contains("pray upgrade"));
+    assert!(stdout.contains("PRAY_RELEASE_ORIGIN"));
+    assert!(stdout.contains("PRAY_UPGRADE_SOURCE"));
 }
 
 #[test]

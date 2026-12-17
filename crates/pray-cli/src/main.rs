@@ -10,6 +10,9 @@ mod cli_parse_packages;
 mod cli_parse_remote;
 mod cli_parse_search;
 mod cli_release;
+mod cli_upgrade;
+mod cli_upgrade_cargo;
+mod cli_upgrade_http;
 mod command;
 mod commands_doctor;
 mod commands_init;
@@ -269,7 +272,7 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
         Command::Tree => tree_command(),
         Command::Sync { root, peers } => sync_command(root, peers),
         Command::Trust { arguments } => trust_command::run_trust_command(arguments),
-        Command::Upgrade => cli_release::upgrade_command(),
+        Command::Upgrade => cli_upgrade::upgrade_command(),
         Command::Version => cli_release::version_command(),
         Command::Completion { shell } => completion_command(&shell),
     };

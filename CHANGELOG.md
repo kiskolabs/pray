@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prefer platform binaries in Rust `pray upgrade` from `PRAY_RELEASE_ORIGIN` (default `https://pray.kisko.dev`), then GitHub Releases, then `cargo install` with a temporary build directory removed afterward.
+
 ## 1.28.0 (2026-12-16)
 
 - Accept the installed layout of compose targets in `pray install --locked` and `--frozen` when their managed blocks follow locally arranged text.

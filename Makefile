@@ -3,7 +3,7 @@
 	audit audit-rust audit-ruby audit-npm \
 	libyears libyears-rust libyears-ruby libyears-npm bump-homebrew bump-aur \
 	release-dry-run release-crates release-npm release-jsr release-rubygems release-distribution release-all \
-	release-github release-github-sync \
+	release-tag release-github release-github-sync \
 	coverage coverage-rust mutants fuzz-build
 
 HOMEBREW_TAP ?= $(abspath ../../amkisko/homebrew-tap)
@@ -146,6 +146,10 @@ release-all:
 	$(MAKE) clean
 
 # GitHub Release title is vX.Y.Z. Notes are that version's CHANGELOG.md section.
+# Requires CHANGELOG section for the workspace version. Creates annotated tag at HEAD.
+release-tag:
+	./scripts/release/tag.sh --publish
+
 release-github:
 	./scripts/release/github.sh --publish
 

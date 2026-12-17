@@ -3,6 +3,7 @@ pub mod auth;
 mod auth_store;
 pub mod cli_release;
 pub mod cli_suggest;
+pub mod cli_upgrade;
 pub mod client_trust;
 mod compose_dest;
 pub mod config;

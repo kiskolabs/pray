@@ -2,7 +2,12 @@
 
 Manual release checklist for the reference CLI and library packages.
 
-Publishing is not automated in CI. Operators run the scripts under `scripts/release/` after tagging and validating.
+Publishing is not automated in CI. Operators run the scripts under
+`scripts/release/`. A full `make release-all` publishes language registries,
+then creates and pushes the annotated `vX.Y.Z` tag at HEAD, then writes the
+GitHub Release notes. Skip those post-steps only with
+`./scripts/release/all.sh --publish --skip-tag --skip-github` when a surface
+must move alone.
 
 ## Package names
 
@@ -88,13 +93,20 @@ Exit codes for operators: `docs/cli-exit-codes.md` (normative table in RFC 0040)
 
 ## After language registry publish
 
-1. Create a GitHub Release for `vX.Y.Z` so `pray` upgrade notices can resolve the latest tag. Run `make release-github` (or `./scripts/release/github.sh --publish`). The title is `vX.Y.Z`. Notes are that version's `CHANGELOG.md` heading and bullets only. When the annotated tag already exists, the script uses `gh release create --verify-tag` or `gh release edit` and omits `--target`. `--target` accepts a branch or full commit SHA; a short SHA returns HTTP 422. Creating a version other than the workspace version passes `--latest=false`. Preview notes with `./scripts/release/github.sh --notes-only`. Rewrite every existing GitHub Release from `CHANGELOG.md` with `make release-github-sync`.
-2. Build platform CLI archives with `.github/workflows/build-cli-release.yml` (tag push `v*` or Actions `workflow_dispatch`). The workflow always produces unsigned macOS universal, Linux x86_64, and Windows x86_64 archives plus checksums as artifacts. Each archive includes a `SIGNING` sidecar (`status=unsigned`, `sign_path=local`, plus the platform identity from repo vars: `team_id`, `cosign_identity`, or `signer_subject`). Codesign, notarization, Trusted Signing, and cosign run on the operator host against those CI binaries, not in Actions. The attach job and `make release-github` share the same tag and CHANGELOG notes contract: if the GitHub Release already exists, the workflow only uploads (or replaces) archives; if it is missing, the workflow creates the release from that CHANGELOG section then uploads. `make release-github` still creates or edits notes only and leaves existing assets in place. The annotated tag must exist before either path can create a release. These assets are a download convenience; `pray upgrade` still uses `cargo install`, and the planned signed install origin remains `https://pray.kisko.dev` (see `docs/issues/20261027144200_signed-platform-binaries-on-tag.md`).
-3. Optionally bump Homebrew with `make bump-homebrew` once the tag exists.
-4. Optionally refresh the AUR recipe with `make bump-aur` once the tag exists (does not upload to AUR).
-5. Confirm install paths:
+`make release-all` already runs the tag and GitHub Release steps below unless
+`--skip-tag` / `--skip-github` were passed to `all.sh`. When publishing a
+single language surface, finish with the same post-steps so the cut is not
+registry-only.
+
+1. Create and push the annotated tag `vX.Y.Z` at HEAD (or a chosen commit). Run `make release-tag` (or `./scripts/release/tag.sh --publish`). The message is `pray X.Y.Z` plus the CHANGELOG body for that version. An existing tag at the same commit is skipped; a tag at another commit fails. Default remote is `origin` (`PRAY_RELEASE_GIT_REMOTE` or `--remote` overrides). Refuse confirmation exits non-zero so the release stays incomplete on purpose.
+2. Create a GitHub Release for `vX.Y.Z` so `pray` upgrade notices can resolve the latest tag. Run `make release-github` (or `./scripts/release/github.sh --publish`). The title is `vX.Y.Z`. Notes are that version's `CHANGELOG.md` heading and bullets only. When the annotated tag already exists, the script uses `gh release create --verify-tag` or `gh release edit` and omits `--target`. `--target` accepts a branch or full commit SHA; a short SHA returns HTTP 422. Creating a version other than the workspace version passes `--latest=false`. Preview notes with `./scripts/release/github.sh --notes-only`. Rewrite every existing GitHub Release from `CHANGELOG.md` with `make release-github-sync`. Refuse confirmation exits non-zero.
+3. Build platform CLI archives with `.github/workflows/build-cli-release.yml` (tag push `v*` or Actions `workflow_dispatch`). The workflow always produces unsigned macOS universal, Linux x86_64, and Windows x86_64 archives plus checksums as artifacts. Each archive includes a `SIGNING` sidecar (`status=unsigned`, `sign_path=local`, plus the platform identity from repo vars: `team_id`, `cosign_identity`, or `signer_subject`). Codesign, notarization, Trusted Signing, and cosign run on the operator host against those CI binaries, not in Actions. The attach job and `make release-github` share the same tag and CHANGELOG notes contract: if the GitHub Release already exists, the workflow only uploads (or replaces) archives; if it is missing, the workflow creates the release from that CHANGELOG section then uploads. `make release-github` still creates or edits notes only and leaves existing assets in place. The annotated tag must exist on the remote before either path can create a release. `pray upgrade` (Rust) prefers platform binaries from `PRAY_RELEASE_ORIGIN` (default `https://pray.kisko.dev`), then GitHub Release assets for `PRAY_RELEASE_GITHUB` (default `kiskolabs/pray`) with sha256 checks, then `cargo install pray-cli --locked --force` with a temporary `CARGO_TARGET_DIR` removed afterward. Set `PRAY_UPGRADE_SOURCE=auto|binary|source` to select the chain. Signed objects on `pray.kisko.dev` remain the primary publish goal (see `docs/issues/20261027144200_signed-platform-binaries-on-tag.md`). npm/Ruby `pray upgrade` stay registry installs.
+4. Optionally bump Homebrew with `make bump-homebrew` once the tag exists.
+5. Optionally refresh the AUR recipe with `make bump-aur` once the tag exists (does not upload to AUR).
+6. Confirm install paths:
 
 ```sh
+pray upgrade
 cargo install pray-cli --locked
 npm install -g pray-cli
 npx jsr add @kiskolabs/pray-core

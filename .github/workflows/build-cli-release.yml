@@ -4,7 +4,8 @@
 # identity from repo vars) as the local-sign anchor. Secrets stay off Actions.
 # Attach job: if GitHub Release vX.Y.Z exists, upload assets; if missing, create it from
 # CHANGELOG.md (same notes contract as make release-github) then upload. Tag must exist.
-# Binary install origin for pray upgrade remains language registries / future pray.kisko.dev.
+# pray upgrade prefers pray.kisko.dev (or PRAY_RELEASE_ORIGIN), then these GitHub
+# Release assets, then cargo install.
 name: Build CLI release
 
 on:

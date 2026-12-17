@@ -30,7 +30,7 @@ The Build CLI release workflow produces:
 
 Each archive includes the binary, `VERSION`, `SOURCE_COMMIT`, `SIGNING` (`status=unsigned`, `sign_path=local`, platform, public identity anchor, note), and a per-binary sha256 sidecar. Identity fields come from repository variables: macOS `team_id` (`MACOS_TEAM_ID`), Linux `cosign_identity` (`LINUX_COSIGN_IDENTITY`), Windows `signer_subject` (`WINDOWS_SIGNER_SUBJECT`). Matching `*.sha256` files are uploaded beside the archives.
 
-Unsigned downloads may hit macOS Gatekeeper or Windows SmartScreen. Sign and notarize locally from these CI archives on macOS, Windows, or Linux as the platform tools allow. Production verify policy and `pray.kisko.dev` publish remain tracked in `docs/issues/20261027144200_signed-platform-binaries-on-tag.md`.
+Unsigned downloads may hit macOS Gatekeeper or Windows SmartScreen. Sign and notarize locally from these CI archives on macOS, Windows, or Linux as the platform tools allow. Rust `pray upgrade` may consume these GitHub assets as a secondary binary source after `PRAY_RELEASE_ORIGIN` / `pray.kisko.dev`. Production verify policy and `pray.kisko.dev` publish remain tracked in `docs/issues/20261027144200_signed-platform-binaries-on-tag.md`.
 
 ## Version source
 

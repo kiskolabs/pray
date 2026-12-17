@@ -2,13 +2,16 @@
 # Orchestrate manual release surfaces.
 #
 # Language registries default to dry-run. Pass --publish to push.
-# Distribution-point publish always needs --root and/or --server.
+# After registries, tag the workspace version and write the GitHub Release
+# unless skipped. Distribution-point publish always needs --root and/or
+# --server.
 #
 # Usage:
 #   scripts/release/all.sh
 #   scripts/release/all.sh --publish
 #   scripts/release/all.sh --publish --root ./prayers --server URL
 #   scripts/release/all.sh --skip-crates --skip-npm --skip-jsr --skip-rubygems --root ./prayers
+#   scripts/release/all.sh --publish --skip-tag --skip-github
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,6 +22,8 @@ SKIP_NPM=0
 SKIP_JSR=0
 SKIP_RUBYGEMS=0
 SKIP_DISTRIBUTION=0
+SKIP_TAG=0
+SKIP_GITHUB=0
 DISTRIBUTION_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -51,12 +56,20 @@ while [[ $# -gt 0 ]]; do
       SKIP_DISTRIBUTION=1
       shift
       ;;
+    --skip-tag)
+      SKIP_TAG=1
+      shift
+      ;;
+    --skip-github)
+      SKIP_GITHUB=1
+      shift
+      ;;
     --root | --server | --signing-key)
       DISTRIBUTION_ARGS+=("$1" "$2")
       shift 2
       ;;
     -h | --help)
-      sed -n '2,14p' "$0"
+      sed -n '2,16p' "$0"
       exit 0
       ;;
     *)
@@ -67,8 +80,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 REGISTRY_FLAG="--dry-run"
+POST_FLAG="--dry-run"
 if [[ "${MODE}" == "publish" ]]; then
   REGISTRY_FLAG="--publish"
+  POST_FLAG="--publish"
 fi
 
 if [[ "${SKIP_CRATES}" -eq 0 ]]; then
@@ -93,6 +108,18 @@ if [[ "${SKIP_DISTRIBUTION}" -eq 0 ]]; then
     # Bash 3.2 with set -u treats "${empty[@]}" as unbound; pass no extra flags.
     "${SCRIPT_DIR}/distribution.sh" "${DISTRIBUTION_ARGS[@]}"
   fi
+fi
+
+if [[ "${SKIP_TAG}" -eq 1 ]]; then
+  echo "skipping git tag (${MODE})"
+else
+  "${SCRIPT_DIR}/tag.sh" "${POST_FLAG}"
+fi
+
+if [[ "${SKIP_GITHUB}" -eq 1 ]]; then
+  echo "skipping GitHub Release (${MODE})"
+else
+  "${SCRIPT_DIR}/github.sh" "${POST_FLAG}"
 fi
 
 echo "release orchestration finished (${MODE})"

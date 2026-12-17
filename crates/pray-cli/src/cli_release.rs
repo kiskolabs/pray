@@ -11,7 +11,6 @@ use std::env;
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
-use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -48,23 +47,6 @@ pub fn maybe_print_upgrade_notice(arguments: &[String]) {
 pub fn version_command() -> PrayResult<()> {
     println!("pray {}", env!("CARGO_PKG_VERSION"));
     Ok(())
-}
-
-pub fn upgrade_command() -> PrayResult<()> {
-    let status = Command::new("cargo")
-        .args(["install", "pray-cli", "--locked", "--force"])
-        .status()
-        .map_err(|error| {
-            PrayError::Unsupported(format!(
-                "failed to run cargo install: {error} (is cargo on PATH?)"
-            ))
-        })?;
-    if status.success() {
-        return Ok(());
-    }
-    Err(PrayError::Unsupported(
-        "pray upgrade failed: cargo install returned a non-zero exit status".into(),
-    ))
 }
 
 fn version_check_enabled() -> bool {
