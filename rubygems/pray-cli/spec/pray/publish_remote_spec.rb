@@ -9,7 +9,7 @@ RSpec.describe "Prayfile publish remotes" do
         prayfile "1"
         source "local", path: "guidance"
         publish "prayers", path: "prayers"
-        publish "public", "https://prayers.example"
+        publish "public", "https://prayers.a403e82c"
         compose "AGENTS.md" do
           pray "local/project"
         end
@@ -17,7 +17,7 @@ RSpec.describe "Prayfile publish remotes" do
       expect(manifest.publish_remotes.length).to eq(2)
       expect(manifest.publish_remotes[0].name).to eq("prayers")
       expect(manifest.publish_remotes[0].path).to eq("prayers")
-      expect(manifest.publish_remotes[1].url).to eq("https://prayers.example")
+      expect(manifest.publish_remotes[1].url).to eq("https://prayers.a403e82c")
     end
 
     it "parses a package block" do
@@ -34,9 +34,9 @@ RSpec.describe "Prayfile publish remotes" do
     it "parses a URL that ends with do" do
       manifest = Pray.parse_manifest(<<~PRAY)
         prayfile "1"
-        publish "public", "https://prayers.example/do"
+        publish "public", "https://prayers.a403e82c/do"
       PRAY
-      expect(manifest.publish_remotes[0].url).to eq("https://prayers.example/do")
+      expect(manifest.publish_remotes[0].url).to eq("https://prayers.a403e82c/do")
       expect(manifest.publish_remotes[0].packages).to eq([])
     end
 
@@ -54,7 +54,7 @@ RSpec.describe "Prayfile publish remotes" do
         prayfile "1"
         source "local", path: "guidance"
         pray "local/project"
-        pray "amkisko/rules", git: "https://example.com/rules.git"
+        pray "amkisko/rules", git: "https://pray-fixture.7c3e9a1b/rules.git"
       PRAY
       expect(described_class.path_owned_package_names(manifest)).to eq(["local/project"])
     end
@@ -77,13 +77,13 @@ RSpec.describe "Prayfile publish remotes" do
 
     it "fills declared remotes without flags" do
       dests = described_class.resolve_publish_destinations(
-        [remote("prayers", path: "prayers"), remote("public", url: "https://prayers.example")],
+        [remote("prayers", path: "prayers"), remote("public", url: "https://prayers.a403e82c")],
         described_class::PublishCliDest.new,
         "/tmp/project"
       )
       expect(dests.length).to eq(2)
       expect(dests[0].root).to eq("/tmp/project/prayers")
-      expect(dests[1].server).to eq("https://prayers.example")
+      expect(dests[1].server).to eq("https://prayers.a403e82c")
     end
 
     it "rejects an undeclared root" do

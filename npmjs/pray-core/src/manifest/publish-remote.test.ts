@@ -8,7 +8,7 @@ describe("publish remotes", () => {
 prayfile "1"
 source "local", path: "guidance"
 publish "prayers", path: "prayers"
-publish "public", "https://prayers.example"
+publish "public", "https://prayers.a403e82c"
 compose "AGENTS.md" do
   pray "local/project"
 end
@@ -16,7 +16,7 @@ end
     assert.equal(manifest.publishRemotes?.length, 2);
     assert.equal(manifest.publishRemotes?.[0]?.name, "prayers");
     assert.equal(manifest.publishRemotes?.[0]?.path, "prayers");
-    assert.equal(manifest.publishRemotes?.[1]?.url, "https://prayers.example");
+    assert.equal(manifest.publishRemotes?.[1]?.url, "https://prayers.a403e82c");
   });
 
   it("parses a package block", () => {
@@ -33,11 +33,11 @@ pray "local/project", path: "guidance/project"
   it("parses a URL that ends with do", () => {
     const manifest = parseManifest(`
 prayfile "1"
-publish "public", "https://prayers.example/do"
+publish "public", "https://prayers.a403e82c/do"
 `);
     assert.equal(
       manifest.publishRemotes?.[0]?.url,
-      "https://prayers.example/do",
+      "https://prayers.a403e82c/do",
     );
     assert.deepEqual(manifest.publishRemotes?.[0]?.packages, []);
   });

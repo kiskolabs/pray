@@ -30,7 +30,7 @@ RSpec.describe Pray::ResolveSource do
 
     it "uses the unique path source for an unqualified name" do
       catalog = {
-        "amkisko" => Pray::ManifestSource.new("amkisko", "git", "git+https://example.com/prayers.git", nil, nil, nil),
+        "amkisko" => Pray::ManifestSource.new("amkisko", "git", "git+https://pray-fixture.7c3e9a1b/prayers.git", nil, nil, nil),
         "local" => Pray::ManifestSource.new("local", "path", "prayers", nil, nil, nil)
       }
       declaration = Pray::ManifestPackage.new(name: "project", constraint: "*")
@@ -39,7 +39,7 @@ RSpec.describe Pray::ResolveSource do
 
     it "still matches a git namespace when a path source exists" do
       catalog = {
-        "amkisko" => Pray::ManifestSource.new("amkisko", "git", "git+https://example.com/prayers.git", nil, nil, nil),
+        "amkisko" => Pray::ManifestSource.new("amkisko", "git", "git+https://pray-fixture.7c3e9a1b/prayers.git", nil, nil, nil),
         "local" => Pray::ManifestSource.new("local", "path", "prayers", nil, nil, nil)
       }
       declaration = Pray::ManifestPackage.new(name: "amkisko/rules", constraint: "*")

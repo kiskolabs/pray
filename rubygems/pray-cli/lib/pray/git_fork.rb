@@ -3,7 +3,7 @@
 module Pray
   module GitFork
     Result = Struct.new(:lock, :files, :changes)
-    Changes = Struct.new(:spec_path, :spec_before, :before, :after)
+    Changes = Struct.new(:spec_path, :spec_before, :before, :after, :line_merged)
 
     module_function
 
@@ -20,21 +20,23 @@ module Pray
       after = mapped(upstream, selected.files)
       paths = before.keys | after.keys
       local = local_files(root, paths)
-      merged = merge_files(declaration.name, before, after, local)
+      line_merged = []
+      merged = merge_files(declaration.name, before, after, local, base&.lock&.commit, selected.lock.commit, line_merged)
 
       files = (spec.files - paths).to_h { |path| [path, SourcePath.read(root, path, "package file")] }
       files.merge!(merged)
       spec.files = files.keys.sort
       spec.validate_relative_paths!
-      Result.new(selected.lock, files, Changes.new(spec_path, spec_text.b, local, merged))
+      Result.new(selected.lock, files, Changes.new(spec_path, spec_text.b, local, merged, line_merged))
     end
 
-    def merge_files(name, before, after, local)
-      merged, conflicts = Upstream.merge_file_trees(before, after, local)
+    def merge_files(name, before, after, local, base, selected, line_merged)
+      merged, conflicts = Upstream.merge_file_trees(before, after, local, line_merged: line_merged)
       return merged if conflicts.empty?
 
-      details = conflicts.map(&:describe).join(", ")
-      raise Error.resolution("upstream merge conflict for #{name} in #{details}")
+      details = Upstream.format_fork_entries(conflicts, "conflicts", &:describe)
+      transition = base ? "refreshing #{base} to #{selected}" : "importing #{selected}"
+      raise Error.resolution("upstream merge conflict for #{name} while #{transition} in #{details}")
     end
 
     def select_snapshots(upstream, name, previous, refresh, offline)
@@ -96,7 +98,7 @@ module Pray
       raise Error.integrity("Git fork directory overlaps a local file")
     end
 
-    def apply(project)
+    def apply(project, line_merges: nil)
       project.packages.each do |package|
         changes = package.git_fork_changes
         next unless changes
@@ -105,6 +107,7 @@ module Pray
           Transaction.replace(File.join(package.root, path), changes.before[path], changes.after[path])
         end
         Transaction.replace(changes.spec_path, changes.spec_before, PackageSpecRender.render_package_spec(package.spec).b)
+        line_merges[package.declaration.name] = changes.line_merged if line_merges && !changes.line_merged.empty?
       end
     end
 

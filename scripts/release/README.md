@@ -74,13 +74,13 @@ scripts/release/distribution.sh --root ./prayers
 Publish to a remote distribution point:
 
 ```sh
-scripts/release/distribution.sh --server https://pray.example/registry --signing-key ~/.config/pray/ed25519.seed
+scripts/release/distribution.sh --server https://pray-offline.a403e82c/registry --signing-key ~/.config/pray/ed25519.seed
 ```
 
 Full release including distribution point:
 
 ```sh
-scripts/release/all.sh --publish --root ./prayers --server https://pray.example/registry
+scripts/release/all.sh --publish --root ./prayers --server https://pray-offline.a403e82c/registry
 ```
 
 `make release-all` runs the same publish path, then `make clean` (`cargo clean`) so workspace `target/` does not accumulate. The script alone does not clean.

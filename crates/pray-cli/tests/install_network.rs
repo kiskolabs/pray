@@ -51,8 +51,8 @@ fn install_recovers_after_distribution_point_restart_and_consumes_published_pack
     );
 
     let auth_store = RegistryAuthStore::open(&registry_root).expect("open auth store");
-    let publisher_email = "install-distribution-publisher@example.com";
-    let consumer_email = "install-distribution-consumer@example.com";
+    let publisher_email = "install-distribution-publisher@pray-fixture.7c3e9a1b";
+    let consumer_email = "install-distribution-consumer@pray-fixture.7c3e9a1b";
     let publisher_key = signing_key_from_seed(61);
     let consumer_key = signing_key_from_seed(62);
     let publisher_public_key = ssh_public_key_text(&publisher_key);

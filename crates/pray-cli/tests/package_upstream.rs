@@ -510,7 +510,15 @@ fn update_keeps_overlay_file_and_independent_line_edit_when_upstream_moves() {
         &git(&distribution, &["commit", "-m", "publish 1.4.4"]),
         "git commit bump",
     );
-    assert_success(&run_pray(&catalog, &["update"]), "update fork");
+    let output = run_pray(&catalog, &["update", "--latest"]);
+    assert_success(&output, "update fork");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let group = stdout
+        .lines()
+        .find(|line| line.contains("line-merged:"))
+        .expect(&stdout);
+    assert!(group.contains("exports/testing-basics.md"));
+    assert!(!group.contains("overlays/note.md"));
     assert_eq!(
         fs::read_to_string(catalog.join("packages/fork-base/overlays/note.md")).expect("overlay"),
         "local overlay\n"

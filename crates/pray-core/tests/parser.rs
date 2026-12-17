@@ -7,7 +7,7 @@ fn parses_minimal_manifest_example() {
     let manifest = parse_manifest(
         r#"
 prayfile "1"
-source "default", "https://agents.example.com"
+source "default", "https://agents.7c3e9a1b"
 target :tool_a do
   output "INSTRUCTIONS.md"
   skills ".agents/skills"
@@ -181,7 +181,7 @@ fn canonicalizes_related_prayer_references() {
         r#"
 Package::Specification.new do |spec|
   spec.name = "sample/review"
-  spec.related = ["sample/testing", " ../security ", "/shared/accessibility", "https://prayers.example/incident?view=full#response", "sample/testing"]
+  spec.related = ["sample/testing", " ../security ", "/shared/accessibility", "https://prayers.a403e82c/incident?view=full#response", "sample/testing"]
   spec.files = ["README.md"]
 end
 "#,
@@ -193,7 +193,7 @@ end
         vec![
             "../security",
             "/shared/accessibility",
-            "https://prayers.example/incident?view=full#response",
+            "https://prayers.a403e82c/incident?view=full#response",
             "sample/testing",
         ]
     );
@@ -205,7 +205,7 @@ fn rejects_ambiguous_related_prayer_references() {
         "testing",
         "sample/testing?latest",
         "sample\\testing",
-        "https://user@prayers.example/testing",
+        "https://user@prayers.a403e82c/testing",
     ] {
         let text = format!(
             "Package::Specification.new do |spec|\n  spec.name = \"sample/review\"\n  spec.related = [\"{reference}\"]\n  spec.files = [\"README.md\"]\nend\n"
@@ -221,7 +221,7 @@ fn does_not_repeat_rejected_related_reference_credentials() {
         r#"
 Package::Specification.new do |spec|
   spec.name = "sample/review"
-  spec.related = ["https://private-user@prayers.example/testing"]
+  spec.related = ["https://private-user@prayers.a403e82c/testing"]
   spec.files = ["README.md"]
 end
 "#,
@@ -410,8 +410,8 @@ fn parses_pray_symbol_block() {
         r#"
 prayfile "1"
 pray do
-  support_email "contact@kiskolabs.com"
-  security_email "security@kiskolabs.com"
+  support_email "contact@pray-fixture.7c3e9a1b"
+  security_email "security@pray-fixture.7c3e9a1b"
 end
 pray "sample/base", "~> 1.0"
 "#,
@@ -420,11 +420,11 @@ pray "sample/base", "~> 1.0"
 
     assert_eq!(
         manifest.symbols.get("support_email").map(String::as_str),
-        Some("contact@kiskolabs.com")
+        Some("contact@pray-fixture.7c3e9a1b")
     );
     assert_eq!(
         manifest.symbols.get("security_email").map(String::as_str),
-        Some("security@kiskolabs.com")
+        Some("security@pray-fixture.7c3e9a1b")
     );
 }
 
@@ -434,8 +434,8 @@ fn rejects_duplicate_pray_symbols() {
         r#"
 prayfile "1"
 pray do
-  support_email "a@example.com"
-  support_email "b@example.com"
+  support_email "a@pray-fixture.7c3e9a1b"
+  support_email "b@pray-fixture.7c3e9a1b"
 end
 "#,
     )
@@ -454,7 +454,7 @@ fn parses_ruby_surface_pray_brace_and_call_parens() {
     let manifest = parse_manifest(
         r#"
 prayfile "1"
-pray{support_email("contact@kiskolabs.com");security_email("security@kiskolabs.com")}
+pray{support_email("contact@pray-fixture.7c3e9a1b");security_email("security@pray-fixture.7c3e9a1b")}
 compose("AGENTS.md"){
   pray "sample/base", "~> 1.0"
 }
@@ -464,11 +464,11 @@ compose("AGENTS.md"){
 
     assert_eq!(
         manifest.symbols.get("support_email").map(String::as_str),
-        Some("contact@kiskolabs.com")
+        Some("contact@pray-fixture.7c3e9a1b")
     );
     assert_eq!(
         manifest.symbols.get("security_email").map(String::as_str),
-        Some("security@kiskolabs.com")
+        Some("security@pray-fixture.7c3e9a1b")
     );
     assert_eq!(manifest.targets.len(), 1);
     assert_eq!(manifest.targets[0].name, "compose:AGENTS.md");
@@ -481,18 +481,18 @@ fn parses_ruby_surface_semicolon_do_end_one_liner() {
     let manifest = parse_manifest(
         r#"
 prayfile "1"
-pray do; support_email("a@example.com"); security_email("b@example.com"); end
+pray do; support_email("a@pray-fixture.7c3e9a1b"); security_email("b@pray-fixture.7c3e9a1b"); end
 "#,
     )
     .expect("manifest parses");
 
     assert_eq!(
         manifest.symbols.get("support_email").map(String::as_str),
-        Some("a@example.com")
+        Some("a@pray-fixture.7c3e9a1b")
     );
     assert_eq!(
         manifest.symbols.get("security_email").map(String::as_str),
-        Some("b@example.com")
+        Some("b@pray-fixture.7c3e9a1b")
     );
 }
 

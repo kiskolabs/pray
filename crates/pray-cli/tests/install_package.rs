@@ -217,7 +217,7 @@ fn install_offline_uses_vendored_packages_when_cache_is_missing() {
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );

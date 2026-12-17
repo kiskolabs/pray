@@ -83,7 +83,10 @@ fn init_distribution(distribution: &Path) {
         "git user.name",
     );
     assert_success(
-        &git(distribution, &["config", "user.email", "pray@example.com"]),
+        &git(
+            distribution,
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
+        ),
         "git user.email",
     );
     assert_success(

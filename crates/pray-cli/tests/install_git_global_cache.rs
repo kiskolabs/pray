@@ -103,7 +103,7 @@ fn update_refreshes_project_cache_seeded_from_stale_global_mirror() {
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );
@@ -247,7 +247,7 @@ fn install_refreshes_stale_global_mirror_when_constraints_require_newer_versions
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );

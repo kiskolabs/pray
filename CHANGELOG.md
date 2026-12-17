@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+## 1.29.0 (2026-12-17)
+
 - Prefer platform binaries in Rust `pray upgrade` from `PRAY_RELEASE_ORIGIN` (default `https://pray.kisko.dev`), then GitHub Releases, then `cargo install` with a temporary build directory removed afterward.
+- Keep Git declarations inside packaged prayspecs and reject credential-shaped or query-bearing network Git URLs before opening the origin cache.
+- Show bounded conflict excerpts and omitted-path counts when a path-fork update cannot merge cleanly.
+- Group paths that received line merges in the update summary.
+- Upgrade the Rust `zip` crate to 9.9.0 (RUSTSEC-2026-0545 and RUSTSEC-2026-0548).
 
 ## 1.28.0 (2026-12-16)
 

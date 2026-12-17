@@ -52,7 +52,7 @@ fn packaging_smoke_publish_install_verify_without_html() {
         consumer_repo.join("Prayfile"),
         r#"
 prayfile "1"
-source "default", "https://example.invalid"
+source "default", "https://pray-offline.a403e82c"
 target :tool_a do
   output "INSTRUCTIONS.md"
 end

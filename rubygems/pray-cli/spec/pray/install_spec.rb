@@ -24,7 +24,7 @@ RSpec.describe "pray install" do
   it "installs on a copy of simple-project with matching manifest hash" do
     manifest = Pray.parse_manifest(File.read(File.join(workspace, "Prayfile")))
     expect(manifest.manifest_hash).to eq(
-      "sha256:52235a67dc445cbf8548de90999310ef42be3cafd81fe63a43a5ccd89ed047a1"
+      "sha256:048ae75ab6e5138b83e21b0f3e05fca99be32bf5c4db8888642fbe445f2c6ff8"
     )
 
     _stdout, stderr, status = run_pray(workspace, ["install"])
@@ -32,7 +32,7 @@ RSpec.describe "pray install" do
 
     lockfile = Pray.read_lockfile(File.join(workspace, "Prayfile.lock"))
     expect(lockfile.manifest_hash).to eq(manifest.manifest_hash)
-    expect(lockfile.generated_by).to eq("pray 1.28.0")
+    expect(lockfile.generated_by).to eq("pray 1.29.0")
   end
 
   it "installs, renders, and verifies the simple-project example" do

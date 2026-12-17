@@ -12,7 +12,7 @@ module GitCatalogFixture
     File.write(File.join(origin, "v1/packages/sample.json"), "{}\n")
     run_git(origin, "init", "--template=", "-b", "main")
     run_git(origin, "config", "user.name", "pray")
-    run_git(origin, "config", "user.email", "pray@example.com")
+    run_git(origin, "config", "user.email", "pray@pray-fixture.7c3e9a1b")
     run_git(origin, "config", "uploadpack.allowReachableSHA1InWant", "true")
     commit_all(origin, "one")
     File.write(File.join(origin, "middle.txt"), "pin\n")
@@ -39,9 +39,9 @@ module GitCatalogFixture
   def run_git(directory, *arguments)
     env = {
       "GIT_AUTHOR_NAME" => "pray",
-      "GIT_AUTHOR_EMAIL" => "pray@example.com",
+      "GIT_AUTHOR_EMAIL" => "pray@pray-fixture.7c3e9a1b",
       "GIT_COMMITTER_NAME" => "pray",
-      "GIT_COMMITTER_EMAIL" => "pray@example.com"
+      "GIT_COMMITTER_EMAIL" => "pray@pray-fixture.7c3e9a1b"
     }
     output, status = Open3.capture2e(env, "git", "-C", directory, *arguments)
     raise "git #{arguments.join(" ")} failed: #{output}" unless status.success?

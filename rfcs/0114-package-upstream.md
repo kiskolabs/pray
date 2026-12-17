@@ -61,9 +61,11 @@ Otherwise implementations MUST three-way merge each content path in the union of
 
 When all three versions of a changed file exist and decode as UTF-8 without NUL bytes, implementations MUST compare the local and upstream edits against the locked upstream at line boundaries. A line includes its LF terminator when present. Preserve the bytes of unchanged and selected lines, including CRLF and the absence of a final LF. Apply disjoint edits in base order and apply identical edits once. Different insertions at the same base position conflict. An insertion strictly inside a replaced or deleted range conflicts. Insertions at range boundaries can be combined with the replacement. Different replacements of overlapping ranges conflict. Files outside this text definition use the whole-file comparisons above.
 
-On conflict, update MUST stop without changing the fork's content, prayspec, or lock. The resolution error MUST name the fork package, the locked and discovered upstream versions, and every conflicting path. For a text conflict it MUST include the base, upstream, and local line ranges for a conflicting edit. A merge that cannot complete within the implementation's resource budget MUST fail without writing and identify the affected path.
+On conflict, update MUST stop without changing the fork's content, prayspec, or lock. The resolution error MUST name the fork package, the locked and discovered upstream versions, and list conflicting paths within the report budget. For a reported text conflict it MUST include the base, upstream, and local line ranges and a quoted excerpt of each side of the edit, including an empty excerpt for an insertion base or a deletion. Excerpts MUST use UTF-8 prefixes of at most 160 bytes per side and escape line breaks and terminal control characters. Mark truncated excerpts. The report MUST include at most 20 entries and at most 8 KiB of entry text per fork. Count additional omitted conflicts. A merge that cannot complete within the implementation's resource budget MUST fail without writing and identify the affected path.
 
 `*.prayspec` is not merged as content.
+
+A successful path-fork update MUST report a human-readable `line-merged:` group for each fork with a path whose text merge produced bytes distinct from both the previous local bytes and the new upstream bytes. A whole-file replacement, deletion, or retained local file MUST NOT appear in that group. Use the same entry and byte limits and report the count of additional omitted paths. Quiet mode suppresses the group.
 
 ## Registrar
 

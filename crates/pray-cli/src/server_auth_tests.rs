@@ -9,7 +9,7 @@ use std::path::PathBuf;
 fn registration_delivers_code_outside_http_body() {
     let root = temporary_root("register");
     write_trust(&root, true, true);
-    let response = auth_register_response(&root, br#"{"email":"alice@example.com"}"#)
+    let response = auth_register_response(&root, br#"{"email":"alice@pray-fixture.7c3e9a1b"}"#)
         .expect("registration response");
     let body: serde_json::Value = serde_json::from_slice(&response.body).expect("json");
     let delivered = fs::read_to_string(root.join(".pray/verification-deliveries.jsonl"))
@@ -17,7 +17,7 @@ fn registration_delivers_code_outside_http_body() {
 
     assert_eq!(response.status, 201);
     assert_eq!(body.get("verification_code"), None);
-    assert!(delivered.contains("\"email\":\"alice@example.com\""));
+    assert!(delivered.contains("\"email\":\"alice@pray-fixture.7c3e9a1b\""));
     assert!(delivered.contains("\"code\":\""));
     #[cfg(unix)]
     {
@@ -35,13 +35,13 @@ fn registration_delivers_code_outside_http_body() {
 fn email_session_and_public_key_enrollment_require_authenticated_workflow() {
     let root = temporary_root("protected");
     write_trust(&root, true, true);
-    let session = auth_session_response(&root, br#"{"email":"alice@example.com"}"#)
+    let session = auth_session_response(&root, br#"{"email":"alice@pray-fixture.7c3e9a1b"}"#)
         .expect("session response");
     let passkey = auth_passkey_enroll_response(
         &root,
         None,
         serde_json::to_vec(&json!({
-            "email": "alice@example.com",
+            "email": "alice@pray-fixture.7c3e9a1b",
             "credential_id": "credential-1",
             "public_key": ssh_public_key(),
         }))
@@ -53,7 +53,7 @@ fn email_session_and_public_key_enrollment_require_authenticated_workflow() {
         &root,
         None,
         serde_json::to_vec(&json!({
-            "email": "alice@example.com",
+            "email": "alice@pray-fixture.7c3e9a1b",
             "public_key": ssh_public_key(),
         }))
         .expect("ssh body")
@@ -70,12 +70,12 @@ fn email_session_and_public_key_enrollment_require_authenticated_workflow() {
 fn verified_bearer_enrolls_passkey_and_ssh_key() {
     let root = temporary_root("enroll");
     write_trust(&root, true, true);
-    auth_register_response(&root, br#"{"email":"alice@example.com"}"#).expect("register");
+    auth_register_response(&root, br#"{"email":"alice@pray-fixture.7c3e9a1b"}"#).expect("register");
     let code = latest_delivery_code(&root);
     let verify = auth_verify_response(
         &root,
         serde_json::to_vec(&json!({
-            "email": "alice@example.com",
+            "email": "alice@pray-fixture.7c3e9a1b",
             "code": code,
         }))
         .expect("verify body")
@@ -91,7 +91,7 @@ fn verified_bearer_enrolls_passkey_and_ssh_key() {
         &root,
         Some(&authorization),
         serde_json::to_vec(&json!({
-            "email": "alice@example.com",
+            "email": "alice@pray-fixture.7c3e9a1b",
             "credential_id": "credential-1",
             "public_key": public_key,
         }))
@@ -103,7 +103,7 @@ fn verified_bearer_enrolls_passkey_and_ssh_key() {
         &root,
         Some(&authorization),
         serde_json::to_vec(&json!({
-            "email": "alice@example.com",
+            "email": "alice@pray-fixture.7c3e9a1b",
             "public_key": public_key,
         }))
         .expect("ssh body")
@@ -114,7 +114,7 @@ fn verified_bearer_enrolls_passkey_and_ssh_key() {
         &root,
         Some(&authorization),
         serde_json::to_vec(&json!({
-            "email": "mallory@example.com",
+            "email": "mallory@pray-fixture.7c3e9a1b",
             "credential_id": "credential-2",
             "public_key": public_key,
         }))
@@ -135,10 +135,18 @@ fn disabled_key_methods_reject_login_challenges() {
     let root = temporary_root("disabled");
     let store = RegistryAuthStore::open(&root).expect("auth store");
     store
-        .register_email("alice@example.com", EmailConfirmationPolicy::Disabled)
+        .register_email(
+            "alice@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Disabled,
+        )
         .expect("registration");
     store
-        .enroll_passkey("alice@example.com", "credential-1", &ssh_public_key(), None)
+        .enroll_passkey(
+            "alice@pray-fixture.7c3e9a1b",
+            "credential-1",
+            &ssh_public_key(),
+            None,
+        )
         .expect("passkey");
 
     let response = auth_passkey_challenge_response(&root, br#"{"credential_id":"credential-1"}"#)

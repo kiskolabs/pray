@@ -1,12 +1,14 @@
 use crate::project_paths::lockfile_path;
 use pray_core::lockfile::read_lockfile;
 use pray_core::manifest::Manifest;
-use pray_core::package_upstream::upstream_merge_conflict_message;
+use pray_core::package_upstream::{format_fork_paths, upstream_merge_conflict_message};
 use pray_core::resolve::resolve_upstream::{
     apply_path_upstream_latest_constraints, plan_path_upstream_conflicts,
     plan_path_upstream_latest_constraints, PathUpstreamLatestConstraint,
 };
-use pray_core::resolve::{apply_path_upstream_refreshes, ResolvedProject};
+use pray_core::resolve::{
+    apply_path_upstream_refreshes_with_report, PathUpstreamRefresh, ResolvedProject,
+};
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
 use std::path::Path;
@@ -53,7 +55,7 @@ pub(super) fn resolve_after_latest_upstream(
     selected: Option<&str>,
     plans: &[PathUpstreamLatestConstraint],
     dry_run: bool,
-) -> PrayResult<ResolvedProject> {
+) -> PrayResult<(ResolvedProject, PathUpstreamRefresh)> {
     if !dry_run {
         apply_path_upstream_latest_constraints(plans)?;
     }
@@ -66,9 +68,15 @@ pub(super) fn resolve_after_latest_upstream(
     let previous = read_lockfile(&lockfile_path()).ok();
     if dry_run {
         report_path_upstream_would_conflicts(&candidate, previous.as_ref(), selected, options)?;
-        return Ok(candidate);
+        return Ok((candidate, PathUpstreamRefresh::default()));
     }
-    if apply_path_upstream_refreshes(&candidate, previous.as_ref(), selected, options)? {
+    let report = apply_path_upstream_refreshes_with_report(
+        &candidate,
+        previous.as_ref(),
+        selected,
+        options,
+    )?;
+    if report.changed {
         candidate = pray_core::resolve::resolve_manifest_in_context(
             manifest_path,
             project_root,
@@ -76,7 +84,7 @@ pub(super) fn resolve_after_latest_upstream(
             options,
         )?;
     }
-    Ok(candidate)
+    Ok((candidate, report))
 }
 
 pub(crate) fn report_path_upstream_would_conflicts(
@@ -101,7 +109,7 @@ pub(crate) fn report_path_upstream_would_conflicts(
         crate::cli_output::println_stdout(format!(
             "would-conflict {}: {}",
             conflict.package_name,
-            conflict.paths.join(", ")
+            format_fork_paths(&conflict.paths, "conflicts")
         ));
     }
     Err(PrayError::Resolution(messages.join("\n")))

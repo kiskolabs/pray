@@ -42,7 +42,7 @@ module Pray
       return if conflicts.empty?
 
       messages = conflicts.map do |conflict|
-        puts "would-conflict #{conflict.package_name}: #{conflict.paths.join(", ")}"
+        Terminal.println_stdout("would-conflict #{conflict.package_name}: #{format_fork_paths(conflict.paths, "conflicts")}")
         merge_conflict_message(
           conflict.package_name,
           conflict.upstream_name,

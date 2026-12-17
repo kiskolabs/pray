@@ -81,19 +81,19 @@ mod tests {
     #[test]
     fn signing_identity_prefers_fingerprint() {
         assert_eq!(
-            signing_identity("alice@example.com", Some("sha256:abc")),
+            signing_identity("alice@pray-fixture.7c3e9a1b", Some("sha256:abc")),
             "SHA256:ABC"
         );
         assert_eq!(
-            signing_identity("alice@example.com", None),
-            "alice@example.com"
+            signing_identity("alice@pray-fixture.7c3e9a1b", None),
+            "alice@pray-fixture.7c3e9a1b"
         );
     }
 
     #[test]
     fn package_signing_identity_prefers_fingerprint_field() {
         assert_eq!(
-            package_signing_identity(Some("alice@example.com"), Some("sha256:deadbeef"),),
+            package_signing_identity(Some("alice@pray-fixture.7c3e9a1b"), Some("sha256:deadbeef"),),
             Some("SHA256:DEADBEEF".to_string())
         );
     }
@@ -101,8 +101,11 @@ mod tests {
     #[test]
     fn package_signing_identity_ignores_non_fingerprint_field() {
         assert_eq!(
-            package_signing_identity(Some("alice@example.com"), Some("alice@example.com"),),
-            Some("alice@example.com".to_string())
+            package_signing_identity(
+                Some("alice@pray-fixture.7c3e9a1b"),
+                Some("alice@pray-fixture.7c3e9a1b"),
+            ),
+            Some("alice@pray-fixture.7c3e9a1b".to_string())
         );
     }
 }

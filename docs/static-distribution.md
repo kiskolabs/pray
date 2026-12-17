@@ -41,7 +41,7 @@ Prayfile may name the dest with `publish "prayers", path: "distribution"`. Then 
 A consumer Prayfile points `source` at the HTTP origin:
 
 ```
-source "public", "https://prayers.example.com"
+source "public", "https://prayers.a403e82c"
 pray "sample/base", "~> 1.4"
 ```
 
@@ -69,7 +69,7 @@ S3 GetObject honors a single `Range` and returns `206 Partial Content`. That mat
 
 ### Direct archive
 
-A single package can skip the index with `tarball: "https://example.com/sample-base-1.4.3.praypkg"` or a local `.praypkg` path. That is one artifact, not a versioned catalog.
+A single package can skip the index with `tarball: "https://pray-fixture.7c3e9a1b/sample-base-1.4.3.praypkg"` or a local `.praypkg` path. That is one artifact, not a versioned catalog.
 
 ### `pray serve` and tunnels
 
@@ -118,16 +118,16 @@ In `PRAY_CONFIG` / `$PRAY_HOME/config.toml`:
 default = "../distribution"
 ```
 
-Use with a Prayfile `source "default", "https://example.invalid"` (or any registry URL) so resolve reads the local tree without HTTP.
+Use with a Prayfile `source "default", "https://pray-offline.a403e82c"` (or any registry URL) so resolve reads the local tree without HTTP.
 
 ## Scoped publish tokens (HTTP `--server`)
 
 Mint a pasteable token against a distribution root auth database (user must already exist):
 
 ```bash
-pray token create --root ./distribution --email publisher@example.com --scope publish
+pray token create --root ./distribution --email publisher@pray-fixture.7c3e9a1b --scope publish
 export PRAY_PUBLISH_TOKEN='…'
-pray publish --server https://prayers.example --signing-key "$PRAY_SIGNING_KEY"
+pray publish --server https://prayers.a403e82c --signing-key "$PRAY_SIGNING_KEY"
 ```
 
 The client sends `Authorization: Bearer …` on artifact upload and sync push. Loopback bind and `--allow-open-push` remain available for local development. Revoke with `pray token revoke --root ./distribution TOKEN`.
@@ -135,7 +135,7 @@ The client sends `Authorization: Bearer …` on artifact upload and sync push. L
 ## Require signed packages
 
 ```bash
-pray trust set-require-signed-packages --match-prefix https://prayers.example --enabled true
+pray trust set-require-signed-packages --match-prefix https://prayers.a403e82c --enabled true
 ```
 
 When enabled for a source prefix, remote resolve fails if package metadata has no signature.
@@ -144,7 +144,7 @@ When enabled for a source prefix, remote resolve fails if package metadata has n
 
 ```bash
 pray search base --root ./distribution
-pray search web --url https://prayers.example
+pray search web --url https://prayers.a403e82c
 pray search sample --source default
 ```
 

@@ -25,7 +25,7 @@ fn login_recovers_after_auth_server_restart_and_persists_session() {
     write_auth_registry_fixture(&auth_root);
 
     let store = RegistryAuthStore::open(&auth_root).expect("open auth store");
-    let email = "login-recovery@example.com";
+    let email = "login-recovery@pray-fixture.7c3e9a1b";
     let signing_key = signing_key_from_seed(31);
     let public_key = ssh_public_key_text(&signing_key);
 
@@ -116,7 +116,7 @@ fn login_supports_multiple_auth_origins() {
 
     let auth_store_a = RegistryAuthStore::open(&auth_root_a).expect("open auth store A");
     let auth_store_b = RegistryAuthStore::open(&auth_root_b).expect("open auth store B");
-    let login_email = "multi-origin@example.com";
+    let login_email = "multi-origin@pray-fixture.7c3e9a1b";
     let signing_key = signing_key_from_seed(21);
     let public_key = ssh_public_key_text(&signing_key);
 

@@ -90,7 +90,7 @@ fn install_can_resolve_packages_from_a_git_distribution_repo() {
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );
@@ -183,7 +183,7 @@ fn install_keeps_locked_git_revision_when_distribution_moves_forward() {
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );
@@ -315,7 +315,7 @@ fn update_advances_git_source_and_republished_artifact_at_same_version() {
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );
@@ -477,7 +477,7 @@ fn update_latest_rewrites_manifest_constraint_for_registry_major() {
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );
@@ -638,7 +638,7 @@ fn remote_preview_reports_republished_artifact_without_mutating_lockfile() {
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );
@@ -805,7 +805,7 @@ fn install_reuses_git_cache_on_second_run() {
     assert_success(
         &git(
             &distribution_repo,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "git user.email",
     );
@@ -914,9 +914,9 @@ fn publish_serve_install_and_confess_end_to_end_with_web_surface() {
     );
 
     let auth_store = RegistryAuthStore::open(&registry_root).expect("open auth store");
-    let publisher_email = "sample-agent-packages@example.com";
-    let client_a_email = "client-a@example.com";
-    let client_b_email = "client-b@example.com";
+    let publisher_email = "sample-agent-packages@pray-fixture.7c3e9a1b";
+    let client_a_email = "client-a@pray-fixture.7c3e9a1b";
+    let client_b_email = "client-b@pray-fixture.7c3e9a1b";
 
     let publisher_key = signing_key_from_seed(11);
     let client_a_key = signing_key_from_seed(12);

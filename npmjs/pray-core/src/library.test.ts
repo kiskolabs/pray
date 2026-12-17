@@ -22,7 +22,7 @@ describe("library API", () => {
   it("exports manifest and lockfile parsers for embedding", () => {
     const manifest = parseManifest(`
 prayfile "1"
-source "default", "https://agents.example.com"
+source "default", "https://agents.7c3e9a1b"
 target :tool_a do
   output "INSTRUCTIONS.md"
 end
@@ -66,7 +66,7 @@ managed_span = []
   it("returns verification findings without throwing", () => {
     const manifest = parseManifest(`
 prayfile "1"
-source "default", "https://agents.example.com"
+source "default", "https://agents.7c3e9a1b"
 target :tool_a do
   output "INSTRUCTIONS.md"
 end

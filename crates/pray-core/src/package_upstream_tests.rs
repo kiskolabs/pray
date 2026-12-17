@@ -73,19 +73,21 @@ fn local_edit_against_upstream_change_conflicts() {
 fn merge_lists_every_conflicting_path() {
     let old = BTreeMap::from([
         ("README.md".to_string(), b"old readme".to_vec()),
+        ("docs/guide.md".to_string(), b"baseline".to_vec()),
         ("exports/a.md".to_string(), b"old".to_vec()),
     ]);
     let new = BTreeMap::from([
         ("README.md".to_string(), b"new readme".to_vec()),
+        ("docs/guide.md".to_string(), b"replacement".to_vec()),
         ("exports/a.md".to_string(), b"new".to_vec()),
     ]);
     let local = BTreeMap::from([
         ("README.md".to_string(), b"local readme".to_vec()),
+        ("docs/guide.md".to_string(), b"baseline".to_vec()),
         ("exports/a.md".to_string(), b"edit".to_vec()),
     ]);
     let paths = try_merge_content_files(&old, &new, &local).expect_err("conflict");
-    assert!(paths.contains(&"README.md".to_string()));
-    assert!(paths.contains(&"exports/a.md".to_string()));
+    assert_eq!(paths, ["README.md", "exports/a.md"]);
     let message =
         upstream_merge_conflict_message("fork/base", "sample/base", "1.4.3", "1.4.4", &paths);
     assert!(message.contains("fork/base"));
@@ -138,4 +140,23 @@ fn exact_constraint_rewrites_to_new_version() {
     assert_eq!(next_upstream_constraint("= 1.4.3", "1.4.4"), "= 1.4.4");
     assert_eq!(next_upstream_constraint("1.4.3", "1.4.4"), "= 1.4.4");
     assert_eq!(next_upstream_constraint("~> 1.4", "1.4.4"), "~> 1.4");
+}
+
+#[test]
+fn conflict_report_bounds_and_escapes_text_from_many_files() {
+    let tree = |side: &str| {
+        let line = format!("{side} escape=\u{1b}{}end", "é".repeat(8192));
+        (0..25)
+            .map(|index| (format!("file-{index:02}.md"), line.as_bytes().to_vec()))
+            .collect()
+    };
+    let conflict = merge_content_files(&tree("base"), &tree("upstream"), &tree("local"))
+        .unwrap_err()
+        .to_string();
+    assert!(conflict.len() < 8 * 1024 + 128);
+    assert!(conflict.contains("file-00.md"));
+    assert!(conflict.contains("conflicts omitted"));
+    assert!(conflict.contains("escape=\\u001b"));
+    assert!(!conflict.contains('\u{1b}'));
+    assert!(!conflict.contains("éend"));
 }

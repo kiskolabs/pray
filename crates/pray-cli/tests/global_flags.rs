@@ -108,7 +108,7 @@ fn git_receives_trust_flags_and_private_ephemeral_home() {
             workspace.join("Prayfile"),
             r#"
 prayfile "1"
-source "dist", "git+ssh://example.invalid/fixture.git"
+source "dist", "git+ssh://pray-git.f1a7c92e/fixture.git"
 pray "sample/base", "~> 1.0", source: "dist"
 "#,
         )
@@ -203,7 +203,7 @@ fn trust_requires_consent_for_the_selected_git_revision() {
                     "-c",
                     "user.name=Pray",
                     "-c",
-                    "user.email=pray@example.invalid",
+                    "user.email=pray@pray-git.f1a7c92e",
                 ])
                 .args(arguments)
                 .output()

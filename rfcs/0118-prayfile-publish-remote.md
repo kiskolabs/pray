@@ -20,10 +20,10 @@ Prayfile MAY declare named publish remotes. `pray publish` uses those remotes wh
 
 ```
 prayfile "1"
-source "amkisko", git: "https://example.com/prayers.git", distribution: "prayers"
+source "amkisko", git: "https://pray-fixture.7c3e9a1b/prayers.git", distribution: "prayers"
 source "local", path: "guidance"
 publish "prayers", path: "prayers"
-publish "public", "https://prayers.example"
+publish "public", "https://prayers.a403e82c"
 compose "AGENTS.md" do
   pray "local/project"
   pray "amkisko/working-rules", "~> 2.4"

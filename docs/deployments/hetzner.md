@@ -50,7 +50,7 @@ volumes:
 ## Caddyfile
 
 ```caddyfile
-prayers.example.com {
+prayers.a403e82c {
   encode zstd gzip
   reverse_proxy pray:7429
 }

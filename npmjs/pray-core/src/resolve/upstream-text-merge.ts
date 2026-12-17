@@ -1,11 +1,13 @@
 import { type Edit, type LineRange, lineEdits } from "./upstream-diff.js";
 
+const MAX_EXCERPT_BYTES = 160;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export function mergeText(
   baseBytes: Buffer,
   upstreamBytes: Buffer,
   localBytes: Buffer,
+  reportConflict = true,
 ): Buffer | string | undefined {
   const base = lines(baseBytes);
   const upstream = lines(upstreamBytes);
@@ -43,7 +45,9 @@ export function mergeText(
       upstreamIndex++;
       localIndex++;
     } else if (overlaps(upstreamEdit.base, localEdit.base)) {
-      return describeConflict(upstreamEdit, localEdit);
+      return reportConflict
+        ? describeConflict(base, upstream, local, upstreamEdit, localEdit)
+        : undefined;
     } else if (precedes(upstreamEdit.base, localEdit.base)) {
       append(upstream, upstreamEdit);
       upstreamIndex++;
@@ -85,12 +89,48 @@ function precedes(first: LineRange, second: LineRange): boolean {
   );
 }
 
-function describeConflict(upstream: Edit, local: Edit): string {
-  const base = {
-    start: Math.min(upstream.base.start, local.base.start),
-    end: Math.max(upstream.base.end, local.base.end),
+function describeConflict(
+  base: string[],
+  upstream: string[],
+  local: string[],
+  upstreamEdit: Edit,
+  localEdit: Edit,
+): string {
+  const baseRange = {
+    start: Math.min(upstreamEdit.base.start, localEdit.base.start),
+    end: Math.max(upstreamEdit.base.end, localEdit.base.end),
   };
-  return `base lines ${describe(base)}, upstream lines ${describe(upstream.side)}, local lines ${describe(local.side)}`;
+  return `base lines ${describe(baseRange)}, upstream lines ${describe(upstreamEdit.side)}, local lines ${describe(localEdit.side)}; base: ${excerpt(base, baseRange)}, upstream: ${excerpt(upstream, upstreamEdit.side)}, local: ${excerpt(local, localEdit.side)}`;
+}
+
+function excerpt(lines: readonly string[], range: LineRange): string {
+  let prefix = "";
+  let remaining = MAX_EXCERPT_BYTES;
+  for (let index = range.start; index < range.end; index++) {
+    const line = lines[index]!;
+    if (line.length <= remaining && Buffer.byteLength(line) <= remaining) {
+      prefix += line;
+      remaining -= Buffer.byteLength(line);
+      continue;
+    }
+    const bounded = line.slice(0, remaining);
+    for (const character of bounded) {
+      const bytes = Buffer.byteLength(character);
+      if (bytes > remaining || /^[\ud800-\udfff]$/.test(character)) break;
+      prefix += character;
+      remaining -= bytes;
+    }
+    return `${escapeDisplayControls(JSON.stringify(prefix))}...`;
+  }
+  return escapeDisplayControls(JSON.stringify(prefix));
+}
+
+export function escapeDisplayControls(text: string): string {
+  return text.replace(
+    /[\p{Cc}\u2028-\u202e\u2066-\u2069]/gu,
+    (character) =>
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 }
 
 function describe(range: LineRange): string {

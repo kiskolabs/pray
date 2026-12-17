@@ -34,14 +34,14 @@ RSpec.describe Pray::AuthClient do
       ],
       "POST /v1/auth/passkeys/login" => [
         "200 OK", "application/json",
-        JSON.generate("email" => "dev@example.com", "token" => "tok-1")
+        JSON.generate("email" => "dev@pray-fixture.7c3e9a1b", "token" => "tok-1")
       ]
     )
 
     session = described_class.login_with_passkey(
-      fixture[:url], "cred-1", key_path, workspace, email: "dev@example.com"
+      fixture[:url], "cred-1", key_path, workspace, email: "dev@pray-fixture.7c3e9a1b"
     )
-    expect(session.email).to eq("dev@example.com")
+    expect(session.email).to eq("dev@pray-fixture.7c3e9a1b")
     expect(session.kind).to eq("passkey")
     session_path = File.join(pray_home, "session.json")
     expect(File.read(session_path)).to include("tok-1")
@@ -63,13 +63,13 @@ RSpec.describe Pray::AuthClient do
       ],
       "POST /v1/auth/passkeys/login" => [
         "200 OK", "application/json",
-        JSON.generate("email" => "other@example.com", "token" => "tok-1")
+        JSON.generate("email" => "other@pray-fixture.7c3e9a1b", "token" => "tok-1")
       ]
     )
 
     expect do
       described_class.login_with_passkey(
-        fixture[:url], "cred-1", key_path, workspace, email: "dev@example.com"
+        fixture[:url], "cred-1", key_path, workspace, email: "dev@pray-fixture.7c3e9a1b"
       )
     end.to raise_error(Pray::Error, /email mismatch/)
   ensure

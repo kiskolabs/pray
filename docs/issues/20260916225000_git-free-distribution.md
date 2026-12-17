@@ -25,7 +25,7 @@ Research pass on 2026-09-16. No product code changed.
 A consumer Prayfile uses a registry URL, not a git URL:
 
 ```
-source "public", "https://prayers.example.com"
+source "public", "https://prayers.a403e82c"
 pray "sample/base", "~> 1.4"
 ```
 

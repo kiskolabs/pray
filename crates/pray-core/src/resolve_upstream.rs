@@ -46,6 +46,21 @@ pub fn apply_path_upstream_refreshes(
     selected: Option<&str>,
     options: &ResolveOptions,
 ) -> PrayResult<bool> {
+    Ok(apply_path_upstream_refreshes_with_report(project, previous, selected, options)?.changed)
+}
+
+#[derive(Default)]
+pub struct PathUpstreamRefresh {
+    pub changed: bool,
+    pub line_merges: BTreeMap<String, Vec<String>>,
+}
+
+pub fn apply_path_upstream_refreshes_with_report(
+    project: &ResolvedProject,
+    previous: Option<&Lockfile>,
+    selected: Option<&str>,
+    options: &ResolveOptions,
+) -> PrayResult<PathUpstreamRefresh> {
     let user_config = load_user_config()?;
     let git_sources = prepare_git_sources(
         &project.project_root,
@@ -65,21 +80,22 @@ pub fn apply_path_upstream_refreshes(
         previous,
         options,
     );
-    let mut changed = false;
+    let mut report = PathUpstreamRefresh::default();
     for package in &project.packages {
         if selected.is_some_and(|name| name != package.declaration.name) {
             continue;
         }
-        if apply_one_path_upstream(package, &resolution_context)? {
-            changed = true;
+        if apply_one_path_upstream(package, &resolution_context, &mut report)? {
+            report.changed = true;
         }
     }
-    Ok(changed)
+    Ok(report)
 }
 
 fn apply_one_path_upstream(
     package: &ResolvedPackage,
     resolution_context: &UpstreamResolutionContext<'_>,
+    report: &mut PathUpstreamRefresh,
 ) -> PrayResult<bool> {
     let Some(new_upstream) = &package.upstream else {
         return Ok(false);
@@ -142,14 +158,19 @@ fn apply_one_path_upstream(
         }
     };
     let clean = is_clean_replica(&old_content, &local_content);
-    write_content_files(&package.root, &old_content, &merged)?;
+    write_content_files(&package.root, &old_content, &merged.files)?;
     rewrite_fork_spec(
         &package.root,
         &package.spec,
         &new_package.spec,
         clean,
-        merged.keys().cloned().collect(),
+        merged.files.keys().cloned().collect(),
     )?;
+    if !merged.line_merged.is_empty() {
+        report
+            .line_merges
+            .insert(package.declaration.name.clone(), merged.line_merged);
+    }
     Ok(true)
 }
 

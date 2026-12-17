@@ -76,7 +76,7 @@ describe("pinned git revision fetch", () => {
       writeFileSync(join(origin, "catalog.txt"), "one\n");
       runGit(origin, "init", "--template=", "-b", "main");
       runGit(origin, "config", "user.name", "pray");
-      runGit(origin, "config", "user.email", "pray@example.com");
+      runGit(origin, "config", "user.email", "pray@pray-fixture.7c3e9a1b");
       runGit(origin, "add", "-A");
       runGit(
         origin,
@@ -124,7 +124,7 @@ describe("pinned git revision fetch", () => {
       writeFileSync(join(origin, "v1/packages/sample.json"), "{}\n");
       runGit(origin, "init", "--template=", "-b", "main");
       runGit(origin, "config", "user.name", "pray");
-      runGit(origin, "config", "user.email", "pray@example.com");
+      runGit(origin, "config", "user.email", "pray@pray-fixture.7c3e9a1b");
       runGit(origin, "add", "-A");
       runGit(
         origin,

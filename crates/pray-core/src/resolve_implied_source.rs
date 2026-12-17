@@ -68,7 +68,11 @@ mod tests {
     #[test]
     fn unqualified_name_uses_the_unique_path_source() {
         let catalog = sources(&[
-            source("amkisko", "git", "git+https://example.com/prayers.git"),
+            source(
+                "amkisko",
+                "git",
+                "git+https://pray-fixture.7c3e9a1b/prayers.git",
+            ),
             source("local", "path", "prayers"),
         ]);
         let name = implied_source_name(&package("project"), &catalog).expect("source");
@@ -78,7 +82,11 @@ mod tests {
     #[test]
     fn namespace_still_matches_a_git_source() {
         let catalog = sources(&[
-            source("amkisko", "git", "git+https://example.com/prayers.git"),
+            source(
+                "amkisko",
+                "git",
+                "git+https://pray-fixture.7c3e9a1b/prayers.git",
+            ),
             source("local", "path", "prayers"),
         ]);
         let name = implied_source_name(&package("amkisko/rules"), &catalog).expect("source");

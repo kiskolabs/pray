@@ -251,9 +251,9 @@ fn git(directory: &Path, arguments: &[&str]) {
     let output = Command::new("git")
         .current_dir(directory)
         .env("GIT_AUTHOR_NAME", "pray")
-        .env("GIT_AUTHOR_EMAIL", "pray@example.com")
+        .env("GIT_AUTHOR_EMAIL", "pray@pray-fixture.7c3e9a1b")
         .env("GIT_COMMITTER_NAME", "pray")
-        .env("GIT_COMMITTER_EMAIL", "pray@example.com")
+        .env("GIT_COMMITTER_EMAIL", "pray@pray-fixture.7c3e9a1b")
         .args(arguments)
         .output()
         .expect("git");

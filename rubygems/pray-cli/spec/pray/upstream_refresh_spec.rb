@@ -106,17 +106,20 @@ RSpec.describe "package upstream refresh" do
     File.write(spec_path, spec)
     Dir.chdir(catalog) { Pray::CLI.run(["install"]) }
 
+    export = File.join(catalog, "packages/fork-base/exports/testing-basics.md")
+    File.write(export, "Testing guidance\nLocal notes.\n")
     bump_upstream_version(source)
     prayers_root = File.join(workspace, "distribution/prayers")
     Dir.chdir(source) { Pray::CLI.run(["publish", "--root", prayers_root]) }
     distribution = File.join(workspace, "distribution")
     GitDistributionFixture.run_git(distribution, "add", "-A")
     GitDistributionFixture.run_git(distribution, "commit", "-m", "publish 1.4.4")
-    Dir.chdir(catalog) { Pray::CLI.run(["update"]) }
+    expect { Dir.chdir(catalog) { Pray::CLI.run(["update", "--latest"]) } }
+      .to output(%r{line-merged: exports/testing-basics.md}).to_stdout
 
     expect(File.read(File.join(catalog, "packages/fork-base/overlays/note.md"))).to eq("local overlay\n")
     expect(File.read(File.join(catalog, "packages/fork-base/exports/testing-basics.md")))
-      .to eq("Testing guidance v2\n")
+      .to eq("Testing guidance v2\nLocal notes.\n")
   end
 
   it "lists path-fork file drift on outdated" do

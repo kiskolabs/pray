@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn parses_ssh_keygen_listing_lines() {
-        let stdout = b"256 SHA256:abc123 host.example.com (ED25519)\n";
+        let stdout = b"256 SHA256:abc123 host.7c3e9a1b (ED25519)\n";
         let mut fingerprints = Vec::new();
         for line in std::str::from_utf8(stdout).expect("utf8").lines() {
             if let Some(fingerprint) = line.split_whitespace().nth(1) {

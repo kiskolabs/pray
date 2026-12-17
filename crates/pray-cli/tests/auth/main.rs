@@ -63,15 +63,18 @@ fn exercises_registration_session_passkey_and_ssh_key_over_http() {
 
     let register = fetch_http_post(
         &format!("{base_url}/v1/auth/register"),
-        r#"{"email":"alice@example.com"}"#,
+        r#"{"email":"alice@pray-fixture.7c3e9a1b"}"#,
     );
     assert_eq!(register.status, 201);
     assert!(!register.body.contains("verification_code"));
-    let code = latest_delivery_code(&registry_root, "alice@example.com");
+    let code = latest_delivery_code(&registry_root, "alice@pray-fixture.7c3e9a1b");
 
     let verify = fetch_http_post(
         &format!("{base_url}/v1/auth/verify"),
-        &format!(r#"{{"email":"alice@example.com","code":"{}"}}"#, code),
+        &format!(
+            r#"{{"email":"alice@pray-fixture.7c3e9a1b","code":"{}"}}"#,
+            code
+        ),
     );
     assert_eq!(verify.status, 200);
     assert!(verify.body.contains("\"verified\":true"));
@@ -81,14 +84,14 @@ fn exercises_registration_session_passkey_and_ssh_key_over_http() {
 
     let session = fetch_http_post(
         &format!("{base_url}/v1/auth/session"),
-        r#"{"email":"alice@example.com"}"#,
+        r#"{"email":"alice@pray-fixture.7c3e9a1b"}"#,
     );
     assert_eq!(session.status, 403);
 
     let unauthenticated = fetch_http_post(
         &format!("{base_url}/v1/auth/passkeys/enroll"),
         &format!(
-            r#"{{"email":"alice@example.com","credential_id":"credential-1","public_key":"{}"}}"#,
+            r#"{{"email":"alice@pray-fixture.7c3e9a1b","credential_id":"credential-1","public_key":"{}"}}"#,
             public_key
         ),
     );
@@ -97,7 +100,7 @@ fn exercises_registration_session_passkey_and_ssh_key_over_http() {
     let passkey_enroll = fetch_http_post_with_authorization(
         &format!("{base_url}/v1/auth/passkeys/enroll"),
         &format!(
-            r#"{{"email":"alice@example.com","credential_id":"credential-1","public_key":"{}"}}"#,
+            r#"{{"email":"alice@pray-fixture.7c3e9a1b","credential_id":"credential-1","public_key":"{}"}}"#,
             public_key
         ),
         Some(&token),
@@ -126,14 +129,14 @@ fn exercises_registration_session_passkey_and_ssh_key_over_http() {
     assert_eq!(passkey_login.status, 200);
     assert_eq!(
         extract_json_string(&passkey_login.body, "email"),
-        "alice@example.com"
+        "alice@pray-fixture.7c3e9a1b"
     );
     assert!(extract_json_string(&passkey_login.body, "token").starts_with("sha256:"));
 
     let ssh_enroll = fetch_http_post_with_authorization(
         &format!("{base_url}/v1/auth/ssh-keys/enroll"),
         &format!(
-            r#"{{"email":"alice@example.com","public_key":"{}"}}"#,
+            r#"{{"email":"alice@pray-fixture.7c3e9a1b","public_key":"{}"}}"#,
             public_key
         ),
         Some(&token),
@@ -159,7 +162,7 @@ fn exercises_registration_session_passkey_and_ssh_key_over_http() {
     assert_eq!(ssh_login.status, 200);
     assert_eq!(
         extract_json_string(&ssh_login.body, "email"),
-        "alice@example.com"
+        "alice@pray-fixture.7c3e9a1b"
     );
     assert!(extract_json_string(&ssh_login.body, "token").starts_with("sha256:"));
 
@@ -176,20 +179,27 @@ fn rejects_invalid_passkey_and_ssh_signatures() {
     let public_key = ssh_public_key_text(&signing_key);
 
     let registration = store
-        .register_email("alice@example.com", EmailConfirmationPolicy::Disabled)
+        .register_email(
+            "alice@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Disabled,
+        )
         .expect("register");
     assert!(registration.verified);
 
     store
         .enroll_passkey(
-            "alice@example.com",
+            "alice@pray-fixture.7c3e9a1b",
             "credential-1",
             &public_key,
             Some("laptop passkey"),
         )
         .expect("passkey enrollment");
     store
-        .enroll_ssh_key("alice@example.com", &public_key, Some("workstation"))
+        .enroll_ssh_key(
+            "alice@pray-fixture.7c3e9a1b",
+            &public_key,
+            Some("workstation"),
+        )
         .expect("ssh enrollment");
 
     let passkey_challenge = store

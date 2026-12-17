@@ -211,3 +211,10 @@ fn join_or_none(values: &[String]) -> String {
     }
     values.join(", ")
 }
+
+pub(crate) fn print_line_merges(name: &str, paths: &[String]) {
+    if !paths.is_empty() && !crate::cli_output::quiet() {
+        let listed = pray_core::package_upstream::format_fork_paths(paths, "paths");
+        crate::cli_output::println_stdout(format!("{name} line-merged: {listed}"));
+    }
+}

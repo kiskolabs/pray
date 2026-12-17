@@ -12,17 +12,23 @@ fn issue_resolve_and_authorize_publish_token() {
     let root = temporary_root("publish-token");
     let store = RegistryAuthStore::open(&root).expect("open");
     store
-        .register_email("publisher@example.com", EmailConfirmationPolicy::Disabled)
+        .register_email(
+            "publisher@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Disabled,
+        )
         .expect("register");
     let issued = store
-        .issue_publish_token("publisher@example.com", &[PUBLISH_SCOPE.to_string()])
+        .issue_publish_token(
+            "publisher@pray-fixture.7c3e9a1b",
+            &[PUBLISH_SCOPE.to_string()],
+        )
         .expect("issue");
     assert!(issued.scopes.contains(&PUBLISH_SCOPE.to_string()));
     let resolved = store
         .resolve_publish_token(&issued.token)
         .expect("resolve")
         .expect("token");
-    assert_eq!(resolved.email, "publisher@example.com");
+    assert_eq!(resolved.email, "publisher@pray-fixture.7c3e9a1b");
 
     authorize_distribution_push(
         &root,

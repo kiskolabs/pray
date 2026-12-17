@@ -75,12 +75,12 @@ Format breakdown:
 
 **What XMPP does:**
 - RFC 6120 Section 3.2 defines SRV lookups
-- `_xmpp-server._tcp.example.com` for S2S
+- `_xmpp-server._tcp.federation.7c3e9a1b` for S2S
 - Dialback or SASL for server authentication
 - STARTTLS for transport security
 
 **What Pray would do:**
-- `_pray-federation._tcp.example.com` for S2S sync
+- `_pray-federation._tcp.federation.7c3e9a1b` for S2S sync
 - API keys or mTLS for server authentication
 - TLS from the start (no STARTTLS upgrade)
 - Simpler: fewer round trips, static content
@@ -115,7 +115,7 @@ require_dnssec = true
 
 [[federation.peers]]
 name = "backup"
-url = "https://backup.example.com"  # Manual URL, no DNS
+url = "https://backup.7c3e9a1b"  # Manual URL, no DNS
 trust = "full"
 direction = "pull"
 ```

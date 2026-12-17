@@ -6,9 +6,7 @@ mod serialize;
 pub use serialize::render_package_spec;
 
 pub fn render_published_package_spec(spec: &PackageSpec) -> String {
-    let mut published = spec.clone();
-    published.git_upstream = None;
-    render_package_spec(&published)
+    render_package_spec(spec)
 }
 
 pub fn fork_spec_after_refresh(

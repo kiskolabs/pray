@@ -48,7 +48,7 @@ fn simple_project_manifest_hash_is_stable_across_clients() {
         .manifest_hash()
         .expect("hash");
     assert_eq!(
-        hash, "sha256:52235a67dc445cbf8548de90999310ef42be3cafd81fe63a43a5ccd89ed047a1",
+        hash, "sha256:048ae75ab6e5138b83e21b0f3e05fca99be32bf5c4db8888642fbe445f2c6ff8",
         "Ruby client pins this same simple-project hash"
     );
 }

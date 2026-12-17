@@ -76,7 +76,7 @@ Package metadata:
       "derived": {
         "languages": ["markdown"],
         "encodings": ["utf-8"],
-        "origins": ["git+ssh://git@example.com/base.git"],
+        "origins": ["git+ssh://git@pray-git.f1a7c92e/base.git"],
         "summary": "Shared operational guidance for agent use",
         "categories": ["policy", "workflow"],
         "topics": ["testing", "review", "migrations"],
@@ -117,8 +117,8 @@ Host package sources (gem, npm, crate, hex, pypi) locate an installed language p
 Examples:
 
 ```manifest
-source "default", "https://agents.example.com"
-source "sample", "git+ssh://git@example.com/agent-context/index.git"
+source "default", "https://agents.7c3e9a1b"
+source "sample", "git+ssh://git@pray-git.f1a7c92e/agent-context/index.git"
 source "team", "pray+ssh://pray@prayers.internal"
 source "local", path: "../agent-packages"
 source "kisko", gem: "kisko-guidance"
@@ -128,10 +128,10 @@ source "acme", npm: "@acme/agent-rules"
 Direct package sources:
 
 ```manifest
-agent "sample/base", git: "git+ssh://git@example.com/base.git", tag: "v1.4.3"
+agent "sample/base", git: "git+ssh://git@pray-git.f1a7c92e/base.git", tag: "v1.4.3"
 agent "local/base", path: "../base"
-agent "public/base", tarball: "https://example.com/base-1.4.3.praypkg"
-agent "public/base", oci: "registry.example.com/agents/base:1.4.3"
+agent "public/base", tarball: "https://pray-fixture.7c3e9a1b/base-1.4.3.praypkg"
+agent "public/base", oci: "registry.7c3e9a1b/agents/base:1.4.3"
 ```
 
 ---

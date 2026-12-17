@@ -6,7 +6,7 @@
 - Describes: 1.8.1
 - Created: 2026-08-17
 - Author: Andrei Makarov
-- Relates: RFC 0070, RFC 0071, RFC 0100
+- Relates: RFC 0070, RFC 0071, RFC 0100, RFC 0125
 
 ## Summary
 
@@ -142,7 +142,7 @@ directory = "~/.cache/pray"
 offline = false
 
 [registry.default]
-url = "https://agents.example.com"
+url = "https://agents.7c3e9a1b"
 ```
 
 Global config must not inject packages into a repository. The repository dependency graph must come from Prayfile.

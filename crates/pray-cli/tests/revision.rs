@@ -82,7 +82,10 @@ fn publish_records_git_revision_and_pushes_to_remote() {
         "git user.name",
     );
     assert_success(
-        &git(&repository, &["config", "user.email", "pray@example.com"]),
+        &git(
+            &repository,
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
+        ),
         "git user.email",
     );
     assert_success(
@@ -165,7 +168,10 @@ fn publish_rejects_git_push_when_remote_has_advanced() {
         "git user.name",
     );
     assert_success(
-        &git(&repository, &["config", "user.email", "pray@example.com"]),
+        &git(
+            &repository,
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
+        ),
         "git user.email",
     );
     assert_success(
@@ -230,7 +236,7 @@ fn publish_rejects_git_push_when_remote_has_advanced() {
     assert_success(
         &git(
             &competing_clone,
-            &["config", "user.email", "pray@example.com"],
+            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
         ),
         "competing user.email",
     );
@@ -289,7 +295,7 @@ fn publish_records_hg_revision_without_configured_backend() {
     assert_success(&hg(&repository, &["init"], &[]), "hg init");
     fs::write(
         repository.join(".hg/hgrc"),
-        "[ui]\nusername = Pray Test <pray@example.com>\n",
+        "[ui]\nusername = Pray Test <pray@pray-fixture.7c3e9a1b>\n",
     )
     .expect("write hg hgrc");
 
@@ -307,7 +313,7 @@ fn publish_records_hg_revision_without_configured_backend() {
             "--root",
             repository.to_str().expect("repository path"),
         ],
-        &[("HGUSER", "Pray Test <pray@example.com>")],
+        &[("HGUSER", "Pray Test <pray@pray-fixture.7c3e9a1b>")],
     );
     assert_success(&publish, "pray publish");
 

@@ -28,7 +28,7 @@ end
 ```
 
 ```manifest
-source "sample", git: "https://example.com/sample-prayers.git"
+source "sample", git: "https://pray-fixture.7c3e9a1b/sample-prayers.git"
 pray "fork/base", path: "prayers/base"
 ```
 

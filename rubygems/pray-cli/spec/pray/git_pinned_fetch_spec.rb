@@ -67,7 +67,7 @@ RSpec.describe "pinned git revision fetch" do
     File.write(File.join(origin, "catalog.txt"), "one\n")
     run_git(origin, "init", "--template=", "-b", "main")
     run_git(origin, "config", "user.name", "pray")
-    run_git(origin, "config", "user.email", "pray@example.com")
+    run_git(origin, "config", "user.email", "pray@pray-fixture.7c3e9a1b")
     run_git(origin, "add", "-A")
     run_git(origin, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "one")
     clone_url = "file://#{origin}"
@@ -93,7 +93,7 @@ RSpec.describe "pinned git revision fetch" do
     File.write(File.join(origin, "v1/packages/sample.json"), "{}\n")
     run_git(origin, "init", "--template=", "-b", "main")
     run_git(origin, "config", "user.name", "pray")
-    run_git(origin, "config", "user.email", "pray@example.com")
+    run_git(origin, "config", "user.email", "pray@pray-fixture.7c3e9a1b")
     run_git(origin, "add", "-A")
     run_git(origin, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "one")
     clone_url = "file://#{origin}"

@@ -178,7 +178,7 @@ poll_interval = "30s"
   "fields": [
     {"name": "Version", "value": "1.4.3"},
     {"name": "Hash", "value": "sha256:abc..."},
-    {"name": "Publisher", "value": "user@example.com"},
+    {"name": "Publisher", "value": "user@pray-fixture.7c3e9a1b"},
     {"name": "Signed", "value": "✅ ssh-ed25519"}
   ],
   "timestamp": "2024-01-15T10:30:00Z"
@@ -233,7 +233,7 @@ imap_server = "imap.gmail.com"
 imap_port = 993
 smtp_server = "smtp.gmail.com"
 smtp_port = 587
-username = "pray-sync@example.com"
+username = "pray-sync@pray-fixture.7c3e9a1b"
 password = "app-specific-password"
 mailbox = "INBOX/Pray"
 poll_interval = "5m"

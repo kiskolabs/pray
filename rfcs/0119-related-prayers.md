@@ -27,7 +27,7 @@ Package::Specification.new do |spec|
     "sample/testing",
     "../security",
     "/shared/accessibility",
-    "https://prayers.example/operations/incident"
+    "https://prayers.a403e82c/operations/incident"
   ]
   spec.files = ["README.md"]
 end

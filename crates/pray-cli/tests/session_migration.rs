@@ -19,7 +19,7 @@ fn login_upgrades_legacy_single_session_document_and_publish_uses_latest_session
     create_publish_fixture(&source_repo);
 
     let store = RegistryAuthStore::open(&auth_root).expect("open auth store");
-    let upgraded_email = "upgraded@example.com";
+    let upgraded_email = "upgraded@pray-fixture.7c3e9a1b";
     let signing_key = signing_key_from_seed(41);
     let public_key = ssh_public_key_text(&signing_key);
 
@@ -33,7 +33,7 @@ fn login_upgrades_legacy_single_session_document_and_publish_uses_latest_session
         )
         .expect("enroll passkey");
 
-    let legacy_email = "legacy@example.com";
+    let legacy_email = "legacy@pray-fixture.7c3e9a1b";
     let legacy_session_path = source_repo.join(".pray/session.json");
     let user_session_path = source_repo.join(".pray-user/session.json");
     fs::create_dir_all(legacy_session_path.parent().expect("session parent")).expect("session dir");

@@ -6,7 +6,7 @@
 #
 # Usage:
 #   scripts/release/distribution.sh --root ./prayers
-#   scripts/release/distribution.sh --server https://example.invalid/pray
+#   scripts/release/distribution.sh --server https://pray-offline.a403e82c/pray
 #   scripts/release/distribution.sh --root ./prayers --server URL --signing-key PATH
 #
 # Environment:

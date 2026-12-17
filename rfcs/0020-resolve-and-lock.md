@@ -75,12 +75,12 @@ manifest_hash = "sha256:..."
 [[source]]
 name = "default"
 kind = "registry"
-url = "https://agents.example.com"
+url = "https://agents.7c3e9a1b"
 
 [[source]]
 name = "sample"
 kind = "git"
-url = "git+ssh://git@example.com/agent-context/index.git"
+url = "git+ssh://git@pray-git.f1a7c92e/agent-context/index.git"
 
 [[package]]
 name = "sample/base"

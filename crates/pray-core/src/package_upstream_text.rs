@@ -1,10 +1,16 @@
 #[path = "package_upstream_diff.rs"]
 mod diff;
 
+use super::report::quote_excerpt;
 use diff::Edit;
 use std::ops::Range;
 
-pub(super) fn merge_text(base: &[u8], upstream: &[u8], local: &[u8]) -> Result<Vec<u8>, String> {
+pub(super) fn merge_text(
+    base: &[u8],
+    upstream: &[u8],
+    local: &[u8],
+    report_conflict: bool,
+) -> Result<Vec<u8>, String> {
     let (base, upstream, local) = (Text::new(base)?, Text::new(upstream)?, Text::new(local)?);
     let edits = |side: &[&[u8]]| {
         diff::edits(&base.lines, side)
@@ -26,11 +32,18 @@ pub(super) fn merge_text(base: &[u8], upstream: &[u8], local: &[u8]) -> Result<V
             upstream_edits.next();
             local_edits.next();
         } else if overlaps(&upstream_edit.base, &local_edit.base) {
+            if !report_conflict {
+                return Err(String::new());
+            }
+            let base_range = union(&upstream_edit.base, &local_edit.base);
             return Err(format!(
-                "base lines {}, upstream lines {}, local lines {}",
-                describe(&union(&upstream_edit.base, &local_edit.base)),
+                "base lines {}, upstream lines {}, local lines {}; base: {}, upstream: {}, local: {}",
+                describe(&base_range),
                 describe(&upstream_edit.side),
                 describe(&local_edit.side),
+                quote_excerpt(base.span(base_range)),
+                quote_excerpt(upstream.span(upstream_edit.side.clone())),
+                quote_excerpt(local.span(local_edit.side.clone())),
             ));
         } else if order(&upstream_edit.base) < order(&local_edit.base) {
             append(&mut merged, &base, &upstream, upstream_edit, &mut cursor);

@@ -20,13 +20,18 @@ import {
   rejectSourceSymlinks,
 } from "../source-path.js";
 import type { ResolveOptions } from "./context.js";
-import { describeContentConflict, mergeFileTrees } from "./upstream-merge.js";
+import {
+  describeContentConflict,
+  formatForkEntries,
+  mergeFileTrees,
+} from "./upstream-merge.js";
 
 export interface GitForkChanges {
   specPath: string;
   specBefore: Buffer;
   before: Map<string, Buffer>;
   after: Map<string, Buffer>;
+  lineMerged: string[];
 }
 
 interface GitForkResolution {
@@ -90,10 +95,19 @@ export function resolveGitFork(
   const after = mapped(upstream, selected.files);
   const paths = new Set([...before.keys(), ...after.keys()]);
   const local = localFiles(root, paths);
-  const merged = mergeFileTrees(before, after, local);
+  const lineMerged: string[] = [];
+  const merged = mergeFileTrees(before, after, local, lineMerged);
   if (Array.isArray(merged)) {
+    const details = formatForkEntries(
+      merged,
+      "conflicts",
+      describeContentConflict,
+    );
+    const transition = base
+      ? `refreshing ${base.lock.commit} to ${selected.lock.commit}`
+      : `importing ${selected.lock.commit}`;
     throw PrayError.resolution(
-      `upstream merge conflict for ${declaration.name} in ${merged.map(describeContentConflict).join(", ")}`,
+      `upstream merge conflict for ${declaration.name} while ${transition} in ${details}`,
     );
   }
 
@@ -107,7 +121,7 @@ export function resolveGitFork(
   return {
     lock: selected.lock,
     files,
-    changes: { specPath, specBefore, before: local, after: merged },
+    changes: { specPath, specBefore, before: local, after: merged, lineMerged },
   };
 }
 

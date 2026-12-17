@@ -46,7 +46,7 @@ class UpdateFixture {
     );
     this.git(["init", "-b", "main"]);
     this.git(["config", "user.name", "Pray Test"]);
-    this.git(["config", "user.email", "pray@example.invalid"]);
+    this.git(["config", "user.email", "pray@pray-git.f1a7c92e"]);
     this.publish("1.0.0");
     writeFileSync(
       join(this.consumer, "rules/rules.prayspec"),

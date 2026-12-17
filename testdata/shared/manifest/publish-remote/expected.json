@@ -21,6 +21,6 @@
   "local": [],
   "publish_remotes": [
     { "name": "prayers", "path": "prayers", "packages": [] },
-    { "name": "public", "url": "https://prayers.example", "packages": [] }
+    { "name": "public", "url": "https://prayers.a403e82c", "packages": [] }
   ]
 }

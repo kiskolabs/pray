@@ -86,12 +86,13 @@ fn update_command_with_manifest_constraints(
     let options = update_resolve_options(package.as_deref());
     let previous_lockfile = read_lockfile(&lockfile_path()).ok();
     let project = resolve_project_with_options(&manifest_path, &options)?;
-    let project = if pray_core::resolve::apply_path_upstream_refreshes(
+    let report = pray_core::resolve::apply_path_upstream_refreshes_with_report(
         &project,
         previous_lockfile.as_ref(),
         package.as_deref(),
         &options,
-    )? {
+    )?;
+    let project = if report.changed {
         resolve_project_with_options(&manifest_path, &options)?
     } else {
         project
@@ -104,7 +105,17 @@ fn update_command_with_manifest_constraints(
         None,
         false,
         Vec::new(),
-    )
+    )?;
+    print_package_line_merges(&report, json);
+    Ok(())
+}
+
+fn print_package_line_merges(report: &pray_core::resolve::PathUpstreamRefresh, json: bool) {
+    if !json {
+        for (name, paths) in &report.line_merges {
+            crate::update_summary::print_line_merges(name, paths);
+        }
+    }
 }
 
 fn update_resolve_options(package: Option<&str>) -> ResolveOptions {
@@ -183,6 +194,9 @@ fn write_update(
             "Update summary",
         )?;
         print_constraint_blocked_packages(&project, "Update summary", !reported)?;
+        for (name, paths) in pray_core::resolve::git_fork_line_merges(&project) {
+            crate::update_summary::print_line_merges(name, paths);
+        }
     }
     Ok(())
 }

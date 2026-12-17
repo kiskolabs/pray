@@ -45,7 +45,7 @@ Allowed style:
 
 ```manifest
 prayfile "1"
-source "default", "https://agents.example.com"
+source "default", "https://agents.7c3e9a1b"
 target :tool_a do
   output "INSTRUCTIONS.md"
   folder ".agents/skills"
@@ -99,7 +99,7 @@ Example:
     {
       "name": "default",
       "kind": "registry",
-      "url": "https://agents.example.com"
+      "url": "https://agents.7c3e9a1b"
     }
   ],
   "targets": [
@@ -139,7 +139,7 @@ The canonical model defines meaning. Whitespace-only changes should not affect l
 
 ```manifest
 prayfile "1"
-source "default", "https://agents.example.com"
+source "default", "https://agents.7c3e9a1b"
 target :tool_a do
   output "INSTRUCTIONS.md"
   folder ".agents/skills"
@@ -164,8 +164,8 @@ render mode: :managed,
 
 ```manifest
 prayfile "1"
-source "default", "https://agents.example.com"
-source "sample", "git+ssh://git@example.com/agent-context/index.git"
+source "default", "https://agents.7c3e9a1b"
+source "sample", "git+ssh://git@pray-git.f1a7c92e/agent-context/index.git"
 target :tool_a do
   output "INSTRUCTIONS.md"
   folder ".agents/skills"
@@ -227,8 +227,8 @@ Required.
 Declares package source.
 
 ```manifest
-source "default", "https://agents.example.com"
-source "sample", "git+ssh://git@example.com/agent-index.git"
+source "default", "https://agents.7c3e9a1b"
+source "sample", "git+ssh://git@pray-git.f1a7c92e/agent-index.git"
 source "team", "pray+ssh://pray@prayers.internal"
 source "local", path: "../agent-packages"
 source "kisko", gem: "kisko-guidance"
@@ -341,8 +341,8 @@ Project-wide string symbols for package and local content. Declared once; applie
 
 ```manifest
 pray do
-  support_email "contact@kiskolabs.com"
-  security_email "security@kiskolabs.com"
+  support_email "contact@pray-fixture.7c3e9a1b"
+  security_email "security@pray-fixture.7c3e9a1b"
 end
 ```
 

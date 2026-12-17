@@ -21,7 +21,7 @@ RSpec.describe "Git path forks" do
       File.write(path, File.read(path).sub(%r{https://[^"]+}, "file://#{@origin}"))
       git(@origin, "init", "-b", "main")
       git(@origin, "config", "user.name", "Pray Test")
-      git(@origin, "config", "user.email", "pray@example.com")
+      git(@origin, "config", "user.email", "pray@pray-fixture.7c3e9a1b")
       git(@origin, "config", "commit.gpgsign", "false")
       commit("base")
       example.run
@@ -47,7 +47,7 @@ RSpec.describe "Git path forks" do
   def cli(*arguments, success: true)
     executable = File.expand_path("../../bin/pray", __dir__)
     output, status = Open3.capture2e(
-      {"PRAY_CACHE" => @cache, "PRAY_HOME" => @home},
+      {"PRAY_CACHE" => @cache, "PRAY_HOME" => @home, "GIT_ALLOW_PROTOCOL" => "file"},
       RbConfig.ruby, executable, *arguments, chdir: @project
     )
     expect(status.success?).to eq(success), output
@@ -56,6 +56,16 @@ RSpec.describe "Git path forks" do
 
   def locked
     Pray.read_lockfile(File.join(@project, "Prayfile.lock")).package.first.git_upstream
+  end
+
+  it "rejects credentials in Git declarations before contacting the origin" do
+    path = File.join(@project, "fork/fork.prayspec")
+    spec = File.read(path)
+    File.write(path, spec.sub(%r{file://[^"]+}, "https://placeholder@pray-git.f1a7c92e/skills.git"))
+    output = cli("install", success: false)
+    expect(output).to include("Git upstream URL must omit credentials")
+    expect(output).not_to include("placeholder")
+    expect(File.exist?(File.join(@cache, "git"))).to be false
   end
 
   it "imports and updates the mapped files while preserving local edits" do
@@ -78,12 +88,15 @@ RSpec.describe "Git path forks" do
     expect(cli("outdated", "--remote")).to include("sample/fork", next_commit)
     cli("update", "sample/fork", "--dry-run")
     expect(locked.commit).to eq(base)
-    cli("update", "sample/fork")
+    output = cli("update", "sample/fork")
+    group = output.lines.find { |line| line.include?("line-merged:") }
+    expect(group).to include("vendor/review/SKILL.md")
+    expect(group).not_to include("details.md")
     expect(File.read(mapped)).to eq(history.fetch("merged"))
     expect(locked.commit).to eq(next_commit)
   end
 
-  it "previews a mapped file export and publishes its bytes without the Git declaration" do
+  it "previews a mapped file export and packages its bytes with Git provenance" do
     File.write(File.join(@project, "Prayfile"), <<~PRAY)
       prayfile "1"
       pray "sample/fork", path: "fork", file: "REVIEW.md"
@@ -100,7 +113,22 @@ RSpec.describe "Git path forks" do
     unpacked = File.join(@project, "unpacked")
     FileUtils.mkdir_p(unpacked)
     Pray::Archive.unpack_praypkg(File.binread(archive), unpacked)
-    expect(Pray.parse_package_spec(File.read(File.join(unpacked, "fork.prayspec"))).git_upstream).to be_nil
+    declaration = Pray.parse_package_spec(File.read(spec)).git_upstream
+    expect(declaration).not_to be_nil
+    expect(Pray.parse_package_spec(File.read(File.join(unpacked, "fork.prayspec"))).git_upstream).to eq(declaration)
+    cli("publish", "--root", "catalog")
+    row = JSON.parse(File.read(File.join(@project, "catalog/v1/packages/sample/fork.json")))
+    expect(row.fetch("versions").first).not_to have_key("git_upstream")
+    FileUtils.rm_rf([@origin, @cache, File.join(@project, "Prayfile.lock"), File.join(@project, "REVIEW.md")])
+    File.write(File.join(@project, "Prayfile"), <<~PRAY)
+      prayfile "1"
+      source "sample", "./catalog"
+      pray "sample/fork", file: "REVIEW.md"
+    PRAY
+    cli("install")
+    cli("install", "--offline", "--frozen")
+    expect(locked).to be_nil
+    expect(File.binread(File.join(@project, "REVIEW.md"))).to eq(history.fetch("base").fetch("SKILL.md"))
   end
 
   it "rejects an overlapping update and rechecks trust on a warm cache" do
@@ -111,7 +139,10 @@ RSpec.describe "Git path forks" do
     File.write(mapped, history.fetch("conflicting_local_edit"))
     before = [File.binread(mapped), File.binread(lock_path)]
     expect(cli("outdated", "--remote")).to include("sample/fork Git upstream")
-    expect(cli("update", success: false)).to include("upstream merge conflict", "SKILL.md")
+    expect(cli("update", success: false)).to include(
+      "upstream merge conflict", "SKILL.md", "base lines 5",
+      'base: "Check the spelling.', 'upstream: "Check the syntax.', 'local: "Check the release notes.'
+    )
     expect([File.binread(mapped), File.binread(lock_path)]).to eq(before)
     File.write(File.join(@home, "trust.toml"), "[default]\nrequire_signed_commit = true\n")
     expect(cli("install", "--offline", success: false)).to include("signature")

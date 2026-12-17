@@ -69,6 +69,12 @@ export function parseGitUpstream(parts: string[]): GitUpstream {
       "Git upstream requires a Git URL or an absolute repository path",
     );
   }
+  if (containsUrlCredentials(url)) {
+    throw PrayError.parse(
+      "prayspec",
+      "Git upstream URL must omit credentials, query, and fragment",
+    );
+  }
   validateGitPath(path);
   validateGitPath(into);
   const spec: GitUpstream = { url, path, into, pinKind, pin };
@@ -79,6 +85,21 @@ export function parseGitUpstream(parts: string[]): GitUpstream {
     throw PrayError.parse("prayspec", "invalid Git upstream branch or tag");
   }
   return spec;
+}
+
+function containsUrlCredentials(url: string): boolean {
+  const [, scheme, location] =
+    /^(https?|ssh|git):\/\/(.*)$/i.exec(url.trim()) ?? [];
+  if (!scheme || location === undefined) return false;
+
+  const authority = location.replace(/^\/+/, "").split("/", 1)[0]!;
+  const separator = authority.lastIndexOf("@");
+  return (
+    /[?#\\]/.test(location) ||
+    (separator >= 0 &&
+      (scheme.toLowerCase() !== "ssh" ||
+        authority.slice(0, separator).includes(":")))
+  );
 }
 
 export function validateGitPath(path: string): void {

@@ -4,7 +4,7 @@ module Pray
   module Upstream
     module_function
 
-    def apply_path_upstream_refreshes(project, previous, selected, options)
+    def apply_path_upstream_refreshes(project, previous, selected, options, line_merges: nil)
       user_config = Config.load_user_config
       git_sources = GitSources.prepare_git_sources(
         project.project_root,
@@ -19,7 +19,7 @@ module Pray
       project.packages.each do |package|
         next if selected && package.declaration.name != selected
         next unless apply_one_path_upstream(
-          project, package, previous, sources, git_sources, host_sources, user_config, options
+          project, package, previous, sources, git_sources, host_sources, user_config, options, line_merges
         )
 
         changed = true
@@ -27,7 +27,7 @@ module Pray
       changed
     end
 
-    def apply_one_path_upstream(project, package, previous, sources, git_sources, host_sources, user_config, options)
+    def apply_one_path_upstream(project, package, previous, sources, git_sources, host_sources, user_config, options, line_merges)
       new_upstream = package.upstream
       return false unless new_upstream && package.declaration.path
 
@@ -45,9 +45,13 @@ module Pray
       old_package, new_package = resolve_upstream_pair(
         project, previous, sources, git_sources, host_sources, user_config, options, old_upstream, new_upstream
       )
-      old_content, local_content, merged = merge_fork_content(package, old_upstream, new_upstream, old_package, new_package)
+      line_merged = [] if line_merges
+      old_content, local_content, merged = merge_fork_content(
+        package, old_upstream, new_upstream, old_package, new_package, line_merged
+      )
       write_content_files(package.root, old_content, merged)
       write_refreshed_spec(package, new_package, old_content, local_content, merged)
+      line_merges[package.declaration.name] = line_merged unless line_merged.nil? || line_merged.empty?
       true
     end
 
@@ -92,11 +96,11 @@ module Pray
       [old_package, new_package]
     end
 
-    def merge_fork_content(package, old_upstream, new_upstream, old_package, new_package)
+    def merge_fork_content(package, old_upstream, new_upstream, old_package, new_package, line_merged)
       old_content = content_file_bytes(old_package.root, old_package.spec)
       new_content = content_file_bytes(new_package.root, new_package.spec)
       local_content = content_file_bytes(package.root, package.spec)
-      merged, conflicts = merge_file_trees(old_content, new_content, local_content)
+      merged, conflicts = merge_file_trees(old_content, new_content, local_content, line_merged: line_merged)
       unless conflicts.empty?
         raise Error.resolution(
           merge_conflict_message(

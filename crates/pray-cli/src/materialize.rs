@@ -126,9 +126,6 @@ pub(crate) fn archive_prayspec_bytes(
                 ));
             }
         }
-        return Ok(
-            pray_core::package_spec::render_published_package_spec(&package.spec).into_bytes(),
-        );
     }
     Ok(fs::read(path)?)
 }

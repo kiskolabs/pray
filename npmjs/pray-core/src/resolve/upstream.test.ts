@@ -88,6 +88,28 @@ describe("package upstream", () => {
     );
   });
 
+  it("bounds text from many conflicting files and escapes terminal controls", () => {
+    const tree = (side: string) => {
+      const line = Buffer.from(`${side} escape=\u001b${"é".repeat(8192)}end`);
+      return new Map(
+        Array.from({ length: 25 }, (_, index) => [
+          `file-${String(index).padStart(2, "0")}.md`,
+          line,
+        ]),
+      );
+    };
+    assert.throws(
+      () => mergeContentFiles(tree("base"), tree("upstream"), tree("local")),
+      (error: Error) =>
+        Buffer.byteLength(error.message) < 8 * 1024 + 128 &&
+        error.message.includes("file-00.md") &&
+        error.message.includes("conflicts omitted") &&
+        error.message.includes("escape=\\u001b") &&
+        !error.message.includes("\u001b") &&
+        !error.message.includes("éend"),
+    );
+  });
+
   it("names the fork and every conflicting path", () => {
     const oldContent = new Map([
       ["README.md", Buffer.from("old readme")],

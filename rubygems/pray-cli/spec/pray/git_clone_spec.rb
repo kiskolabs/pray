@@ -33,7 +33,7 @@ RSpec.describe "git blobless catalog clone" do
     File.binwrite(File.join(origin, unused), "\x07" * unused_bytes)
     git(origin, "init", "--template=", "-b", "main")
     git(origin, "config", "user.name", "pray")
-    git(origin, "config", "user.email", "pray@example.com")
+    git(origin, "config", "user.email", "pray@pray-fixture.7c3e9a1b")
     git(origin, "config", "uploadpack.allowFilter", "true")
     git(origin, "add", "-A")
     git(origin, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", "catalog")
@@ -55,9 +55,9 @@ RSpec.describe "git blobless catalog clone" do
   def git(directory, *arguments)
     env = {
       "GIT_AUTHOR_NAME" => "pray",
-      "GIT_AUTHOR_EMAIL" => "pray@example.com",
+      "GIT_AUTHOR_EMAIL" => "pray@pray-fixture.7c3e9a1b",
       "GIT_COMMITTER_NAME" => "pray",
-      "GIT_COMMITTER_EMAIL" => "pray@example.com"
+      "GIT_COMMITTER_EMAIL" => "pray@pray-fixture.7c3e9a1b"
     }
     output, status = Open3.capture2e(env, "git", "-C", directory, *arguments)
     expect(status).to be_success, "git #{arguments.join(" ")} failed: #{output}"

@@ -225,7 +225,7 @@ fn resign_rejects_server_and_dry_run_destinations_before_writing() {
         &[
             "publish",
             "--server",
-            "https://example.invalid",
+            "https://pray-offline.a403e82c",
             "--resign",
             "--signing-key",
             key_path,

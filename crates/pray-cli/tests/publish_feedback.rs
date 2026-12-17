@@ -127,7 +127,7 @@ fn publish_redacts_url_userinfo_in_dry_run() {
             "publish",
             "--dry-run",
             "--server",
-            "https://user:secret@example.invalid/reg",
+            "https://user:secret@pray-offline.a403e82c/reg",
         ],
     ));
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -136,7 +136,7 @@ fn publish_redacts_url_userinfo_in_dry_run() {
         "credentials must not appear:\n{stdout}"
     );
     assert!(
-        stdout.contains("https://***@example.invalid/reg"),
+        stdout.contains("https://***@pray-offline.a403e82c/reg"),
         "redacted target missing:\n{stdout}"
     );
 }

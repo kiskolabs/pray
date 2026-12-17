@@ -45,7 +45,7 @@ Cloudflare Tunnel to localhost is a public hostname unless Access or an equivale
 
 ### SSH over the public internet (works, experimental)
 
-`source "team", "pray+ssh://pray@prayers.example"` (RFC 0104). The host is public. The session is not. Trust policy can pin host keys and publisher keys. This is private serving of the registry protocol, not of a static CDN tree.
+`source "team", "pray+ssh://pray@prayers.a403e82c"` (RFC 0104). The host is public. The session is not. Trust policy can pin host keys and publisher keys. This is private serving of the registry protocol, not of a static CDN tree.
 
 ### Edge identity that works for browsers, not for `pray install`
 

@@ -1,12 +1,12 @@
 prayfile_lock = "1"
 spec = "0.1"
 generated_by = "pray 1.9.2"
-manifest_hash = "sha256:52235a67dc445cbf8548de90999310ef42be3cafd81fe63a43a5ccd89ed047a1"
+manifest_hash = "sha256:048ae75ab6e5138b83e21b0f3e05fca99be32bf5c4db8888642fbe445f2c6ff8"
 
 [[source]]
 name = "default"
 kind = "registry"
-url = "https://agents.example.com"
+url = "https://agents.7c3e9a1b"
 
 [[package]]
 name = "sample/base"

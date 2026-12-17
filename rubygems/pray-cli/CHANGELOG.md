@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.29.0 (2026-12-17)
+
+- Keep Git declarations inside packaged prayspecs and reject credential-shaped or query-bearing network Git URLs before opening the origin cache.
+- Show bounded conflict excerpts and omitted-path counts when a path-fork update cannot merge cleanly.
+- Group paths that received line merges in the update summary.
+
 ## 1.28.0 (2026-12-16)
 
 - Accept the installed layout of compose targets in `pray install --locked` and `--frozen` when their managed blocks follow locally arranged text.

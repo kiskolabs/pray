@@ -58,25 +58,9 @@ module Pray
         return
       end
 
-      if !manifest_updates.empty? || !upstream_plans.empty?
-        Upstream.apply_path_upstream_latest_constraints(upstream_plans)
-        Transaction.write_file(path, manifest_text) if manifest_text != original_text
-        current = resolve_current_project(options)
-        Upstream.apply_path_upstream_refreshes(current, previous, package, options)
-      else
-        Upstream.apply_path_upstream_refreshes(project, previous, package, options)
-      end
-      install_command(
-        {
-          locked: false,
-          frozen: false,
-          offline: offline,
-          refresh: true,
-          refresh_git_upstreams: true,
-          ignore_locked_versions: package.nil?,
-          unlocked_packages: unlocked
-        }
-      )
+      Upstream.apply_path_upstream_latest_constraints(upstream_plans)
+      Transaction.write_file(path, manifest_text) if manifest_text != original_text
+      install_update(package, offline, unlocked)
     end
 
     def print_latest_constraint_plans(manifest_updates, upstream_plans)

@@ -339,7 +339,7 @@ fn file_export_substitutes_pray_symbols() {
         r#"
 prayfile "1"
 pray do
-  security_email "security@example.com"
+  security_email "security@pray-fixture.7c3e9a1b"
 end
 pray "sample/security", "~> 1.0", path: "packages/security", file: "SECURITY.md"
 "#,
@@ -351,7 +351,7 @@ pray "sample/security", "~> 1.0", path: "packages/security", file: "SECURITY.md"
             .expect("resolve");
     write_rendered_targets(&project, &[]).expect("materialize");
     let content = fs::read_to_string(root.join("SECURITY.md")).expect("security");
-    assert_eq!(content, "Email: security@example.com\n");
+    assert_eq!(content, "Email: security@pray-fixture.7c3e9a1b\n");
     let lockfile = build_lockfile(
         project.manifest_hash.clone(),
         None,
@@ -385,7 +385,7 @@ fn compose_substitutes_pray_symbols_in_fragments() {
         r#"
 prayfile "1"
 pray do
-  support_email "contact@example.com"
+  support_email "contact@pray-fixture.7c3e9a1b"
 end
 compose "AGENTS.md" do
   pray "sample/rules", "~> 1.0", path: "packages/rules"
@@ -398,7 +398,9 @@ end
         resolve_project_in_context(&root.join("Prayfile"), &root, &ResolveOptions::default())
             .expect("resolve");
     let rendered = render_project(&project).expect("render");
-    assert!(rendered[0].content.contains("Contact contact@example.com"));
+    assert!(rendered[0]
+        .content
+        .contains("Contact contact@pray-fixture.7c3e9a1b"));
     assert!(!rendered[0].content.contains("((pray:support_email))"));
 }
 

@@ -85,7 +85,7 @@ fn beta_e2e_publishes_consumes_and_syncs_across_workspaces() {
 
     let auth_store =
         pray_core::auth::RegistryAuthStore::open(&registry_root).expect("open auth store");
-    let publisher_email = "beta-e2e-publisher@example.com";
+    let publisher_email = "beta-e2e-publisher@pray-fixture.7c3e9a1b";
     let publisher_key = signing_key_from_seed(71);
     let publisher_public_key = ssh_public_key_text(&publisher_key);
     verify_email_registration(&auth_store, publisher_email);

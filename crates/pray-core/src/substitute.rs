@@ -56,12 +56,18 @@ mod tests {
     #[test]
     fn replaces_known_symbols() {
         let mut symbols = BTreeMap::new();
-        symbols.insert("support_email".to_string(), "a@example.com".to_string());
-        symbols.insert("security_email".to_string(), "b@example.com".to_string());
+        symbols.insert(
+            "support_email".to_string(),
+            "a@pray-fixture.7c3e9a1b".to_string(),
+        );
+        symbols.insert(
+            "security_email".to_string(),
+            "b@pray-fixture.7c3e9a1b".to_string(),
+        );
         let text = "write ((pray:support_email)) or ((pray:security_email))";
         assert_eq!(
             substitute_pray_symbols(text, &symbols).expect("ok"),
-            "write a@example.com or b@example.com"
+            "write a@pray-fixture.7c3e9a1b or b@pray-fixture.7c3e9a1b"
         );
     }
 
@@ -75,7 +81,7 @@ mod tests {
     #[test]
     fn ignores_spaced_forms() {
         let mut symbols = BTreeMap::new();
-        symbols.insert("email".to_string(), "a@example.com".to_string());
+        symbols.insert("email".to_string(), "a@pray-fixture.7c3e9a1b".to_string());
         let text = "(( pray:email )) ((pray : email))";
         assert_eq!(substitute_pray_symbols(text, &symbols).expect("ok"), text);
     }

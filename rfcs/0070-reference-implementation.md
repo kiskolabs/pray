@@ -131,7 +131,7 @@ Recommended package file: `CHANGELOG.md`
 Package manifest may declare:
 
 ```manifest
-spec.changelog_uri = "https://example.com/sample/webapp/CHANGELOG.md"
+spec.changelog_uri = "https://pray-fixture.7c3e9a1b/sample/webapp/CHANGELOG.md"
 ```
 
 `pray update` should display changelog entries when available.

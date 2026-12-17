@@ -1,9 +1,9 @@
-use super::{update_resolve_options, write_update};
+use super::{print_package_line_merges, update_resolve_options, write_update};
 use crate::project_paths::{lockfile_path, manifest_path, resolve_project_with_options};
 use pray_core::constraint::{latest_constraint_for_package, version_satisfies};
 use pray_core::lockfile::read_lockfile;
 use pray_core::manifest::{parse_manifest, read_manifest_text, replace_package_declaration};
-use pray_core::resolve::apply_path_upstream_refreshes;
+use pray_core::resolve::{apply_path_upstream_refreshes_with_report, PathUpstreamRefresh};
 use pray_core::{PrayError, PrayResult};
 
 #[path = "commands_update_upstream.rs"]
@@ -108,7 +108,7 @@ pub(super) fn update_latest_command(
     }
 
     options.environment = project.environment.clone();
-    let candidate = if !manifest_updates.is_empty() || !upstream_plans.is_empty() {
+    let (candidate, report) = if !manifest_updates.is_empty() || !upstream_plans.is_empty() {
         resolve_after_latest_upstream(
             &manifest_path,
             &project.project_root,
@@ -126,15 +126,21 @@ pub(super) fn update_latest_command(
             package.as_deref(),
             &options,
         )?;
-        project
+        (project, PathUpstreamRefresh::default())
     } else {
         let previous = read_lockfile(&lockfile_path()).ok();
-        if apply_path_upstream_refreshes(&project, previous.as_ref(), package.as_deref(), &options)?
-        {
+        let report = apply_path_upstream_refreshes_with_report(
+            &project,
+            previous.as_ref(),
+            package.as_deref(),
+            &options,
+        )?;
+        let candidate = if report.changed {
             resolve_project_with_options(&manifest_path, &options)?
         } else {
             project
-        }
+        };
+        (candidate, report)
     };
     write_update(
         candidate,
@@ -144,5 +150,7 @@ pub(super) fn update_latest_command(
         (updated_text != manifest_text).then_some(updated_text),
         dry_run,
         upstream_constraint_updates,
-    )
+    )?;
+    print_package_line_merges(&report, json);
+    Ok(())
 }

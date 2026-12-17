@@ -169,6 +169,10 @@ describe("package upstream refresh", () => {
         ),
       );
       assert.equal(await runCli(["install"]), 0);
+      writeFileSync(
+        join(catalog, "packages/fork-base/exports/testing-basics.md"),
+        "Testing guidance\nLocal notes.\n",
+      );
       bumpUpstreamVersion(source);
       const prayersRoot = join(workspace, "distribution/prayers");
       process.chdir(source);
@@ -176,7 +180,18 @@ describe("package upstream refresh", () => {
       runGit(join(workspace, "distribution"), "add", "-A");
       runGit(join(workspace, "distribution"), "commit", "-m", "publish 1.4.4");
       process.chdir(catalog);
-      assert.equal(await runCli(["update"]), 0);
+      const chunks: string[] = [];
+      const write = process.stdout.write;
+      process.stdout.write = ((chunk: string | Uint8Array) => {
+        chunks.push(chunk.toString());
+        return true;
+      }) as typeof process.stdout.write;
+      try {
+        assert.equal(await runCli(["update", "--latest"]), 0);
+      } finally {
+        process.stdout.write = write;
+      }
+      assert.match(chunks.join(""), /line-merged: exports\/testing-basics.md/);
       assert.equal(
         readFileSync(
           join(catalog, "packages/fork-base/overlays/note.md"),
@@ -189,7 +204,7 @@ describe("package upstream refresh", () => {
           join(catalog, "packages/fork-base/exports/testing-basics.md"),
           "utf8",
         ),
-        "Testing guidance v2\n",
+        "Testing guidance v2\nLocal notes.\n",
       );
     });
   });

@@ -4,7 +4,7 @@ require "fileutils"
 
 module Pray
   module CLI
-    def install_command(flags)
+    def install_command(flags, line_merges: nil)
       previous_lockfile = File.exist?(lockfile_path) ? Pray.read_lockfile(lockfile_path) : nil
       Pray.materialize_project(
         manifest_path: manifest_path,
@@ -14,14 +14,19 @@ module Pray
         refresh: flags[:refresh],
         refresh_git_upstreams: flags[:refresh_git_upstreams],
         ignore_locked_versions: flags[:ignore_locked_versions],
-        unlocked_packages: flags[:unlocked_packages]
+        unlocked_packages: flags[:unlocked_packages],
+        line_merges: line_merges,
+        upstream_selection: flags[:upstream_selection]
       )
       return if flags[:frozen] || flags[:locked]
 
       project = resolve_current_project
-      ApplyReport.local_summary_lines(previous_lockfile, project).each do |line|
-        Terminal.println_stdout(line)
+      summary = ApplyReport.local_summary_lines(previous_lockfile, project)
+      summary.each { |line| Terminal.println_stdout(line) }
+      line_merges&.each do |name, paths|
+        Terminal.println_stdout("#{name} line-merged: #{Upstream.format_fork_paths(paths, "paths")}")
       end
+      summary
     end
 
     def render_command(flags)
@@ -138,8 +143,10 @@ module Pray
         Plan.print_materialization_report(preview, :plan)
         return
       end
-      current = resolve_current_project(options)
-      Upstream.apply_path_upstream_refreshes(current, current.previous_lockfile, package, options)
+      install_update(package, offline, unlocked)
+    end
+
+    def install_update(package, offline, unlocked)
       install_command(
         {
           locked: false,
@@ -148,8 +155,10 @@ module Pray
           refresh: true,
           refresh_git_upstreams: true,
           ignore_locked_versions: package.nil?,
-          unlocked_packages: unlocked
-        }
+          unlocked_packages: unlocked,
+          upstream_selection: package
+        },
+        line_merges: Terminal.quiet? ? nil : {}
       )
     end
 

@@ -88,7 +88,7 @@ describe("git commands started from a hook", () => {
   it("repairs a broken cache without touching the host repository", () => {
     const fixture = pinnedShallowCache();
     try {
-      const hostRemote = "https://example.com/host.git";
+      const hostRemote = "https://pray-fixture.7c3e9a1b/host.git";
       writeFileSync(join(fixture.root, "README.md"), "host\n");
       runGit(fixture.root, "init", "--template=", "-b", "main");
       runGit(fixture.root, "remote", "add", "origin", hostRemote);

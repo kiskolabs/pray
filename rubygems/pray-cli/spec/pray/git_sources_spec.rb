@@ -29,7 +29,7 @@ RSpec.describe Pray::GitSources do
         Pray::LockSource.new(
           name: "dist",
           kind: "git",
-          url: "git+https://example.com/prayers.git",
+          url: "git+https://pray-fixture.7c3e9a1b/prayers.git",
           revision: "abc123"
         )
       ]
@@ -37,7 +37,7 @@ RSpec.describe Pray::GitSources do
     source = Pray::ManifestSource.new(
       name: "dist",
       kind: "git",
-      url: "git+https://example.com/prayers.git"
+      url: "git+https://pray-fixture.7c3e9a1b/prayers.git"
     )
     expect(described_class.pinned_revision_for_source(lockfile, source)).to eq("abc123")
   end

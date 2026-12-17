@@ -12,9 +12,9 @@ Package::Specification.new do |spec|
   spec.authors = ["Author"]
   spec.maintainers = ["Kim"]
   spec.license = "MIT"
-  spec.homepage = "https://example.com"
-  spec.source_code_uri = "https://example.com/source"
-  spec.changelog_uri = "https://example.com/changelog"
+  spec.homepage = "https://pray-fixture.7c3e9a1b"
+  spec.source_code_uri = "https://pray-fixture.7c3e9a1b/source"
+  spec.changelog_uri = "https://pray-fixture.7c3e9a1b/changelog"
   spec.prayfile_version = "1"
   spec.files = ["a.md"]
   spec.exports = {
@@ -35,7 +35,7 @@ Package::Specification.new do |spec|
   }
   spec.adapters = { "tool" => "adapter" }
   spec.targets = ["tool_a"]
-  spec.related = ["sample/testing", "../security", "/shared/accessibility", "https://prayers.example/incident?view=full#response"]
+  spec.related = ["sample/testing", "../security", "/shared/accessibility", "https://prayers.a403e82c/incident?view=full#response"]
   spec.add_optional_dependency "sample/common", "~> 1.0"
   spec.metadata = { "labels" => ["stable", :tool-a], "policy" => { "enabled" => true, "fallback" => nil }, "priority" => 1 }
   spec.upstream "sample/base", "~> 1.4"
@@ -86,9 +86,12 @@ end
   it("round-trips every supported field", () => {
     const expected = parsePackageSpec(COMPLETE_SPEC);
     const parsed = parsePackageSpec(renderPackageSpec(expected));
-    assert.equal(parsed.homepage, "https://example.com");
-    assert.equal(parsed.sourceCodeUri, "https://example.com/source");
-    assert.equal(parsed.changelogUri, "https://example.com/changelog");
+    assert.equal(parsed.homepage, "https://pray-fixture.7c3e9a1b");
+    assert.equal(parsed.sourceCodeUri, "https://pray-fixture.7c3e9a1b/source");
+    assert.equal(
+      parsed.changelogUri,
+      "https://pray-fixture.7c3e9a1b/changelog",
+    );
     assert.equal(parsed.prayfileVersion, "1");
     assert.deepEqual(parsed.maintainers, ["Kim"]);
     assert.equal(parsed.exports.get("a")?.defaultPath, "A.md");
@@ -98,7 +101,7 @@ end
     assert.deepEqual(parsed.related, [
       "../security",
       "/shared/accessibility",
-      "https://prayers.example/incident?view=full#response",
+      "https://prayers.a403e82c/incident?view=full#response",
       "sample/testing",
     ]);
     assert.equal(parsed.dependencies[0]?.optional, true);
@@ -111,7 +114,7 @@ end
       "testing",
       "sample/testing?latest",
       "sample\\\\testing",
-      "https://user@prayers.example/testing",
+      "https://user@prayers.a403e82c/testing",
     ]) {
       assert.throws(
         () =>
@@ -133,7 +136,7 @@ end
         parsePackageSpec(`
 Package::Specification.new do |spec|
   spec.name = "sample/review"
-  spec.related = ["https://private-user@prayers.example/testing"]
+  spec.related = ["https://private-user@prayers.a403e82c/testing"]
   spec.files = ["README.md"]
 end
 `),

@@ -1,96 +1,37 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { unpackPraypkg } from "pray-core/archive/praypkg.js";
 import { cacheKey } from "pray-core/git/paths.js";
-import { readLockfile } from "pray-core/lockfile/index.js";
 import { parsePackageSpec } from "pray-core/package-spec/index.js";
+import { history, setup } from "./git-fork.support.js";
 import { runGit } from "./package-upstream.support.js";
 
-const fixture = fileURLToPath(
-  new URL("../../../fixtures/resolver/git-path-fork/", import.meta.url),
-);
-const history = JSON.parse(readFileSync(join(fixture, "history.json"), "utf8"));
-const executable = fileURLToPath(new URL("../bin/pray.js", import.meta.url));
-
-function setup(): {
-  workspace: string;
-  origin: string;
-  project: string;
-  cache: string;
-  cli: (argumentsList: string[], success?: boolean) => string;
-  commit: (stage: string) => string;
-  locked: () => string | undefined;
-} {
-  const workspace = mkdtempSync(join(tmpdir(), "pray-git-fork-"));
-  const origin = join(workspace, "origin");
-  const project = join(workspace, "project");
-  const cache = join(workspace, "cache");
-  mkdirSync(origin);
-  cpSync(join(fixture, "fork"), join(project, "fork"), { recursive: true });
-  cpSync(join(fixture, "Prayfile"), join(project, "Prayfile"));
-  const spec = join(project, "fork/fork.prayspec");
+test("rejects credentials in Git declarations before contacting the origin", (context) => {
+  const { workspace, project, cache, cli } = setup();
+  context.after(() => rmSync(workspace, { recursive: true, force: true }));
+  const path = join(project, "fork/fork.prayspec");
   writeFileSync(
-    spec,
-    readFileSync(spec, "utf8").replace(/https:\/\/[^"]+/, `file://${origin}`),
+    path,
+    readFileSync(path, "utf8").replace(
+      /file:\/\/[^"]+/,
+      "https://placeholder@pray-git.f1a7c92e/skills.git",
+    ),
   );
-  runGit(origin, "init", "-b", "main");
-  runGit(origin, "config", "user.name", "Pray Test");
-  runGit(origin, "config", "user.email", "pray@example.com");
-  runGit(origin, "config", "commit.gpgsign", "false");
-  function commit(stage: string): string {
-    const directory = join(origin, "skills/review");
-    mkdirSync(directory, { recursive: true });
-    for (const [name, bytes] of Object.entries(
-      history[stage] as Record<string, string>,
-    )) {
-      writeFileSync(join(directory, name), bytes);
-    }
-    runGit(origin, "add", ".");
-    runGit(origin, "commit", "-m", stage);
-    return runGit(origin, "rev-parse", "HEAD").trim();
-  }
-  function cli(argumentsList: string[], success = true): string {
-    const result = spawnSync(process.execPath, [executable, ...argumentsList], {
-      cwd: project,
-      env: {
-        ...process.env,
-        PRAY_CACHE: cache,
-        PRAY_HOME: join(workspace, "home"),
-      },
-      encoding: "utf8",
-    });
-    const output = result.stdout + result.stderr;
-    assert.equal(result.status === 0, success, output);
-    return output;
-  }
-  commit("base");
-  return {
-    workspace,
-    origin,
-    project,
-    cache,
-    cli,
-    commit,
-    locked: () =>
-      readLockfile(join(project, "Prayfile.lock")).package[0]?.git_upstream
-        ?.commit,
-  };
-}
+  const output = cli(["install"], false);
+  assert.match(output, /Git upstream URL must omit credentials/);
+  assert.doesNotMatch(output, /placeholder/);
+  assert.equal(existsSync(join(cache, "git")), false);
+});
 
 test("imports and updates a Git fork while preserving local edits", (context) => {
   const { workspace, origin, project, cli, commit, locked } = setup();
@@ -112,7 +53,12 @@ test("imports and updates a Git fork while preserving local edits", (context) =>
   assert.ok(cli(["outdated", "--remote"]).includes(next));
   cli(["update", "sample/fork", "--dry-run"]);
   assert.equal(locked(), base);
-  cli(["update", "sample/fork"]);
+  const output = cli(["update", "sample/fork"]);
+  const group = output
+    .split("\n")
+    .find((line) => line.includes("line-merged:"));
+  assert.ok(group && group.includes("vendor/review/SKILL.md"), output);
+  assert.ok(!group.includes("details.md"), output);
   assert.equal(readFileSync(mapped, "utf8"), history.merged);
   assert.equal(locked(), next);
 });
@@ -231,8 +177,8 @@ test("recovers the exact base from a bundle without changing the project", (cont
   assert.deepEqual(snapshot(), before);
 });
 
-test("previews a mapped file export and packages portable bytes", (context) => {
-  const { workspace, project, cli } = setup();
+test("previews a mapped file export and packages its Git provenance", (context) => {
+  const { workspace, project, origin, cache, cli, locked } = setup();
   context.after(() => rmSync(workspace, { recursive: true, force: true }));
   writeFileSync(
     join(project, "Prayfile"),
@@ -258,10 +204,36 @@ test("previews a mapped file export and packages portable bytes", (context) => {
     readFileSync(join(project, ".pray/packages/sample-fork-1.0.0.praypkg")),
     unpacked,
   );
-  assert.equal(
+  const declaration = parsePackageSpec(readFileSync(spec, "utf8")).gitUpstream;
+  assert.ok(declaration);
+  assert.deepEqual(
     parsePackageSpec(readFileSync(join(unpacked, "fork.prayspec"), "utf8"))
       .gitUpstream,
-    undefined,
+    declaration,
+  );
+  cli(["publish", "--root", "catalog"]);
+  const row = JSON.parse(
+    readFileSync(join(project, "catalog/v1/packages/sample/fork.json"), "utf8"),
+  );
+  assert.equal(row.versions[0].git_upstream, undefined);
+  for (const path of [
+    origin,
+    cache,
+    join(project, "Prayfile.lock"),
+    join(project, "REVIEW.md"),
+  ]) {
+    rmSync(path, { recursive: true, force: true });
+  }
+  writeFileSync(
+    join(project, "Prayfile"),
+    'prayfile "1"\nsource "sample", "./catalog"\npray "sample/fork", file: "REVIEW.md"\n',
+  );
+  cli(["install"]);
+  cli(["install", "--offline", "--frozen"]);
+  assert.equal(locked(), undefined);
+  assert.equal(
+    readFileSync(join(project, "REVIEW.md"), "utf8"),
+    history.base["SKILL.md"],
   );
 });
 
@@ -278,7 +250,16 @@ test("rejects a conflicting merge and rechecks trust on a warm cache", (context)
   ];
   const before = snapshot();
   assert.match(cli(["outdated", "--remote"]), /sample\/fork Git upstream/);
-  assert.match(cli(["update"], false), /upstream merge conflict.*SKILL.md/);
+  const conflict = cli(["update"], false);
+  assert.match(conflict, /upstream merge conflict.*SKILL.md/);
+  assert.match(conflict, /base lines 5/);
+  for (const snippet of [
+    'base: "Check the spelling.',
+    'upstream: "Check the syntax.',
+    'local: "Check the release notes.',
+  ]) {
+    assert.ok(conflict.includes(snippet), conflict);
+  }
   assert.deepEqual(snapshot(), before);
   mkdirSync(join(workspace, "home"), { recursive: true });
   writeFileSync(

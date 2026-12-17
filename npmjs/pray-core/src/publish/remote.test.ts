@@ -24,14 +24,14 @@ describe("publish dest selection", () => {
     const dests = resolvePublishDestinations(
       [
         { name: "prayers", path: "prayers", packages: [] },
-        { name: "public", url: "https://prayers.example", packages: [] },
+        { name: "public", url: "https://prayers.a403e82c", packages: [] },
       ],
       { to: [], roots: [], servers: [] },
       "/tmp/project",
     );
     assert.equal(dests.length, 2);
     assert.equal(dests[0]?.root, "/tmp/project/prayers");
-    assert.equal(dests[1]?.server, "https://prayers.example");
+    assert.equal(dests[1]?.server, "https://prayers.a403e82c");
   });
 
   it("rejects an undeclared root", () => {
@@ -51,7 +51,7 @@ describe("publish dest selection", () => {
 prayfile "1"
 source "local", path: "guidance"
 pray "local/project"
-pray "amkisko/rules", git: "https://example.com/rules.git"
+pray "amkisko/rules", git: "https://pray-fixture.7c3e9a1b/rules.git"
 `);
     assert.deepEqual(pathOwnedPackageNames(manifest), ["local/project"]);
     assert.deepEqual(allowedPublishNames(manifest, []), ["local/project"]);

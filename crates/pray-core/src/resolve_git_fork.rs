@@ -4,7 +4,7 @@ use crate::lockfile::{LockedPackage, Lockfile};
 use crate::manifest::{Manifest, ManifestPackage};
 use crate::package_spec::{parse_package_spec, PackageSpec};
 use crate::package_spec_render::render_package_spec;
-use crate::package_upstream::{merge_file_trees, ContentConflict};
+use crate::package_upstream::{describe_conflicts, merge_file_trees};
 use crate::resolve_context::ResolveOptions;
 use crate::source_path::{declared_directory, read_declared_file, DeclaredRead};
 use crate::{PrayError, PrayResult};
@@ -19,6 +19,7 @@ pub(crate) struct GitForkChanges {
     edits: BTreeMap<String, GitForkEdit>,
     spec_path: PathBuf,
     previous_spec: String,
+    line_merged: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -107,15 +108,25 @@ pub(super) fn resolve_git_fork(
         .collect();
     let local = read_mapped_files(root, &managed)?;
     // An identical preexisting file can be adopted. A different file is a local addition.
-    let merged = merge_file_trees(&previous_files, &next_files, &local)
-        .map_err(|conflicts| fork_conflict(&declaration.name, &conflicts))?;
+    let merged = merge_file_trees(&previous_files, &next_files, &local).map_err(|conflicts| {
+        let paths = describe_conflicts(&conflicts);
+        let name = &declaration.name;
+        let selected = &next.lock.commit;
+        let transition = base.as_ref().map_or_else(
+            || format!("importing {selected}"),
+            |base| format!("refreshing {} to {selected}", base.lock.commit),
+        );
+        PrayError::Resolution(format!(
+            "upstream merge conflict for {name} while {transition} in {paths}"
+        ))
+    })?;
     let mut final_files =
         crate::resolve_exports::load_package_file_bytes_excluding(root, spec, &managed)?;
     let edits = managed
         .iter()
         .filter_map(|path| {
             let before = local.get(path);
-            let after = merged.get(path);
+            let after = merged.files.get(path);
             (before != after).then(|| {
                 (
                     path.clone(),
@@ -127,7 +138,7 @@ pub(super) fn resolve_git_fork(
             })
         })
         .collect();
-    final_files.extend(merged);
+    final_files.extend(merged.files);
     spec.files = final_files.keys().cloned().collect();
     spec.validate_relative_paths()?;
     Ok(Some(ResolvedGitFork {
@@ -137,6 +148,7 @@ pub(super) fn resolve_git_fork(
             edits,
             spec_path: spec_file.0.to_path_buf(),
             previous_spec: spec_file.1.to_string(),
+            line_merged: merged.line_merged,
         }),
     }))
 }
@@ -171,15 +183,6 @@ fn read_mapped_files(root: &Path, paths: &BTreeSet<String>) -> PrayResult<Files>
     Ok(files)
 }
 
-fn fork_conflict(name: &str, conflicts: &[ContentConflict]) -> PrayError {
-    let paths = conflicts
-        .iter()
-        .map(ContentConflict::describe)
-        .collect::<Vec<_>>()
-        .join(", ");
-    PrayError::Resolution(format!("upstream merge conflict for {name} in {paths}"))
-}
-
 fn unavailable_base(name: &str, locked: &LockedGitUpstream, error: PrayError) -> PrayError {
     PrayError::Integrity(format!(
         "could not verify locked Git base {} for {name}: {error}. Run `pray upstream recover {name}` to restore the locked base.",
@@ -189,6 +192,18 @@ fn unavailable_base(name: &str, locked: &LockedGitUpstream, error: PrayError) ->
 
 fn locked_package<'a>(lock: &'a Lockfile, name: &str) -> Option<&'a LockedPackage> {
     lock.package.iter().find(|entry| entry.name == name)
+}
+
+pub fn git_fork_line_merges(
+    project: &super::ResolvedProject,
+) -> impl Iterator<Item = (&str, &[String])> {
+    project.packages.iter().filter_map(|package| {
+        let changes = package.git_upstream_changes.as_ref()?;
+        Some((
+            package.declaration.name.as_str(),
+            changes.line_merged.as_slice(),
+        ))
+    })
 }
 
 pub fn apply_git_fork_changes(project: &super::ResolvedProject) -> PrayResult<()> {

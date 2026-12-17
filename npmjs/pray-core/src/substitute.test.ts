@@ -7,16 +7,16 @@ describe("substitutePraySymbols", () => {
   it("replaces known symbols", () => {
     assert.equal(
       substitutePraySymbols("Email ((pray:support_email))", {
-        support_email: "contact@example.com",
+        support_email: "contact@pray-fixture.7c3e9a1b",
       }),
-      "Email contact@example.com",
+      "Email contact@pray-fixture.7c3e9a1b",
     );
   });
 
   it("ignores spaced forms", () => {
     assert.equal(
       substitutePraySymbols("(( pray:support_email ))", {
-        support_email: "contact@example.com",
+        support_email: "contact@pray-fixture.7c3e9a1b",
       }),
       "(( pray:support_email ))",
     );

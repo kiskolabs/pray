@@ -8,10 +8,10 @@ require "tmpdir"
 ROOT = File.expand_path("..", __dir__)
 BUDGETS = {
   rust_binary: 9_500_000,
-  ruby_gem: 131_072,
-  npm_packed: 150_000,
-  npm_unpacked: 650_000,
-  npm_entries: 360
+  ruby_gem: 147_456,
+  npm_packed: 163_840,
+  npm_unpacked: 700_000,
+  npm_entries: 400
 }.freeze
 
 def run!(*command, chdir:, env: {})

@@ -71,7 +71,7 @@ Publish local prayer packages to a distribution point:
 
 ```sh
 ./scripts/release/distribution.sh --root ./prayers
-./scripts/release/distribution.sh --server https://example.invalid/pray --signing-key ~/.config/pray/ed25519.seed
+./scripts/release/distribution.sh --server https://pray-offline.a403e82c/pray --signing-key ~/.config/pray/ed25519.seed
 ```
 
 See `scripts/release/README.md` for flags, credentials, and orchestration details.

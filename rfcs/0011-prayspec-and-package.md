@@ -74,9 +74,9 @@ Package::Specification.new do |spec|
   spec.authors = ["Example Maintainer"]
   spec.maintainers = ["Example Maintainer"]
   spec.license = "MIT"
-  spec.homepage = "https://example.com/sample/webapp"
-  spec.source_code_uri = "https://vcs.example.com/sample-org/agent-packages/tree/main/sample-webapp"
-  spec.changelog_uri = "https://vcs.example.com/sample-org/agent-packages/blob/main/sample-webapp/CHANGELOG.md"
+  spec.homepage = "https://pray-fixture.7c3e9a1b/sample/webapp"
+  spec.source_code_uri = "https://pray-vcs.c93d427e/sample-org/agent-packages/tree/main/sample-webapp"
+  spec.changelog_uri = "https://pray-vcs.c93d427e/sample-org/agent-packages/blob/main/sample-webapp/CHANGELOG.md"
   spec.prayfile_version = ">= 0.1"
   spec.files = [
     "README.md",

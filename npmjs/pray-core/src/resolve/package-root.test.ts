@@ -29,7 +29,11 @@ describe("impliedSourceName", () => {
     const sources = new Map([
       [
         "amkisko",
-        source("amkisko", "git", "git+https://example.com/prayers.git"),
+        source(
+          "amkisko",
+          "git",
+          "git+https://pray-fixture.7c3e9a1b/prayers.git",
+        ),
       ],
       ["local", source("local", "path", "prayers")],
     ]);
@@ -51,7 +55,11 @@ describe("impliedSourceName", () => {
     const sources = new Map([
       [
         "amkisko",
-        source("amkisko", "git", "git+https://example.com/prayers.git"),
+        source(
+          "amkisko",
+          "git",
+          "git+https://pray-fixture.7c3e9a1b/prayers.git",
+        ),
       ],
       ["local", source("local", "path", "prayers")],
     ]);

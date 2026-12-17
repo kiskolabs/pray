@@ -16,7 +16,9 @@ module Pray
       refresh: false,
       ignore_locked_versions: false,
       unlocked_packages: nil,
-      refresh_git_upstreams: false
+      refresh_git_upstreams: false,
+      line_merges: nil,
+      upstream_selection: nil
     )
       locked ||= frozen
       context = Invocation.invocation_context
@@ -59,7 +61,7 @@ module Pray
       end
       previous_lockfile = project.previous_lockfile
       unless locked || frozen
-        if Upstream.apply_path_upstream_refreshes(project, previous_lockfile, nil, options)
+        if Upstream.apply_path_upstream_refreshes(project, previous_lockfile, upstream_selection, options, line_merges: line_merges)
           project = Resolve.resolve_project_in_context(manifest_path, project_root, options)
           previous_lockfile = project.previous_lockfile
         end
@@ -109,7 +111,7 @@ module Pray
         return
       end
 
-      GitFork.apply(project)
+      GitFork.apply(project, line_merges: line_merges)
       Render.write_rendered_targets(project, rendered, previous_lockfile)
       Pray.write_lockfile_if_changed(lockfile_path, next_lockfile)
     end

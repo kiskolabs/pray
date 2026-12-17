@@ -283,7 +283,7 @@ fn publish_recovers_after_server_restart_and_uploads_over_http() {
 
     let auth_store =
         pray_core::auth::RegistryAuthStore::open(&registry_root).expect("open auth store");
-    let publisher_email = "publish-network-recovery@example.com";
+    let publisher_email = "publish-network-recovery@pray-fixture.7c3e9a1b";
     let signing_key = signing_key_from_seed(51);
     let public_key = ssh_public_key_text(&signing_key);
     verify_email_registration(&auth_store, publisher_email);

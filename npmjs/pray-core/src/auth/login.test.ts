@@ -10,7 +10,7 @@ import { loadSessions, persistSession, sessionFilePath } from "./session.js";
 describe("login parsing", () => {
   it("requires server email and exactly one auth mode", () => {
     assert.throws(
-      () => parseLoginArguments(["--email", "a@example.com"]),
+      () => parseLoginArguments(["--email", "a@pray-fixture.7c3e9a1b"]),
       (error: unknown) =>
         error instanceof PrayError &&
         error.message.includes("at least one --server"),
@@ -21,7 +21,7 @@ describe("login parsing", () => {
           "--server",
           "http://127.0.0.1:9",
           "--email",
-          "a@example.com",
+          "a@pray-fixture.7c3e9a1b",
         ]),
       (error: unknown) =>
         error instanceof PrayError &&
@@ -34,7 +34,7 @@ describe("login parsing", () => {
       "--server",
       "http://127.0.0.1:9",
       "--email",
-      "a@example.com",
+      "a@pray-fixture.7c3e9a1b",
       "--passkey-key",
       "/tmp/key",
       "--credential-id",
@@ -61,19 +61,19 @@ describe("session persistence", () => {
     try {
       persistSession(root, {
         server_url: "http://a",
-        email: "a@example.com",
+        email: "a@pray-fixture.7c3e9a1b",
         token: "t1",
         kind: "passkey",
       });
       persistSession(root, {
         server_url: "http://b",
-        email: "b@example.com",
+        email: "b@pray-fixture.7c3e9a1b",
         token: "t2",
         kind: "ssh_key",
       });
       persistSession(root, {
         server_url: "http://a",
-        email: "a2@example.com",
+        email: "a2@pray-fixture.7c3e9a1b",
         token: "t3",
         kind: "passkey",
       });
@@ -81,7 +81,7 @@ describe("session persistence", () => {
       assert.equal(sessions?.length, 2);
       assert.equal(
         sessions?.find((entry) => entry.server_url === "http://a")?.email,
-        "a2@example.com",
+        "a2@pray-fixture.7c3e9a1b",
       );
       if (process.platform !== "win32") {
         assert.equal(statSync(sessionFilePath(root)).mode & 0o777, 0o600);

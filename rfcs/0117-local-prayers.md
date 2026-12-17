@@ -29,7 +29,7 @@ guidance/project/
 
 ```manifest
 prayfile "1"
-source "amkisko", git: "https://example.com/prayers.git"
+source "amkisko", git: "https://pray-fixture.7c3e9a1b/prayers.git"
 source "local", path: "guidance"
 compose "AGENTS.md" do
   pray "local/project"

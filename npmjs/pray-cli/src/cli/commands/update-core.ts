@@ -23,6 +23,7 @@ import {
   remoteGitForkLines,
 } from "pray-core/resolve/git-fork-project.js";
 import type { ResolvedProject } from "pray-core/resolve/types.js";
+import { formatForkPaths } from "pray-core/resolve/upstream-merge.js";
 import { applyPathUpstreamRefreshes } from "pray-core/resolve/upstream-refresh.js";
 import { writeProjectFile } from "pray-core/transaction/index.js";
 import { lockfilePath, resolveCurrentProject } from "../invocation.js";
@@ -119,8 +120,15 @@ export async function updateWithManifestConstraints(
   const previous = existsSync(lockfilePath())
     ? readLockfile(lockfilePath())
     : undefined;
+  const lineMerges = new Map<string, string[]>();
   if (
-    await applyPathUpstreamRefreshes(project, previous, packageName, options)
+    await applyPathUpstreamRefreshes(
+      project,
+      previous,
+      packageName,
+      options,
+      lineMerges,
+    )
   ) {
     project = await resolveCurrentProject(options);
   }
@@ -133,6 +141,18 @@ export async function updateWithManifestConstraints(
     false,
     upstreamConstraintUpdates,
   );
+  if (!json) printPackageLineMerges(lineMerges);
+}
+
+export function printPackageLineMerges(
+  reports: ReadonlyMap<string, string[]>,
+): void {
+  for (const [name, paths] of reports) printLineMerges(name, paths);
+}
+
+function printLineMerges(name: string, paths: readonly string[]): void {
+  if (paths.length > 0)
+    printlnStdout(`${name} line-merged: ${formatForkPaths(paths, "paths")}`);
 }
 
 export async function writeUpdate(
@@ -215,6 +235,11 @@ export async function writeUpdate(
     "Update summary",
   );
   printConstraintBlockedPackages(project, "Update summary", !updateReported);
+  for (const entry of project.packages) {
+    if (entry.gitForkChanges) {
+      printLineMerges(entry.declaration.name, entry.gitForkChanges.lineMerged);
+    }
+  }
 }
 
 export function printUpdateJsonReport(

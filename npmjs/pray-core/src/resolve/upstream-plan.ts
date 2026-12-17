@@ -12,6 +12,7 @@ import { ensureLockedUpstreamMatches } from "./upstream.js";
 import { contentFileBytes, localContentForRefresh } from "./upstream-io.js";
 import {
   describeContentConflict,
+  formatForkPaths,
   mergeFileTrees,
   upstreamMergeConflictMessage,
 } from "./upstream-merge.js";
@@ -79,7 +80,7 @@ export async function reportPathUpstreamWouldConflicts(
   const messages: string[] = [];
   for (const conflict of conflicts) {
     printlnStdout(
-      `would-conflict ${conflict.packageName}: ${conflict.paths.join(", ")}`,
+      `would-conflict ${conflict.packageName}: ${formatForkPaths(conflict.paths, "conflicts")}`,
     );
     messages.push(
       upstreamMergeConflictMessage(

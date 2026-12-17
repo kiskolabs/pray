@@ -354,7 +354,7 @@ Example setup:
 ```sh
 cloudflared tunnel login
 cloudflared tunnel create pray
-cloudflared tunnel route dns pray prayers.example.com
+cloudflared tunnel route dns pray prayers.a403e82c
 ```
 
 Example tunnel config:
@@ -364,7 +364,7 @@ tunnel: <tunnel-uuid>
 credentials-file: ~/.cloudflared/<tunnel-uuid>.json
 
 ingress:
-  - hostname: prayers.example.com
+  - hostname: prayers.a403e82c
     service: http://127.0.0.1:7429
   - service: http_status:404
 ```

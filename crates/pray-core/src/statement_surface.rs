@@ -299,14 +299,14 @@ mod tests {
     #[test]
     fn expands_semicolon_one_liner() {
         let parts = expand_statement_surface(
-            r#"pray do; support_email("a@example.com"); security_email("b@example.com"); end"#,
+            r#"pray do; support_email("a@pray-fixture.7c3e9a1b"); security_email("b@pray-fixture.7c3e9a1b"); end"#,
         );
         assert_eq!(
             parts,
             vec![
                 "pray do".to_string(),
-                r#"support_email "a@example.com""#.to_string(),
-                r#"security_email "b@example.com""#.to_string(),
+                r#"support_email "a@pray-fixture.7c3e9a1b""#.to_string(),
+                r#"security_email "b@pray-fixture.7c3e9a1b""#.to_string(),
                 "end".to_string(),
             ]
         );
@@ -315,14 +315,14 @@ mod tests {
     #[test]
     fn expands_brace_block() {
         let parts = expand_statement_surface(
-            r#"pray{support_email("a@example.com");security_email("b@example.com")}"#,
+            r#"pray{support_email("a@pray-fixture.7c3e9a1b");security_email("b@pray-fixture.7c3e9a1b")}"#,
         );
         assert_eq!(
             parts,
             vec![
                 "pray do".to_string(),
-                r#"support_email "a@example.com""#.to_string(),
-                r#"security_email "b@example.com""#.to_string(),
+                r#"support_email "a@pray-fixture.7c3e9a1b""#.to_string(),
+                r#"security_email "b@pray-fixture.7c3e9a1b""#.to_string(),
                 "end".to_string(),
             ]
         );
@@ -351,9 +351,10 @@ mod tests {
     #[test]
     fn splits_symbol_call_form() {
         let (key, value) =
-            split_symbol_assignment(r#"support_email("contact@kiskolabs.com")"#).expect("split");
+            split_symbol_assignment(r#"support_email("contact@pray-fixture.7c3e9a1b")"#)
+                .expect("split");
         assert_eq!(key, "support_email");
-        assert_eq!(value, r#""contact@kiskolabs.com""#);
+        assert_eq!(value, r#""contact@pray-fixture.7c3e9a1b""#);
     }
 
     #[test]

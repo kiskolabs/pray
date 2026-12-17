@@ -2,4 +2,4 @@ prayfile "1"
 publish "prayers", path: "prayers" do
   pray "amkisko/rules"
 end
-pray "amkisko/rules", git: "https://example.com/rules.git"
+pray "amkisko/rules", git: "https://pray-fixture.7c3e9a1b/rules.git"

@@ -53,15 +53,11 @@ module Pray
     end
 
     def archive_prayspec_bytes(package, path, name)
-      return File.binread(path) unless package.spec.git_upstream
-
-      if package.spec.files.include?(name)
+      if package.spec.git_upstream && package.spec.files.include?(name)
         raise Error.integrity("Remove the package's prayspec from spec.files before publishing the Git fork.")
       end
 
-      portable = package.spec.dup
-      portable.git_upstream = nil
-      PackageSpecRender.render_package_spec(portable)
+      File.binread(path)
     end
     private_class_method :archive_prayspec_bytes
 

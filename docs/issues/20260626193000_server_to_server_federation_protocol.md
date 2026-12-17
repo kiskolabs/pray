@@ -79,7 +79,7 @@ direction = "pull"  # pull | push | bidirectional
 
 [[federation.peers]]
 name = "backup"
-url = "https://backup.example.com"
+url = "https://backup.7c3e9a1b"
 trust = "full"
 direction = "bidirectional"
 
@@ -134,7 +134,7 @@ Response:
   "peers": [
     {
       "name": "backup",
-      "url": "https://backup.example.com",
+      "url": "https://backup.7c3e9a1b",
       "public": true
     }
   ]
@@ -186,7 +186,7 @@ Response (extended package metadata with federation fields):
       "exports": ["base-instructions"],
       "published_at": "2024-01-01T00:00:00Z",
       "publisher": {
-        "id": "user@example.com",
+        "id": "user@pray-fixture.7c3e9a1b",
         "key_fingerprint": "SHA256:..."
       },
       "signature": {
@@ -288,7 +288,7 @@ Each server records:
 Clients query a single server and don't need to know about federation:
 
 ```sh
-pray install sample/base --source https://server-b.example.com
+pray install sample/base --source https://server-b.7c3e9a1b
 ```
 
 Server B may:

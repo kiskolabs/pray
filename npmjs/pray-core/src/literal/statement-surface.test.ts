@@ -9,12 +9,12 @@ describe("statement surface", () => {
   it("expands semicolon one-liner", () => {
     assert.deepEqual(
       expandStatementSurface(
-        'pray do; support_email("a@example.com"); security_email("b@example.com"); end',
+        'pray do; support_email("a@pray-fixture.7c3e9a1b"); security_email("b@pray-fixture.7c3e9a1b"); end',
       ),
       [
         "pray do",
-        'support_email "a@example.com"',
-        'security_email "b@example.com"',
+        'support_email "a@pray-fixture.7c3e9a1b"',
+        'security_email "b@pray-fixture.7c3e9a1b"',
         "end",
       ],
     );
@@ -23,12 +23,12 @@ describe("statement surface", () => {
   it("expands brace block", () => {
     assert.deepEqual(
       expandStatementSurface(
-        'pray{support_email("a@example.com");security_email("b@example.com")}',
+        'pray{support_email("a@pray-fixture.7c3e9a1b");security_email("b@pray-fixture.7c3e9a1b")}',
       ),
       [
         "pray do",
-        'support_email "a@example.com"',
-        'security_email "b@example.com"',
+        'support_email "a@pray-fixture.7c3e9a1b"',
+        'security_email "b@pray-fixture.7c3e9a1b"',
         "end",
       ],
     );
@@ -42,10 +42,10 @@ describe("statement surface", () => {
 
   it("splits symbol call form", () => {
     assert.deepEqual(
-      splitSymbolAssignment('support_email("contact@kiskolabs.com")'),
+      splitSymbolAssignment('support_email("contact@pray-fixture.7c3e9a1b")'),
       {
         key: "support_email",
-        value: '"contact@kiskolabs.com"',
+        value: '"contact@pray-fixture.7c3e9a1b"',
       },
     );
   });

@@ -2,6 +2,29 @@ use super::project::{Project, GUIDE};
 use std::fs;
 
 #[test]
+fn rejects_embedded_git_credentials_before_reading_the_origin() {
+    let project = Project::new();
+    let spec_path = "fork/fork.prayspec";
+    let spec = project.read(spec_path);
+    for url in [
+        "https://placeholder@pray-git.f1a7c92e/skills.git",
+        "ssh://git:placeholder@pray-git.f1a7c92e/skills.git",
+        "https://pray-git.f1a7c92e/skills.git?token=placeholder",
+    ] {
+        project.write(spec_path, &spec.replace(super::SOURCE, url));
+        let output = project.run(&["install"]);
+        assert!(!output.status.success());
+        let message = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            message.contains("Git upstream URL must omit credentials"),
+            "{message}"
+        );
+        assert!(!message.contains("placeholder"));
+        assert!(!project.root.join("cache/git").exists());
+    }
+}
+
+#[test]
 fn rejects_symlinks_submodules_and_upstream_identity_files() {
     let project = Project::new();
     project.success(&["install"]);
@@ -56,6 +79,9 @@ fn conflict_preserves_the_lock_prayspec_other_files_and_rendered_output() {
                 "base lines 5",
                 "upstream lines 5",
                 "local lines 5",
+                "base: \"Check the spelling.",
+                "upstream: \"Check the syntax.",
+                "local: \"Check the release notes.",
             ],
         );
         assert_eq!(project.snapshot(), before);

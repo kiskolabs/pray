@@ -146,10 +146,12 @@ mod git_fork;
 #[path = "resolve_upstream.rs"]
 pub mod resolve_upstream;
 pub use crate::resolve_git_materialize_confirm::confirm_git_source_revisions_materializable;
-pub use git_fork::{apply_git_fork_changes, ensure_git_forks_imported, recover_git_fork};
+pub use git_fork::{
+    apply_git_fork_changes, ensure_git_forks_imported, git_fork_line_merges, recover_git_fork,
+};
 pub use resolve_upstream::{
-    apply_path_upstream_refreshes, path_fork_drift_lines, plan_path_upstream_conflicts,
-    PathUpstreamConflict,
+    apply_path_upstream_refreshes, apply_path_upstream_refreshes_with_report,
+    path_fork_drift_lines, plan_path_upstream_conflicts, PathUpstreamConflict, PathUpstreamRefresh,
 };
 
 #[path = "resolve_one.rs"]

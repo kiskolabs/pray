@@ -7,7 +7,7 @@ fn package_signature_uses_signer_fingerprint_when_present() {
     let version = RegistryPackageVersion {
         version: "1.0.0".to_string(),
         artifact: "v1/artifacts/sample/base/1.0.0/pkg.praypkg".to_string(),
-        signer: Some("alice@example.com".to_string()),
+        signer: Some("alice@pray-fixture.7c3e9a1b".to_string()),
         signer_fingerprint: Some("sha256:abc".to_string()),
         signature: None,
         ..RegistryPackageVersion::default()

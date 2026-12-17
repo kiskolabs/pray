@@ -30,6 +30,7 @@ export async function applyPathUpstreamRefreshes(
   previous: Lockfile | undefined,
   selected: string | undefined,
   options: ResolveOptions,
+  lineMerges?: Map<string, string[]>,
 ): Promise<boolean> {
   const gitSources = prepareGitSources(
     project.projectRoot,
@@ -54,6 +55,7 @@ export async function applyPathUpstreamRefreshes(
         gitSources,
         hostSources,
         options,
+        lineMerges,
       )
     ) {
       changed = true;
@@ -70,6 +72,7 @@ async function applyOnePathUpstream(
   gitSources: ReturnType<typeof prepareGitSources>,
   hostSources: HostSourceSet,
   options: ResolveOptions,
+  lineMerges?: Map<string, string[]>,
 ): Promise<boolean> {
   const newUpstream = packageEntry.upstream;
   if (!newUpstream || !packageEntry.declaration.path) {
@@ -135,7 +138,13 @@ async function applyOnePathUpstream(
   );
   const oldContent = contentFileBytes(oldPackage.root, oldPackage.spec);
   const newContent = contentFileBytes(newPackage.root, newPackage.spec);
-  const merged = mergeFileTrees(oldContent, newContent, localContent);
+  const lineMerged: string[] | undefined = lineMerges ? [] : undefined;
+  const merged = mergeFileTrees(
+    oldContent,
+    newContent,
+    localContent,
+    lineMerged,
+  );
   if (Array.isArray(merged)) {
     throw PrayError.resolution(
       upstreamMergeConflictMessage(
@@ -154,6 +163,8 @@ async function applyOnePathUpstream(
     isCleanReplica(oldContent, localContent),
     [...merged.keys()],
   );
+  if (lineMerged?.length)
+    lineMerges?.set(packageEntry.declaration.name, lineMerged);
   return true;
 }
 

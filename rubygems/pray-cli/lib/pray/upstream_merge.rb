@@ -4,9 +4,13 @@ require_relative "upstream_text_merge"
 
 module Pray
   module Upstream
+    MAX_REPORT_ENTRIES = 20
+    MAX_REPORT_BYTES = 8 * 1024
+
     ContentConflict = Struct.new(:path, :detail) do
       def describe
-        detail ? "#{path} (#{detail})" : path
+        printable = UpstreamTextMerge.escape_display_controls(path)
+        detail ? "#{printable} (#{detail})" : printable
       end
     end
 
@@ -29,7 +33,7 @@ module Pray
       [merged, conflicts.map(&:path)]
     end
 
-    def merge_file_trees(old_content, new_content, local_content)
+    def merge_file_trees(old_content, new_content, local_content, line_merged: nil)
       return [new_content.dup, []] if clean_replica?(old_content, local_content)
 
       merged = {}
@@ -41,8 +45,11 @@ module Pray
         elsif old == new
           merged[path] = local if local
         else
-          bytes, detail = UpstreamTextMerge.merge(old, new, local) if old && new && local
+          bytes, detail = if old && new && local
+            UpstreamTextMerge.merge(old, new, local, report_conflict: conflicts.length < MAX_REPORT_ENTRIES)
+          end
           if bytes
+            line_merged << path if line_merged && bytes != new && bytes != local
             merged[path] = bytes
           else
             conflicts << ContentConflict.new(path, detail)
@@ -56,12 +63,31 @@ module Pray
       merged, conflicts = merge_file_trees(old_content, new_content, local_content)
       return merged if conflicts.empty?
 
-      raise Error.resolution("upstream merge conflict in #{conflicts.map(&:describe).join(", ")}")
+      raise Error.resolution("upstream merge conflict in #{format_fork_entries(conflicts, "conflicts", &:describe)}")
+    end
+
+    def format_fork_paths(paths, kind)
+      format_fork_entries(paths, kind) { |path| UpstreamTextMerge.escape_display_controls(path) }
+    end
+
+    def format_fork_entries(entries, kind)
+      shown = []
+      bytes = 0
+      entries.take(MAX_REPORT_ENTRIES).each do |entry|
+        text = yield entry
+        bytes += text.bytesize + (shown.empty? ? 0 : 2)
+        break if bytes > MAX_REPORT_BYTES
+
+        shown << text
+      end
+      omitted = entries.length - shown.length
+      shown << "#{omitted} additional #{kind} omitted" if omitted.positive?
+      shown.join(", ")
     end
 
     def merge_conflict_message(fork, upstream_name, old_version, new_version, paths)
       "upstream merge conflict in #{fork} while refreshing #{upstream_name} " \
-        "#{old_version} to #{new_version}: #{paths.join(", ")}. " \
+        "#{old_version} to #{new_version}: #{format_fork_entries(paths, "conflicts", &:itself)}. " \
         "Reset those content files to the locked upstream tree, run `pray update --latest`, " \
         "re-apply intentional overlays, then bump the fork version (upstream_merge_conflict)."
     end

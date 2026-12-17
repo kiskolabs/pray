@@ -47,6 +47,18 @@ RSpec.describe Pray::Upstream do
     end.to raise_error(Pray::Error, /exports\/a.md/)
   end
 
+  it "bounds text from many conflicting files and escapes terminal controls" do
+    tree = lambda do |side|
+      line = "#{side} escape=\e#{"é" * 8192}end"
+      25.times.to_h { |index| [format("file-%02d.md", index), line] }
+    end
+    expect { described_class.merge_content_files(*%w[base upstream local].map(&tree)) }.to raise_error(Pray::Error) do |error|
+      expect(error.message.bytesize).to be < 8 * 1024 + 128
+      expect(error.message).to include("file-00.md", "conflicts omitted", 'escape=\u001b')
+      expect(error.message).not_to include("\e", "éend")
+    end
+  end
+
   it "names the fork and every conflicting path" do
     old = {"README.md" => "old readme", "exports/a.md" => "old"}
     new = {"README.md" => "new readme", "exports/a.md" => "new"}

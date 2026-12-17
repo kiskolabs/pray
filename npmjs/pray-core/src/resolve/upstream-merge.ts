@@ -1,6 +1,6 @@
 import { extname } from "node:path";
 import { PrayError } from "../errors.js";
-import { mergeText } from "./upstream-text-merge.js";
+import { escapeDisplayControls, mergeText } from "./upstream-text-merge.js";
 
 export function isIdentityPath(path: string): boolean {
   return extname(path) === ".prayspec";
@@ -26,15 +26,17 @@ export function isCleanReplica(
   return true;
 }
 
+const MAX_REPORT_ENTRIES = 20;
+const MAX_REPORT_BYTES = 8 * 1024;
+
 interface ContentConflict {
   path: string;
   detail?: string;
 }
 
 export function describeContentConflict(conflict: ContentConflict): string {
-  return conflict.detail
-    ? `${conflict.path} (${conflict.detail})`
-    : conflict.path;
+  const path = escapeDisplayControls(conflict.path);
+  return conflict.detail ? `${path} (${conflict.detail})` : path;
 }
 
 export function tryMergeContentFiles(
@@ -50,6 +52,7 @@ export function mergeFileTrees(
   oldContent: Map<string, Buffer>,
   newContent: Map<string, Buffer>,
   localContent: Map<string, Buffer>,
+  lineMerged?: string[],
 ): Map<string, Buffer> | ContentConflict[] {
   if (isCleanReplica(oldContent, localContent)) {
     return new Map(newContent);
@@ -71,8 +74,22 @@ export function mergeFileTrees(
       if (local) merged.set(path, local);
     } else {
       const result =
-        old && upstream && local ? mergeText(old, upstream, local) : undefined;
+        old && upstream && local
+          ? mergeText(
+              old,
+              upstream,
+              local,
+              conflicts.length < MAX_REPORT_ENTRIES,
+            )
+          : undefined;
       if (Buffer.isBuffer(result)) {
+        if (
+          lineMerged &&
+          !sameBytes(result, upstream) &&
+          !sameBytes(result, local)
+        ) {
+          lineMerged.push(path);
+        }
         merged.set(path, result);
       } else {
         conflicts.push(result ? { path, detail: result } : { path });
@@ -102,8 +119,33 @@ export function mergeContentFiles(
     return merged;
   }
   throw PrayError.resolution(
-    `upstream merge conflict in ${merged.map(describeContentConflict).join(", ")}`,
+    `upstream merge conflict in ${formatForkEntries(merged, "conflicts", describeContentConflict)}`,
   );
+}
+
+export function formatForkPaths(
+  paths: readonly string[],
+  kind: string,
+): string {
+  return formatForkEntries(paths, kind, escapeDisplayControls);
+}
+
+export function formatForkEntries<Entry>(
+  entries: readonly Entry[],
+  kind: string,
+  describe: (entry: Entry) => string,
+): string {
+  const shown: string[] = [];
+  let bytes = 0;
+  for (const entry of entries.slice(0, MAX_REPORT_ENTRIES)) {
+    const text = describe(entry);
+    bytes += Buffer.byteLength(text) + (shown.length === 0 ? 0 : 2);
+    if (bytes > MAX_REPORT_BYTES) break;
+    shown.push(text);
+  }
+  const omitted = entries.length - shown.length;
+  if (omitted > 0) shown.push(`${omitted} additional ${kind} omitted`);
+  return shown.join(", ");
 }
 
 export function upstreamMergeConflictMessage(
@@ -113,7 +155,7 @@ export function upstreamMergeConflictMessage(
   newVersion: string,
   paths: readonly string[],
 ): string {
-  return `upstream merge conflict in ${fork} while refreshing ${upstreamName} ${oldVersion} to ${newVersion}: ${paths.join(", ")}. Reset those content files to the locked upstream tree, run \`pray update --latest\`, re-apply intentional overlays, then bump the fork version (upstream_merge_conflict).`;
+  return `upstream merge conflict in ${fork} while refreshing ${upstreamName} ${oldVersion} to ${newVersion}: ${formatForkEntries(paths, "conflicts", (path) => path)}. Reset those content files to the locked upstream tree, run \`pray update --latest\`, re-apply intentional overlays, then bump the fork version (upstream_merge_conflict).`;
 }
 
 export type OverlayFileChange = "changed" | "local_only" | "missing";

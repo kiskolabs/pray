@@ -210,7 +210,7 @@ RSpec.describe "destination render" do
         <<~PRAYFILE
           prayfile "1"
           pray do
-            security_email "security@example.com"
+            security_email "security@pray-fixture.7c3e9a1b"
           end
           compose "AGENTS.md" do
             pray ".agents/project.md"
@@ -240,7 +240,7 @@ RSpec.describe "destination render" do
 
       Pray::Render.write_rendered_targets(project, rendered)
       security = File.read(File.join(root, "SECURITY.md"))
-      expect(security).to eq("# Security Policy\n\nEmail: security@example.com\n")
+      expect(security).to eq("# Security Policy\n\nEmail: security@pray-fixture.7c3e9a1b\n")
     ensure
       FileUtils.rm_rf(root)
     end

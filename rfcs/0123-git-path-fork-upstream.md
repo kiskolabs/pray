@@ -32,6 +32,8 @@ If the locked base is missing, run `pray upstream recover PACKAGE` to fetch the 
 
 `spec.upstream` accepts either the package form from RFC 0114 or the Git form. The Git form MUST accept `git:`, `path:`, `into:`, and exactly one of `branch:`, `tag:`, `commit:`, and `rev:`. A commit pin MUST be a full Git object ID. Branch and tag pins MUST resolve in `refs/heads/` and `refs/tags/`, respectively. A tag MUST peel to a commit. The repository MUST use a transport accepted for Git sources under RFC 0020. Prayfile catalog source declarations and Git upstream declarations have separate identities.
 
+The Git upstream URL becomes public provenance when the fork is published. A network URL MUST omit credentials, query, and fragment. SSH URLs MAY include a login name. Use Git's credential configuration or SSH keys for authentication.
+
 `path:` and `into:` MUST be relative directory paths. The implementation MUST validate every imported path and reject traversal, symlinks, submodules, and mapped prayspec files. The first import MUST preserve unrelated local paths and reject preexisting mapped files whose contents differ from the imported bytes. The local prayspec defines package identity and exports. After a successful import or merge, the file list MUST include the resulting mapped files.
 
 ### Lock and updates
@@ -44,7 +46,7 @@ Install with an existing lock MUST use the locked commit. Locked and frozen inst
 
 ### Consumer and cache behavior
 
-Only a path-owned declaration can initiate a Git upstream fetch. Consumers of the packaged fork MUST use its packaged bytes without contacting the upstream repository. Catalog metadata and the packaged prayspec MUST omit the Git upstream declaration and lock fields.
+Only a path-owned declaration can initiate a Git upstream fetch. Consumers of the packaged fork MUST use its packaged bytes without contacting the upstream repository. The packaged prayspec MUST preserve the Git upstream declaration, including the repository URL, pin, path, and destination. Catalog metadata MUST omit the declaration and lock fields. The `package.git_upstream` lock table is path-maintainer state. A packaged consumer MUST NOT create that table or fetch the upstream solely because the archived prayspec declares it.
 
 Git checkout and object storage MUST use the Git source cache from RFC 0020. The trust policy from RFC 0050 for the declared URL MUST allow the operation before fetch. Apply commit signature and signer rules to the required commits, including when cache or a local recovery source supplies the objects.
 

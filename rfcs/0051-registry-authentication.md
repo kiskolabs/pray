@@ -18,7 +18,7 @@ Registration used to return the verification secret in the HTTP body, and enroll
 
 ## Guide-level explanation
 
-An operator serves a registry with `pray serve --root`. A caller posts `{"email":"alice@example.com"}` to `/v1/auth/register` and receives `email` and `verified` only. The plaintext code is appended to `.pray/verification-deliveries.jsonl` under that root, owner-read on Unix.
+An operator serves a registry with `pray serve --root`. A caller posts `{"email":"alice@pray-fixture.7c3e9a1b"}` to `/v1/auth/register` and receives `email` and `verified` only. The plaintext code is appended to `.pray/verification-deliveries.jsonl` under that root, owner-read on Unix.
 
 The operator gives Alice that code on a channel the registry does not serve. Alice posts email and code to `/v1/auth/verify` and receives a bearer token with `kind` `email`. She enrolls a passkey or SSH key on `/v1/auth/passkeys/enroll` or `/v1/auth/ssh-keys/enroll` with `Authorization: Bearer` and a body whose `email` matches the session.
 

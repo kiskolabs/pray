@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -13,7 +12,6 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { PrayError } from "../errors.js";
 import { findPrayspecFile } from "../package-spec/index.js";
-import { renderPackageSpec } from "../package-spec/render.js";
 import type { ResolvedPackage } from "../resolve/types.js";
 import { MAX_ARCHIVE_TOTAL_BYTES } from "../resource-limits.js";
 import { validateArchiveMemberPath } from "./path-safety.js";
@@ -50,10 +48,7 @@ export function buildPackageArchiveBytes(
         "Remove the package's prayspec from spec.files before publishing the Git fork.",
       );
     }
-    const portable = packageEntry.spec.gitUpstream
-      ? renderPackageSpec({ ...packageEntry.spec, gitUpstream: undefined })
-      : readFileSync(prayspecPath);
-    writeFileSync(join(staging, prayspecName), portable);
+    copyFileSync(prayspecPath, join(staging, prayspecName));
     for (const file of packageEntry.spec.files) {
       const member = validateArchiveMemberPath(file);
       if (member === prayspecName) {

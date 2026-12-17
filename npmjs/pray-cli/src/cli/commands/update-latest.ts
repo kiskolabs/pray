@@ -21,7 +21,11 @@ import {
   manifestPath,
   resolveCurrentProject,
 } from "../invocation.js";
-import { updateResolveOptions, writeUpdate } from "./update-core.js";
+import {
+  printPackageLineMerges,
+  updateResolveOptions,
+  writeUpdate,
+} from "./update-core.js";
 
 export async function updateLatestCommand(
   packageName: string | undefined,
@@ -108,46 +112,33 @@ export async function updateLatestCommand(
     }
   }
 
+  const lineMerges = new Map<string, string[]>();
+  const constraintsChanged =
+    manifestUpdates.length > 0 || upstreamPlans.length > 0;
   let candidate = project;
-  if (manifestUpdates.length > 0 || upstreamPlans.length > 0) {
-    if (!dryRun) {
-      applyPathUpstreamLatestConstraints(upstreamPlans);
-    }
+  if (constraintsChanged) {
+    if (!dryRun) applyPathUpstreamLatestConstraints(upstreamPlans);
     candidate = await resolveProject(
       path,
       options,
       parseManifest(manifestText),
     );
-    if (dryRun) {
-      await reportPathUpstreamWouldConflicts(
-        candidate,
-        previous,
-        packageName,
-        options,
-      );
-    } else if (
-      await applyPathUpstreamRefreshes(
-        candidate,
-        previous,
-        packageName,
-        options,
-      )
-    ) {
-      candidate = await resolveProject(
-        path,
-        options,
-        parseManifest(manifestText),
-      );
-    }
-  } else if (dryRun) {
+  }
+  if (dryRun) {
     await reportPathUpstreamWouldConflicts(
-      project,
+      candidate,
       previous,
       packageName,
       options,
     );
   } else if (
-    await applyPathUpstreamRefreshes(project, previous, packageName, options)
+    await applyPathUpstreamRefreshes(
+      candidate,
+      previous,
+      packageName,
+      options,
+      lineMerges,
+    )
   ) {
     candidate = await resolveProject(
       path,
@@ -164,6 +155,7 @@ export async function updateLatestCommand(
     dryRun,
     upstreamConstraintUpdates,
   );
+  if (!json && !dryRun) printPackageLineMerges(lineMerges);
 }
 
 function printLatestUpstreamConstraints(

@@ -95,6 +95,11 @@ pub(crate) fn parse_git_upstream(rest: &str) -> PrayResult<GitUpstream> {
             "Git upstream requires a Git URL or an absolute repository path",
         ));
     }
+    if contains_url_credentials(&url) {
+        return Err(invalid(
+            "Git upstream URL must omit credentials, query, and fragment",
+        ));
+    }
     validate_subtree_path(&path)?;
     validate_subtree_path(&into)?;
     let mut pins = fields.into_iter();
@@ -121,6 +126,25 @@ pub(crate) fn parse_git_upstream(rest: &str) -> PrayResult<GitUpstream> {
         into,
         pin,
     })
+}
+
+fn contains_url_credentials(url: &str) -> bool {
+    let Some((scheme, location)) = url.trim().split_once("://") else {
+        return false;
+    };
+    let scheme = scheme.to_ascii_lowercase();
+    if !matches!(scheme.as_str(), "http" | "https" | "ssh" | "git") {
+        return false;
+    }
+    let authority = location
+        .trim_start_matches('/')
+        .split('/')
+        .next()
+        .unwrap_or_default();
+    location.contains(['?', '#', '\\'])
+        || authority
+            .rsplit_once('@')
+            .is_some_and(|(userinfo, _)| scheme != "ssh" || userinfo.contains(':'))
 }
 
 pub(crate) fn validate_subtree_path(path: &str) -> PrayResult<()> {

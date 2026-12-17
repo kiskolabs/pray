@@ -39,9 +39,9 @@ RSpec.describe Pray::PackageSpecRender do
         spec.authors = ["Author"]
         spec.maintainers = ["Kim"]
         spec.license = "MIT"
-        spec.homepage = "https://example.com"
-        spec.source_code_uri = "https://example.com/source"
-        spec.changelog_uri = "https://example.com/changelog"
+        spec.homepage = "https://pray-fixture.7c3e9a1b"
+        spec.source_code_uri = "https://pray-fixture.7c3e9a1b/source"
+        spec.changelog_uri = "https://pray-fixture.7c3e9a1b/changelog"
         spec.prayfile_version = "1"
         spec.files = ["a.md"]
         spec.exports = {
@@ -62,7 +62,7 @@ RSpec.describe Pray::PackageSpecRender do
         }
         spec.adapters = { "tool" => "adapter" }
         spec.targets = ["tool_a"]
-        spec.related = ["sample/testing", " ../security ", "/shared/accessibility", "https://prayers.example/incident?view=full#response", "sample/testing"]
+        spec.related = ["sample/testing", " ../security ", "/shared/accessibility", "https://prayers.a403e82c/incident?view=full#response", "sample/testing"]
         spec.add_optional_dependency "sample/common", "~> 1.0"
         spec.metadata = { "labels" => ["stable", :tool-a], "policy" => { "enabled" => true, "fallback" => nil }, "priority" => 1 }
         spec.upstream "sample/base", "~> 1.4"
@@ -71,13 +71,13 @@ RSpec.describe Pray::PackageSpecRender do
 
     parsed = Pray.parse_package_spec(described_class.render_package_spec(spec)).canonicalized
     expect(parsed.related).to eq(
-      ["../security", "/shared/accessibility", "https://prayers.example/incident?view=full#response", "sample/testing"]
+      ["../security", "/shared/accessibility", "https://prayers.a403e82c/incident?view=full#response", "sample/testing"]
     )
     expect(parsed).to eq(spec)
   end
 
   it "rejects ambiguous related prayer references" do
-    ["testing", "sample/testing?latest", "sample\\testing", "https://user@prayers.example/testing"].each do |reference|
+    ["testing", "sample/testing?latest", "sample\\testing", "https://user@prayers.a403e82c/testing"].each do |reference|
       expect do
         Pray.parse_package_spec(<<~PRAYSPEC)
           Package::Specification.new do |spec|
@@ -95,7 +95,7 @@ RSpec.describe Pray::PackageSpecRender do
       Pray.parse_package_spec(<<~PRAYSPEC)
         Package::Specification.new do |spec|
           spec.name = "sample/review"
-          spec.related = ["https://private-user@prayers.example/testing"]
+          spec.related = ["https://private-user@prayers.a403e82c/testing"]
           spec.files = ["README.md"]
         end
       PRAYSPEC

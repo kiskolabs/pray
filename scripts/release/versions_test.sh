@@ -49,10 +49,11 @@ release_assert_coordinated_changelog "${ROOT}" "1.26.3" || fail "1.26.3 is coord
 release_assert_coordinated_changelog "${ROOT}" "1.27.0" || fail "1.27.0 is coordinated"
 release_assert_coordinated_changelog "${ROOT}" "1.27.1" || fail "1.27.1 is coordinated"
 release_assert_coordinated_changelog "${ROOT}" "1.28.0" || fail "1.28.0 is coordinated"
+release_assert_coordinated_changelog "${ROOT}" "1.29.0" || fail "1.29.0 is coordinated"
 if release_assert_coordinated_changelog "${ROOT}" "1.18.1" >/dev/null 2>&1; then
   fail "1.18.1 must not be coordinated"
 fi
-[[ "$(release_next_coordinated_version "${ROOT}")" == "1.28.0" ]] ||
-  fail "live next coordinated version is 1.28.0"
+[[ "$(release_next_coordinated_version "${ROOT}")" == "1.29.0" ]] ||
+  fail "live next coordinated version is 1.29.0"
 
 echo "coordinated version tests passed"

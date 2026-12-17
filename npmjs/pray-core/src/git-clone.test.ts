@@ -39,7 +39,7 @@ describe("git blobless catalog clone", () => {
       writeFileSync(join(origin, unused), Buffer.alloc(UNUSED_BYTES, 7));
       runGit(origin, "init", "--template=", "-b", "main");
       runGit(origin, "config", "user.name", "pray");
-      runGit(origin, "config", "user.email", "pray@example.com");
+      runGit(origin, "config", "user.email", "pray@pray-fixture.7c3e9a1b");
       runGit(origin, "config", "uploadpack.allowFilter", "true");
       runGit(origin, "add", "-A");
       runGit(
@@ -75,9 +75,9 @@ function runGit(directory: string, ...argumentsList: string[]): void {
     env: {
       ...process.env,
       GIT_AUTHOR_NAME: "pray",
-      GIT_AUTHOR_EMAIL: "pray@example.com",
+      GIT_AUTHOR_EMAIL: "pray@pray-fixture.7c3e9a1b",
       GIT_COMMITTER_NAME: "pray",
-      GIT_COMMITTER_EMAIL: "pray@example.com",
+      GIT_COMMITTER_EMAIL: "pray@pray-fixture.7c3e9a1b",
     },
   });
   assert.equal(

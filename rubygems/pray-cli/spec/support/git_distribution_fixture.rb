@@ -81,7 +81,7 @@ module GitDistributionFixture
     FileUtils.mkdir_p(prayers_root)
     run_git(distribution_repo, "init", "-b", "main")
     run_git(distribution_repo, "config", "user.name", "Pray Test")
-    run_git(distribution_repo, "config", "user.email", "pray@example.com")
+    run_git(distribution_repo, "config", "user.email", "pray@pray-fixture.7c3e9a1b")
     run_git(distribution_repo, "config", "commit.gpgsign", "false")
     run_git(distribution_repo, "add", "-A")
     run_git(distribution_repo, "commit", "-m", "initial distribution")

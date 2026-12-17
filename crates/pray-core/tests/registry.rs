@@ -105,7 +105,7 @@ fn registry_package_version_merges_derived_metadata_without_conflict() {
         yanked: false,
         targets: vec![],
         exports: vec![],
-        signer: Some("publisher@example.com".to_string()),
+        signer: Some("publisher@pray-fixture.7c3e9a1b".to_string()),
         signer_fingerprint: None,
         signer_public_key: None,
         published_at: Some(1),

@@ -12,7 +12,7 @@ describe("pray-cli parse entry", () => {
   it("re-exports parse APIs from pray-core/parse", () => {
     const manifest = parseManifest(`
 prayfile "1"
-source "default", "https://agents.example.com"
+source "default", "https://agents.7c3e9a1b"
 target :tool_a do
   output "INSTRUCTIONS.md"
 end

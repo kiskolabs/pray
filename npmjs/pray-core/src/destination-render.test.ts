@@ -184,7 +184,7 @@ end
       `
 prayfile "1"
 pray do
-  security_email "security@example.com"
+  security_email "security@pray-fixture.7c3e9a1b"
 end
 compose "AGENTS.md" do
   pray ".agents/project.md"
@@ -222,7 +222,7 @@ agent "sample/unbound", "~> 1.0", path: "packages/unbound"
     const security = readFileSync(join(root, "SECURITY.md"), "utf8");
     assert.equal(
       security,
-      "# Security Policy\n\nEmail: security@example.com\n",
+      "# Security Policy\n\nEmail: security@pray-fixture.7c3e9a1b\n",
     );
 
     const lockfile = buildLockfile({

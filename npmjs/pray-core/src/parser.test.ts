@@ -23,7 +23,7 @@ end
   it("parses minimal manifest example", () => {
     const manifest = parseManifest(`
 prayfile "1"
-source "default", "https://agents.example.com"
+source "default", "https://agents.7c3e9a1b"
 target :tool_a do
   output "INSTRUCTIONS.md"
   skills ".agents/skills"
@@ -86,7 +86,7 @@ end
         parseManifest(`
 prayfile "1"
 group :development do
-  source "default", "https://agents.example.com"
+  source "default", "https://agents.7c3e9a1b"
 end
 `),
       (error: unknown) =>
@@ -349,12 +349,12 @@ end
     const manifest = parseManifest(`
 prayfile "1"
 pray do
-  support_email "contact@kiskolabs.com"
-  security_email "security@kiskolabs.com"
+  support_email "contact@pray-fixture.7c3e9a1b"
+  security_email "security@pray-fixture.7c3e9a1b"
 end
 `);
-    assert.equal(manifest.symbols.support_email, "contact@kiskolabs.com");
-    assert.equal(manifest.symbols.security_email, "security@kiskolabs.com");
+    assert.equal(manifest.symbols.support_email, "contact@pray-fixture.7c3e9a1b");
+    assert.equal(manifest.symbols.security_email, "security@pray-fixture.7c3e9a1b");
   });
 
   it("rejects duplicate pray symbols", () => {
@@ -363,8 +363,8 @@ end
         parseManifest(`
 prayfile "1"
 pray do
-  support_email "a@example.com"
-  support_email "b@example.com"
+  support_email "a@pray-fixture.7c3e9a1b"
+  support_email "b@pray-fixture.7c3e9a1b"
 end
 `),
       (error: unknown) =>
@@ -377,13 +377,13 @@ end
   it("parses ruby surface brace blocks and call parentheses", () => {
     const manifest = parseManifest(`
 prayfile "1"
-pray{support_email("contact@kiskolabs.com");security_email("security@kiskolabs.com")}
+pray{support_email("contact@pray-fixture.7c3e9a1b");security_email("security@pray-fixture.7c3e9a1b")}
 compose("AGENTS.md"){
   pray "sample/base", "~> 1.0"
 }
 `);
-    assert.equal(manifest.symbols.support_email, "contact@kiskolabs.com");
-    assert.equal(manifest.symbols.security_email, "security@kiskolabs.com");
+    assert.equal(manifest.symbols.support_email, "contact@pray-fixture.7c3e9a1b");
+    assert.equal(manifest.symbols.security_email, "security@pray-fixture.7c3e9a1b");
     assert.equal(manifest.targets.length, 1);
     assert.equal(manifest.targets[0]?.name, "compose:AGENTS.md");
     assert.deepEqual(manifest.targets[0]?.outputs, ["AGENTS.md"]);
@@ -410,10 +410,10 @@ end
   it("parses ruby surface semicolon do/end one-liner", () => {
     const manifest = parseManifest(`
 prayfile "1"
-pray do; support_email("a@example.com"); security_email("b@example.com"); end
+pray do; support_email("a@pray-fixture.7c3e9a1b"); security_email("b@pray-fixture.7c3e9a1b"); end
 `);
-    assert.equal(manifest.symbols.support_email, "a@example.com");
-    assert.equal(manifest.symbols.security_email, "b@example.com");
+    assert.equal(manifest.symbols.support_email, "a@pray-fixture.7c3e9a1b");
+    assert.equal(manifest.symbols.security_email, "b@pray-fixture.7c3e9a1b");
   });
 
   it("rejects render section_markers and line_endings", () => {

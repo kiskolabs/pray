@@ -28,7 +28,7 @@ RSpec.describe "Pray parser" do
   it "parses minimal manifest example" do
     manifest = Pray.parse_manifest(<<~PRAYFILE)
       prayfile "1"
-      source "default", "https://agents.example.com"
+      source "default", "https://agents.7c3e9a1b"
       target :tool_a do
         output "INSTRUCTIONS.md"
         skills ".agents/skills"
@@ -297,7 +297,7 @@ RSpec.describe "Pray parser" do
     prayfile = File.read(File.expand_path("../../../../examples/simple-project/Prayfile", __dir__))
     manifest = Pray.parse_manifest(prayfile)
     expect(manifest.manifest_hash).to eq(
-      "sha256:52235a67dc445cbf8548de90999310ef42be3cafd81fe63a43a5ccd89ed047a1"
+      "sha256:048ae75ab6e5138b83e21b0f3e05fca99be32bf5c4db8888642fbe445f2c6ff8"
     )
   end
 
@@ -333,7 +333,7 @@ RSpec.describe "Pray parser" do
       Pray.parse_manifest(<<~PRAYFILE)
         prayfile "1"
         group "development" do
-          source "default", "https://agents.example.com"
+          source "default", "https://agents.7c3e9a1b"
         end
       PRAYFILE
     end.to raise_error(Pray::Error, /group blocks only support agent, package, or pray declarations/)
@@ -452,35 +452,35 @@ RSpec.describe "Pray parser" do
     manifest = Pray.parse_manifest(<<~PRAYFILE)
       prayfile "1"
       pray do
-        support_email "contact@kiskolabs.com"
-        security_email "security@kiskolabs.com"
+        support_email "contact@pray-fixture.7c3e9a1b"
+        security_email "security@pray-fixture.7c3e9a1b"
       end
       pray "sample/base", "~> 1.0"
     PRAYFILE
 
-    expect(manifest.symbols["support_email"]).to eq("contact@kiskolabs.com")
-    expect(manifest.symbols["security_email"]).to eq("security@kiskolabs.com")
+    expect(manifest.symbols["support_email"]).to eq("contact@pray-fixture.7c3e9a1b")
+    expect(manifest.symbols["security_email"]).to eq("security@pray-fixture.7c3e9a1b")
     expect(manifest.packages.first.name).to eq("sample/base")
   end
 
   it "parses ruby surface brace blocks and call parentheses for symbols" do
     manifest = Pray.parse_manifest(<<~PRAYFILE)
       prayfile "1"
-      pray{support_email("contact@kiskolabs.com");security_email("security@kiskolabs.com")}
+      pray{support_email("contact@pray-fixture.7c3e9a1b");security_email("security@pray-fixture.7c3e9a1b")}
     PRAYFILE
 
-    expect(manifest.symbols["support_email"]).to eq("contact@kiskolabs.com")
-    expect(manifest.symbols["security_email"]).to eq("security@kiskolabs.com")
+    expect(manifest.symbols["support_email"]).to eq("contact@pray-fixture.7c3e9a1b")
+    expect(manifest.symbols["security_email"]).to eq("security@pray-fixture.7c3e9a1b")
   end
 
   it "parses ruby surface semicolon do/end one-liner" do
     manifest = Pray.parse_manifest(<<~PRAYFILE)
       prayfile "1"
-      pray do; support_email("a@example.com"); security_email("b@example.com"); end
+      pray do; support_email("a@pray-fixture.7c3e9a1b"); security_email("b@pray-fixture.7c3e9a1b"); end
     PRAYFILE
 
-    expect(manifest.symbols["support_email"]).to eq("a@example.com")
-    expect(manifest.symbols["security_email"]).to eq("b@example.com")
+    expect(manifest.symbols["support_email"]).to eq("a@pray-fixture.7c3e9a1b")
+    expect(manifest.symbols["security_email"]).to eq("b@pray-fixture.7c3e9a1b")
   end
 
   it "rejects unimplemented render conflict policy" do
@@ -533,8 +533,8 @@ RSpec.describe "Pray parser" do
       Pray.parse_manifest(<<~PRAYFILE)
         prayfile "1"
         pray do
-          support_email "a@example.com"
-          support_email "b@example.com"
+          support_email "a@pray-fixture.7c3e9a1b"
+          support_email "b@pray-fixture.7c3e9a1b"
         end
       PRAYFILE
     end.to raise_error(Pray::Error, /duplicate pray symbol/)

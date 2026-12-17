@@ -17,9 +17,9 @@ RSpec.describe "trust CLI" do
   end
 
   it "adds and lists signing keys in policy" do
-    Pray::CLI.trust_add_key_command("sha256:abc", match_prefix: "https://example.com")
+    Pray::CLI.trust_add_key_command("sha256:abc", match_prefix: "https://pray-fixture.7c3e9a1b")
     output = Pray::Trust.list_policy(scope: :all)
-    expect(output).to include("https://example.com")
+    expect(output).to include("https://pray-fixture.7c3e9a1b")
     expect(output).to include("SHA256:ABC")
     expect(File.read(File.join(workspace, "trust.toml"))).to include("require_signed_commit")
   end
@@ -47,20 +47,20 @@ RSpec.describe "trust CLI" do
   end
 
   it "mutates allow signed commit and removes keys" do
-    Pray::Trust.set_allow("https://example.com", false)
-    Pray::Trust.set_require_signed_commit("https://example.com", true)
-    Pray::Trust.add_allowed_signing_key("sha256:one", match_prefix: "https://example.com")
-    Pray::Trust.remove_allowed_signing_key("sha256:one", match_prefix: "https://example.com")
+    Pray::Trust.set_allow("https://pray-fixture.7c3e9a1b", false)
+    Pray::Trust.set_require_signed_commit("https://pray-fixture.7c3e9a1b", true)
+    Pray::Trust.add_allowed_signing_key("sha256:one", match_prefix: "https://pray-fixture.7c3e9a1b")
+    Pray::Trust.remove_allowed_signing_key("sha256:one", match_prefix: "https://pray-fixture.7c3e9a1b")
     rule = Pray::Trust.load_policy_or_default.rules.first
     expect(rule.allow).to be(false)
     expect(rule.require_signed_commit).to be(true)
     expect(rule.allowed_signing_keys).to be_empty
     expect(Pray::Trust.show_policy_toml).to include("match_prefix")
-    listed = Pray::Trust.list_policy(scope: :all, source_url: "https://example.com/x")
+    listed = Pray::Trust.list_policy(scope: :all, source_url: "https://pray-fixture.7c3e9a1b/x")
     expect(listed).to include("scope: local")
     expect(listed).to include("effective_scope")
     expect(Pray::Trust.list_policy(scope: :global)).to include("scope: global")
-    expect(Pray::Trust.list_policy(scope: :local)).to include("https://example.com")
+    expect(Pray::Trust.list_policy(scope: :local)).to include("https://pray-fixture.7c3e9a1b")
     empty_home = File.join(workspace, "empty-home")
     FileUtils.mkdir_p(empty_home)
     expect(Pray::Trust.list_policy(scope: :all, home: empty_home)).to include("(no rules)")

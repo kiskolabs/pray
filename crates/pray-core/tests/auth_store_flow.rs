@@ -12,7 +12,10 @@ fn registers_and_verifies_email_with_required_confirmation() {
     let root = temporary_directory("pray-auth-required");
     let store = RegistryAuthStore::open(&root).expect("open store");
     let registration = store
-        .register_email("alice@example.com", EmailConfirmationPolicy::Required)
+        .register_email(
+            "alice@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Required,
+        )
         .expect("register");
     assert!(!registration.verified);
     let code = registration
@@ -21,7 +24,7 @@ fn registers_and_verifies_email_with_required_confirmation() {
         .expect("verification code");
 
     let verification = store
-        .verify_email("alice@example.com", code)
+        .verify_email("alice@pray-fixture.7c3e9a1b", code)
         .expect("verify");
     assert!(verification.verified);
     assert!(verification.token.starts_with("sha256:"));
@@ -31,13 +34,16 @@ fn registers_and_verifies_email_with_required_confirmation() {
             .resolve_session(&verification.token)
             .expect("resolve")
             .map(|session| session.email),
-        Some("alice@example.com".to_string())
+        Some("alice@pray-fixture.7c3e9a1b".to_string())
     );
     assert!(store
-        .user_verified("alice@example.com")
+        .user_verified("alice@pray-fixture.7c3e9a1b")
         .expect("user state"));
     let repeated = store
-        .register_email("alice@example.com", EmailConfirmationPolicy::Required)
+        .register_email(
+            "alice@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Required,
+        )
         .expect("repeat registration");
     assert!(repeated.verified);
     assert!(repeated.verification_code.is_none());
@@ -49,11 +55,16 @@ fn registers_email_without_confirmation_when_disabled() {
     let store = RegistryAuthStore::open(&root).expect("open store");
 
     let registration = store
-        .register_email("bob@example.com", EmailConfirmationPolicy::Disabled)
+        .register_email(
+            "bob@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Disabled,
+        )
         .expect("register");
     assert!(registration.verified);
     assert!(registration.verification_code.is_none());
-    assert!(store.user_verified("bob@example.com").expect("user state"));
+    assert!(store
+        .user_verified("bob@pray-fixture.7c3e9a1b")
+        .expect("user state"));
 }
 
 #[test]
@@ -62,12 +73,15 @@ fn issues_session_for_optional_email_without_confirmation() {
     let store = RegistryAuthStore::open(&root).expect("open store");
 
     store
-        .register_email("carol@example.com", EmailConfirmationPolicy::Optional)
+        .register_email(
+            "carol@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Optional,
+        )
         .expect("register");
     let session = store
-        .issue_session("carol@example.com", AuthSessionKind::Email)
+        .issue_session("carol@pray-fixture.7c3e9a1b", AuthSessionKind::Email)
         .expect("session");
-    assert_eq!(session.email, "carol@example.com");
+    assert_eq!(session.email, "carol@pray-fixture.7c3e9a1b");
     assert!(session.token.starts_with("sha256:"));
     assert_eq!(session.kind, AuthSessionKind::Email);
     assert_eq!(
@@ -75,7 +89,7 @@ fn issues_session_for_optional_email_without_confirmation() {
             .resolve_session(&session.token)
             .expect("resolve session")
             .map(|session| session.email),
-        Some("carol@example.com".to_string())
+        Some("carol@pray-fixture.7c3e9a1b".to_string())
     );
 }
 
@@ -88,11 +102,14 @@ fn enrolls_and_logs_in_with_passkey_and_ssh_key() {
     let public_key = ssh_public_key_text(&signing_key);
 
     store
-        .register_email("dave@example.com", EmailConfirmationPolicy::Optional)
+        .register_email(
+            "dave@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Optional,
+        )
         .expect("register");
     let passkey = store
         .enroll_passkey(
-            "dave@example.com",
+            "dave@pray-fixture.7c3e9a1b",
             "credential-1",
             &public_key,
             Some("laptop passkey"),
@@ -106,10 +123,14 @@ fn enrolls_and_logs_in_with_passkey_and_ssh_key() {
     let passkey_login = store
         .respond_passkey_challenge("credential-1", &challenge.challenge_id, &signature)
         .expect("passkey login");
-    assert_eq!(passkey_login.email, "dave@example.com");
+    assert_eq!(passkey_login.email, "dave@pray-fixture.7c3e9a1b");
 
     let ssh_key = store
-        .enroll_ssh_key("dave@example.com", &public_key, Some("workstation"))
+        .enroll_ssh_key(
+            "dave@pray-fixture.7c3e9a1b",
+            &public_key,
+            Some("workstation"),
+        )
         .expect("ssh enrollment");
     assert!(ssh_key.enrolled);
     let ssh_challenge = store
@@ -123,12 +144,20 @@ fn enrolls_and_logs_in_with_passkey_and_ssh_key() {
     let ssh_login = store
         .respond_ssh_key_challenge(&public_key, &ssh_challenge.challenge_id, &ssh_signature)
         .expect("ssh login");
-    assert_eq!(ssh_login.email, "dave@example.com");
+    assert_eq!(ssh_login.email, "dave@pray-fixture.7c3e9a1b");
     store
-        .register_email("erin@example.com", EmailConfirmationPolicy::Optional)
+        .register_email(
+            "erin@pray-fixture.7c3e9a1b",
+            EmailConfirmationPolicy::Optional,
+        )
         .expect("second user");
     store
-        .enroll_passkey("erin@example.com", "credential-1", &public_key, None)
+        .enroll_passkey(
+            "erin@pray-fixture.7c3e9a1b",
+            "credential-1",
+            &public_key,
+            None,
+        )
         .expect_err("reassignment");
 }
 

@@ -6,12 +6,12 @@ RSpec.describe Pray::StatementSurface do
   it "expands semicolon one-liner" do
     expect(
       described_class.expand_statement_surface(
-        'pray do; support_email("a@example.com"); security_email("b@example.com"); end'
+        'pray do; support_email("a@pray-fixture.7c3e9a1b"); security_email("b@pray-fixture.7c3e9a1b"); end'
       )
     ).to eq([
       "pray do",
-      'support_email "a@example.com"',
-      'security_email "b@example.com"',
+      'support_email "a@pray-fixture.7c3e9a1b"',
+      'security_email "b@pray-fixture.7c3e9a1b"',
       "end"
     ])
   end
@@ -19,12 +19,12 @@ RSpec.describe Pray::StatementSurface do
   it "expands brace block" do
     expect(
       described_class.expand_statement_surface(
-        'pray{support_email("a@example.com");security_email("b@example.com")}'
+        'pray{support_email("a@pray-fixture.7c3e9a1b");security_email("b@pray-fixture.7c3e9a1b")}'
       )
     ).to eq([
       "pray do",
-      'support_email "a@example.com"',
-      'security_email "b@example.com"',
+      'support_email "a@pray-fixture.7c3e9a1b"',
+      'security_email "b@pray-fixture.7c3e9a1b"',
       "end"
     ])
   end
@@ -36,9 +36,9 @@ RSpec.describe Pray::StatementSurface do
   end
 
   it "splits symbol call form" do
-    expect(described_class.split_symbol_assignment('support_email("contact@kiskolabs.com")')).to eq([
+    expect(described_class.split_symbol_assignment('support_email("contact@pray-fixture.7c3e9a1b")')).to eq([
       "support_email",
-      '"contact@kiskolabs.com"'
+      '"contact@pray-fixture.7c3e9a1b"'
     ])
   end
 

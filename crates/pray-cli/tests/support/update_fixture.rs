@@ -29,7 +29,7 @@ impl UpdateFixture {
         .unwrap();
         fixture.git(&["init", "-b", "main"]);
         fixture.git(&["config", "user.name", "Pray Test"]);
-        fixture.git(&["config", "user.email", "pray@example.invalid"]);
+        fixture.git(&["config", "user.email", "pray@pray-git.f1a7c92e"]);
         fixture.publish("1.0.0");
         fs::write(
             fixture.consumer.join("rules/rules.prayspec"),

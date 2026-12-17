@@ -62,7 +62,7 @@ RSpec.describe "git commands started from a hook" do
   end
 
   it "repairs a broken cache without touching the host repository" do
-    host_remote = "https://example.com/host.git"
+    host_remote = "https://pray-fixture.7c3e9a1b/host.git"
     File.write(File.join(workspace, "README.md"), "host\n")
     GitCatalogFixture.run_git(workspace, "init", "--template=", "-b", "main")
     GitCatalogFixture.run_git(workspace, "remote", "add", "origin", host_remote)

@@ -1,7 +1,7 @@
 prayfile "1"
 
 publish "prayers", path: "prayers"
-publish "public", "https://prayers.example"
+publish "public", "https://prayers.a403e82c"
 
 compose "AGENTS.md" do
   pray "local/project", path: "guidance/project"

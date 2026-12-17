@@ -58,11 +58,27 @@ fn branch_update_combines_independent_edits() {
     assert!(project
         .success(&["outdated", "--remote"])
         .contains("sample/fork"));
-    project.success(&["update"]);
+    let output = project.success(&["update"]);
+    let group = output
+        .lines()
+        .find(|line| line.contains("line-merged:"))
+        .expect(&output);
+    assert!(group.contains("vendor/review/SKILL.md"));
+    assert!(!group.contains("details.md"));
     let history = &project.origin.history;
     assert_eq!(project.read(GUIDE), history.merged);
     assert_eq!(project.read(DETAILS), history.upstream["details.md"]);
     project.assert_lock(&project.origin.updated, &history.upstream);
+}
+
+#[test]
+fn quiet_update_applies_a_line_merge_without_reporting_it() {
+    let project = Project::new();
+    project.success(&["install"]);
+    project.origin.branch(&project.origin.updated);
+    project.write(GUIDE, &project.origin.history.independent_local_edit);
+    assert!(project.success(&["--quiet", "update"]).is_empty());
+    assert_eq!(project.read(GUIDE), project.origin.history.merged);
 }
 
 #[test]
@@ -157,7 +173,10 @@ fn a_catalog_consumer_can_install_the_published_fork_without_the_git_origin() {
         }
     }
     let spec = pray_core::package_spec::parse_package_spec(&specification).unwrap();
-    assert!(spec.git_upstream.is_none());
+    let local =
+        pray_core::package_spec::parse_package_spec(&project.read("fork/fork.prayspec")).unwrap();
+    assert!(local.git_upstream.is_some());
+    assert_eq!(spec.git_upstream, local.git_upstream);
 
     fs::remove_dir_all(&project.origin.path).unwrap();
     fs::remove_dir_all(project.root.join("cache")).unwrap();
@@ -167,6 +186,9 @@ fn a_catalog_consumer_can_install_the_published_fork_without_the_git_origin() {
     project.success(&["install"]);
     project.success(&["install", "--offline", "--frozen"]);
     assert!(project.read("AGENTS.md").contains("Check the spelling."));
+    assert!(!project
+        .read("Prayfile.lock")
+        .contains("[package.git_upstream]"));
 }
 
 #[test]

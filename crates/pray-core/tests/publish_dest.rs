@@ -26,7 +26,7 @@ fn undeclared_publish_still_requires_cli_dest() {
 fn declared_remotes_fill_in_without_flags() {
     let remotes = vec![
         remote("prayers", Some("prayers"), None),
-        remote("public", None, Some("https://prayers.example")),
+        remote("public", None, Some("https://prayers.a403e82c")),
     ];
     let dests = resolve_publish_destinations(
         &remotes,
@@ -39,14 +39,14 @@ fn declared_remotes_fill_in_without_flags() {
         dests[0].root.as_deref(),
         Some(Path::new("/tmp/project/prayers"))
     );
-    assert_eq!(dests[1].server.as_deref(), Some("https://prayers.example"));
+    assert_eq!(dests[1].server.as_deref(), Some("https://prayers.a403e82c"));
 }
 
 #[test]
 fn to_selects_one_remote() {
     let remotes = vec![
         remote("prayers", Some("prayers"), None),
-        remote("public", None, Some("https://prayers.example")),
+        remote("public", None, Some("https://prayers.a403e82c")),
     ];
     let dests = resolve_publish_destinations(
         &remotes,
@@ -122,7 +122,7 @@ fn path_package_is_path_owned() {
 fn git_declaration_is_not_path_owned() {
     let package = ManifestPackage {
         name: "amkisko/rules".to_string(),
-        git: Some("https://example.com/rules.git".to_string()),
+        git: Some("https://pray-fixture.7c3e9a1b/rules.git".to_string()),
         ..ManifestPackage::default()
     };
     assert!(!package_is_path_owned(&package, &[]));
@@ -135,7 +135,7 @@ fn mixed_manifest_publishes_path_packages_only() {
 prayfile "1"
 source "local", path: "guidance"
 pray "local/project"
-pray "amkisko/rules", git: "https://example.com/rules.git"
+pray "amkisko/rules", git: "https://pray-fixture.7c3e9a1b/rules.git"
 "#,
     )
     .expect("manifest");

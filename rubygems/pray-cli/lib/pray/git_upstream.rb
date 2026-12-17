@@ -96,9 +96,21 @@ module Pray
 
     def validate_url!(url)
       transport = url.match?(%r{\A(?:https?://|ssh://|git://|git@[^:]+:|file:///|/)}i)
-      return if transport && !url.match?(/[[:cntrl:]]/) && (!url.include?("::") || url.include?("://"))
+      valid = transport && !url.match?(/[[:cntrl:]]/) && (!url.include?("::") || url.include?("://"))
+      raise Error.parse("prayspec", "Git upstream requires a Git URL or an absolute repository path") unless valid
 
-      raise Error.parse("prayspec", "Git upstream requires a Git URL or an absolute repository path")
+      if contains_url_credentials?(url)
+        raise Error.parse("prayspec", "Git upstream URL must omit credentials, query, and fragment")
+      end
+    end
+
+    def contains_url_credentials?(url)
+      scheme, location = url.strip.split("://", 2)
+      return false unless location && %w[http https ssh git].include?(scheme.downcase)
+
+      authority = location.sub(%r{\A/+}, "").split("/", 2).first.to_s
+      userinfo, separator, = authority.rpartition("@")
+      location.match?(/[?#\\]/) || (!separator.empty? && (scheme.downcase != "ssh" || userinfo.include?(":")))
     end
 
     def valid_ref?(reference)

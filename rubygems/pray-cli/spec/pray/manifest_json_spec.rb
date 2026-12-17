@@ -10,7 +10,7 @@ RSpec.describe Pray::ManifestJson do
       prayfile "1"
 
       pray do
-        support_email "contact@example.com"
+        support_email "contact@pray-fixture.7c3e9a1b"
       end
 
       source "amkisko", git: "https://github.com/amkisko/prayers.git"

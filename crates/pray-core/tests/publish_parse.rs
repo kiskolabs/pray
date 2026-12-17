@@ -7,7 +7,7 @@ fn parses_path_and_url_publish_remotes() {
 prayfile "1"
 source "local", path: "guidance"
 publish "prayers", path: "prayers"
-publish "public", "https://prayers.example"
+publish "public", "https://prayers.a403e82c"
 compose "AGENTS.md" do
   pray "local/project"
 end
@@ -19,7 +19,7 @@ end
     assert_eq!(manifest.publish_remotes[0].path.as_deref(), Some("prayers"));
     assert_eq!(
         manifest.publish_remotes[1].url.as_deref(),
-        Some("https://prayers.example")
+        Some("https://prayers.a403e82c")
     );
 }
 
@@ -63,7 +63,7 @@ prayfile "1"
 publish "prayers", path: "prayers" do
   pray "amkisko/rules"
 end
-pray "amkisko/rules", git: "https://example.com/rules.git"
+pray "amkisko/rules", git: "https://pray-fixture.7c3e9a1b/rules.git"
 "#,
     )
     .expect_err("git package");
@@ -88,7 +88,7 @@ fn rejects_duplicate_publish_names() {
         r#"
 prayfile "1"
 publish "prayers", path: "prayers"
-publish "prayers", "https://prayers.example"
+publish "prayers", "https://prayers.a403e82c"
 "#,
     )
     .expect_err("duplicate");
@@ -100,13 +100,13 @@ fn parses_url_that_ends_with_do() {
     let manifest = parse_manifest(
         r#"
 prayfile "1"
-publish "public", "https://prayers.example/do"
+publish "public", "https://prayers.a403e82c/do"
 "#,
     )
     .expect("manifest parses");
     assert_eq!(
         manifest.publish_remotes[0].url.as_deref(),
-        Some("https://prayers.example/do")
+        Some("https://prayers.a403e82c/do")
     );
     assert!(manifest.publish_remotes[0].packages.is_empty());
 }

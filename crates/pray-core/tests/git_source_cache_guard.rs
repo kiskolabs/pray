@@ -12,7 +12,7 @@ use std::process::Command;
 #[test]
 fn install_repairs_a_broken_cache_without_touching_the_host_repository() {
     let fixture = pinned_shallow_cache_fixture(false);
-    let host_remote = "https://example.com/host.git";
+    let host_remote = "https://pray-fixture.7c3e9a1b/host.git";
     fs::write(fixture.root.join("README.md"), "host\n").expect("host file");
     git(&fixture.root, &["init", "--template=", "-b", "main"]);
     git(&fixture.root, &["remote", "add", "origin", host_remote]);

@@ -7,11 +7,11 @@ RSpec.describe Pray::Substitute do
     text = described_class.substitute_pray_symbols(
       "write ((pray:support_email)) or ((pray:security_email))",
       {
-        "support_email" => "a@example.com",
-        "security_email" => "b@example.com"
+        "support_email" => "a@pray-fixture.7c3e9a1b",
+        "security_email" => "b@pray-fixture.7c3e9a1b"
       }
     )
-    expect(text).to eq("write a@example.com or b@example.com")
+    expect(text).to eq("write a@pray-fixture.7c3e9a1b or b@pray-fixture.7c3e9a1b")
   end
 
   it "rejects unknown symbols" do
@@ -22,6 +22,6 @@ RSpec.describe Pray::Substitute do
 
   it "ignores spaced placeholder forms" do
     text = "(( pray:email )) ((pray : email))"
-    expect(described_class.substitute_pray_symbols(text, {"email" => "a@example.com"})).to eq(text)
+    expect(described_class.substitute_pray_symbols(text, {"email" => "a@pray-fixture.7c3e9a1b"})).to eq(text)
   end
 end
