@@ -1,9 +1,29 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { describe, it } from "node:test";
-import { fetchPackageMetadata } from "./index.js";
+import type { ManifestPackage } from "../manifest/types.js";
+import { fetchPackageMetadata, resolveRegistryPackageRoot } from "./index.js";
 
 describe("registry package metadata", () => {
+  it("fails offline without requesting missing remote metadata", async (context) => {
+    const fetch = context.mock.method(globalThis, "fetch", async () => {
+      throw new Error("unexpected network request");
+    });
+    await assert.rejects(
+      resolveRegistryPackageRoot(
+        ".",
+        "https://pray-offline.a403e82c",
+        {
+          name: "sample/base",
+          constraint: "*",
+        } as ManifestPackage,
+        { offline: true },
+      ),
+      /offline.*metadata/i,
+    );
+    assert.equal(fetch.mock.callCount(), 0);
+  });
+
   it("reuses remote package metadata within the process", async () => {
     let hits = 0;
     const server = createServer((_request, response) => {

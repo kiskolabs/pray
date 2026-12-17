@@ -47,6 +47,12 @@ export function renderPackageSpec(spec: PackageSpec): string {
   if (spec.metadata.size > 0) {
     lines.push(`  spec.metadata = ${literalMap(spec.metadata)}`);
   }
+  if (spec.gitUpstream) {
+    const { url, pinKind, pin, path, into } = spec.gitUpstream;
+    lines.push(
+      `  spec.upstream git: ${quote(url)}, ${pinKind}: ${quote(pin)}, path: ${quote(path)}, into: ${quote(into)}`,
+    );
+  }
   if (spec.upstream) {
     lines.push(
       `  spec.upstream ${quote(spec.upstream.name)}, ${quote(spec.upstream.constraint)}`,

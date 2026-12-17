@@ -18,9 +18,10 @@ import {
   writeContentFiles,
 } from "./upstream-io.js";
 import {
+  describeContentConflict,
   isCleanReplica,
+  mergeFileTrees,
   nextUpstreamConstraint,
-  tryMergeContentFiles,
   upstreamMergeConflictMessage,
 } from "./upstream-merge.js";
 
@@ -134,7 +135,7 @@ async function applyOnePathUpstream(
   );
   const oldContent = contentFileBytes(oldPackage.root, oldPackage.spec);
   const newContent = contentFileBytes(newPackage.root, newPackage.spec);
-  const merged = tryMergeContentFiles(oldContent, newContent, localContent);
+  const merged = mergeFileTrees(oldContent, newContent, localContent);
   if (Array.isArray(merged)) {
     throw PrayError.resolution(
       upstreamMergeConflictMessage(
@@ -142,7 +143,7 @@ async function applyOnePathUpstream(
         oldUpstream.name,
         oldUpstream.version,
         newUpstream.version,
-        merged,
+        merged.map(describeContentConflict),
       ),
     );
   }

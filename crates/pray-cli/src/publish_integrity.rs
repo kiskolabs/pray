@@ -1,4 +1,4 @@
-use crate::materialize::find_prayspec_file;
+use crate::materialize::{archive_prayspec_bytes, find_prayspec_file};
 use crate::torrent_manifest_path;
 use pray_core::distribution::RegistryDistributionSettings;
 use pray_core::hashing::sha256_prefixed;
@@ -33,7 +33,7 @@ pub(crate) fn stored_package_artifact(
     let descriptor_ok =
         !distribution.allows_torrent() || root.join(torrent_manifest_path(artifact_path)).is_file();
     (existing.artifact_hash.as_deref() == Some(artifact_hash.as_str())
-        && stored_prayspec_matches(&artifact_bytes, &package.root)
+        && stored_prayspec_matches(&artifact_bytes, package)
         && descriptor_ok)
         .then_some(artifact_bytes)
 }
@@ -59,17 +59,17 @@ pub(crate) fn stored_publish_matches(
         .is_ok()
 }
 
-fn stored_prayspec_matches(artifact_bytes: &[u8], package_root: &Path) -> bool {
+fn stored_prayspec_matches(artifact_bytes: &[u8], package: &ResolvedPackage) -> bool {
     if artifact_bytes.len() as u64 > MAX_ARCHIVE_TOTAL_BYTES {
         return false;
     }
-    let Ok(current_path) = find_prayspec_file(package_root) else {
+    let Ok(current_path) = find_prayspec_file(&package.root) else {
         return false;
     };
     let Some(current_name) = current_path.file_name() else {
         return false;
     };
-    let Ok(current_bytes) = fs::read(&current_path) else {
+    let Ok(current_bytes) = archive_prayspec_bytes(package, &current_path) else {
         return false;
     };
     let Ok(decoder) = zstd::stream::read::Decoder::new(artifact_bytes) else {

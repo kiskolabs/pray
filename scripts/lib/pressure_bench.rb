@@ -36,8 +36,15 @@ module PressureBench
       fields = parse_fields(text[/^#{stage} ([^\n]+)/, 1])
       ["#{stage}_p95_us", fields.fetch("p95_us")]
     end
-    resources.slice("wall_ms", "cpu_ms", "peak_rss_bytes")
-      .merge(fixture.slice("input_bytes", "output_bytes", "output_sha256"), stages)
+    resources.slice("wall_ms", "cpu_ms", "peak_rss_bytes", "iterations", "warmup")
+      .merge(fixture.slice("packages", "input_bytes", "output_bytes", "output_sha256"), stages)
+  end
+
+  def verify_workload!(sample, packages:, iterations:, warmup:)
+    {"packages" => packages, "iterations" => iterations, "warmup" => warmup}.each do |key, expected|
+      actual = sample[key]
+      raise ArgumentError, "expected #{key}=#{expected}, got #{actual.inspect}" unless actual == expected
+    end
   end
 
   def median(values)
@@ -121,19 +128,14 @@ module PressureBench
 
   def assert_digest_parity!(impl_samples_by_load)
     impl_samples_by_load.each do |load, by_impl|
-      digests = by_impl.filter_map do |impl, sample|
-        digest = sample["output_sha256"]
-        next unless digest
+      reference = by_impl.values.first.first.fetch("output_sha256")
+      by_impl.each do |impl, samples|
+        samples.each_with_index do |sample, index|
+          digest = sample["output_sha256"]
+          next if digest == reference
 
-        [impl, digest]
-      end
-      next if digests.length < 2
-
-      reference = digests.first.fetch(1)
-      digests.each do |impl, digest|
-        next if digest == reference
-
-        raise "digest mismatch at load=#{load}: #{digests.map { |name, value| "#{name}=#{value}" }.join(" ")}"
+          raise ArgumentError, "digest mismatch at load=#{load} impl=#{impl} sample=#{index + 1}: #{digest.inspect} != #{reference}"
+        end
       end
     end
   end

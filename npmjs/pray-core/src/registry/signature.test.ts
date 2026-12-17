@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { describe, it } from "node:test";
 import { PrayError } from "../errors.js";
+import { signRegistryHashes } from "./package-signing.js";
 import {
   registryArtifactSignature,
   verifyRegistrySignature,
@@ -8,6 +10,19 @@ import {
 import type { RegistryPackageVersion } from "./types.js";
 
 describe("registry signatures", () => {
+  it("uses the same publisher fingerprint as the Rust CLI", () => {
+    const { privateKey } = generateKeyPairSync("ed25519");
+    const signed = signRegistryHashes(
+      privateKey,
+      "sha256:artifact",
+      "sha256:tree",
+    );
+    const digest = createHash("sha256")
+      .update(signed.signerPublicKey)
+      .digest("hex");
+    assert.equal(signed.signerFingerprint, `SHA256:${digest.toUpperCase()}`);
+  });
+
   it("accepts a matching signature and rejects a mismatch", () => {
     const artifact = Buffer.from("package");
     const selected = {

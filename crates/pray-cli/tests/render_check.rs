@@ -50,7 +50,7 @@ fn render_check_rejects_an_edited_managed_span() {
         "expected classified conflict, got:\n{stderr}"
     );
     assert!(
-        stderr.contains("Move the destination aside and rerun `pray install`"),
+        stderr.contains("Restore the managed block"),
         "expected recovery guidance, got:\n{stderr}"
     );
     assert!(

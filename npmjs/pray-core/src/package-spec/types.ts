@@ -54,6 +54,7 @@ export interface PackageSpec {
   dependencies: PackageDependency[];
   metadata: Map<string, LiteralValue>;
   upstream?: PackageUpstream;
+  gitUpstream?: import("./git-upstream.js").GitUpstream;
 }
 
 export function canonicalPackageSpec(spec: PackageSpec): PackageSpec {

@@ -96,7 +96,7 @@ pub(crate) fn report_path_upstream_would_conflicts(
             &conflict.upstream_name,
             &conflict.old_version,
             &conflict.new_version,
-            &conflict.paths,
+            &conflict.details,
         ));
         crate::cli_output::println_stdout(format!(
             "would-conflict {}: {}",

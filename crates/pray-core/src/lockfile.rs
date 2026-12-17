@@ -47,6 +47,8 @@ pub struct LockedPackage {
     pub signer_fingerprint: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upstream: Option<crate::package_upstream::LockedUpstream>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_upstream: Option<crate::git_upstream::LockedGitUpstream>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -145,10 +147,20 @@ pub fn write_lockfile(path: &Path, lockfile: &Lockfile) -> PrayResult<()> {
 }
 
 pub fn parse_lockfile(text: &str) -> PrayResult<Lockfile> {
-    toml::from_str(text).map_err(|error| PrayError::Parse {
+    let lockfile: Lockfile = toml::from_str(text).map_err(|error| PrayError::Parse {
         kind: "lockfile",
         message: error.to_string(),
-    })
+    })?;
+    if lockfile
+        .package
+        .iter()
+        .any(|entry| entry.upstream.is_some() && entry.git_upstream.is_some())
+    {
+        return Err(PrayError::Integrity(
+            "package upstream and Git upstream lock records are mutually exclusive".into(),
+        ));
+    }
+    Ok(lockfile)
 }
 
 pub fn serialize_lockfile(lockfile: &Lockfile) -> PrayResult<String> {
@@ -223,74 +235,9 @@ fn normalize_lockfile_artifact(project_root: &Path, artifact: &str, package_root
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn build_lockfile(
-    manifest_hash: String,
-    environment: Option<String>,
-    project_root: &Path,
-    manifest_sources: &[crate::manifest::ManifestSource],
-    manifest_targets: &[crate::manifest::ManifestTarget],
-    rendered: &[RenderedTarget],
-    packages: &[crate::resolve::ResolvedPackage],
-    source_revisions: &std::collections::BTreeMap<String, String>,
-    source_host_keys: &std::collections::BTreeMap<String, String>,
-) -> Lockfile {
-    Lockfile {
-        prayfile_lock: "1".to_string(),
-        spec: "0.1".to_string(),
-        generated_by: format!("pray {}", env!("CARGO_PKG_VERSION")),
-        manifest_hash,
-        environment,
-        source: manifest_sources
-            .iter()
-            .map(|source| LockSource {
-                name: source.name.clone(),
-                kind: source.kind.clone(),
-                url: source.url.clone(),
-                revision: source_revisions.get(&source.name).cloned(),
-                host_key_fingerprint: source_host_keys.get(&source.name).cloned(),
-            })
-            .collect(),
-        package: packages
-            .iter()
-            .map(|package| LockedPackage {
-                name: package.declaration.name.clone(),
-                version: package.spec.recorded_version().to_string(),
-                source: package.declaration.source.clone(),
-                path: relative_lockfile_path(project_root, &package.root),
-                tree_hash: package.tree_hash.clone(),
-                artifact_hash: package.artifact_hash.clone(),
-                artifact: normalize_lockfile_artifact(
-                    project_root,
-                    &package.artifact,
-                    &package.root,
-                ),
-                exports: package.selected_exports.clone(),
-                dependencies: package
-                    .spec
-                    .dependencies
-                    .iter()
-                    .map(|dependency| dependency.name.clone())
-                    .collect(),
-                signer_fingerprint: package.signer_fingerprint.clone(),
-                upstream: package.upstream.clone(),
-            })
-            .collect(),
-        target: manifest_targets
-            .iter()
-            .map(|target| LockedTarget {
-                name: target.name.clone(),
-                outputs: target.outputs.clone(),
-            })
-            .collect(),
-        managed_span: rendered
-            .iter()
-            .flat_map(|target| target.managed_spans.iter().cloned())
-            .collect(),
-        provisioned: Vec::new(),
-    }
-    .canonicalized()
-}
+#[path = "lockfile_build.rs"]
+mod build;
+pub use build::build_lockfile;
 
 #[cfg(test)]
 #[path = "lockfile_unit.rs"]

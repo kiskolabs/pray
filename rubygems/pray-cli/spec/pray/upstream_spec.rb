@@ -3,6 +3,21 @@
 require "spec_helper"
 
 RSpec.describe Pray::Upstream do
+  fixtures = JSON.parse(File.read(File.expand_path("../../../../fixtures/fork-line-merge.json", __dir__)))
+  fixtures.each do |fixture|
+    it fixture.fetch("label") do
+      tree = ->(key) { {"SKILL.md" => fixture.fetch(key).b} }
+      arguments = %w[base upstream local].map(&tree)
+      if fixture.key?("merged")
+        expect(described_class.merge_content_files(*arguments)).to eq(tree.call("merged"))
+      else
+        expect { described_class.merge_content_files(*arguments) }.to raise_error(Pray::Error) do |error|
+          expect(error.message).to include("SKILL.md", fixture.fetch("conflict"))
+        end
+      end
+    end
+  end
+
   it "rejects content that no longer matches the locked upstream" do
     locked = Pray::LockedUpstream.new(
       name: "sample/base", version: "1.4.3", source: "sample",

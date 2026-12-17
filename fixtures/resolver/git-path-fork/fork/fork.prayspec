@@ -1,0 +1,7 @@
+Package::Specification.new do |spec|
+  spec.name = "sample/fork"
+  spec.version = "1.0.0"
+  spec.files = ["local.md"]
+  spec.exports = {"guide" => {type: "fragment", path: "vendor/review/SKILL.md"}}
+  spec.upstream git: "https://pray-git.f1a7c92e/skills.git", branch: "main", path: "skills/review", into: "vendor/review"
+end

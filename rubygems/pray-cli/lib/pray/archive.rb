@@ -12,6 +12,7 @@ module Pray
     module_function
 
     def build_package_archive_bytes(package)
+      GitFork.require_imported!(package)
       prayspec_path = Resolve.find_prayspec_file(package.root)
       prayspec_name = PathSafety.validate_archive_member_path!(File.basename(prayspec_path))
       metadata = package_metadata_json(package)
@@ -24,7 +25,7 @@ module Pray
 
       Dir.mktmpdir("pray-package-") do |staging|
         File.write(File.join(staging, "metadata.json"), metadata)
-        File.write(File.join(staging, prayspec_name), File.binread(prayspec_path))
+        File.binwrite(File.join(staging, prayspec_name), archive_prayspec_bytes(package, prayspec_path, prayspec_name))
         package.spec.files.each do |file|
           member = PathSafety.validate_archive_member_path!(file)
           next if member == prayspec_name
@@ -50,6 +51,19 @@ module Pray
         end
       end
     end
+
+    def archive_prayspec_bytes(package, path, name)
+      return File.binread(path) unless package.spec.git_upstream
+
+      if package.spec.files.include?(name)
+        raise Error.integrity("Remove the package's prayspec from spec.files before publishing the Git fork.")
+      end
+
+      portable = package.spec.dup
+      portable.git_upstream = nil
+      PackageSpecRender.render_package_spec(portable)
+    end
+    private_class_method :archive_prayspec_bytes
 
     def write_package_archive(package, output_path)
       FileUtils.mkdir_p(File.dirname(output_path))

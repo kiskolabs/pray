@@ -19,7 +19,11 @@ pub fn resolve_manifest_in_context(
     let user_config = crate::config::load_user_config()?;
     let lockfile_path = project_root.join("Prayfile.lock");
     let lockfile_hints = if lockfile_path.is_file() {
-        crate::lockfile::read_lockfile(&lockfile_path).ok()
+        match crate::lockfile::read_lockfile(&lockfile_path) {
+            Ok(lockfile) => Some(lockfile),
+            Err(error @ PrayError::Integrity(_)) => return Err(error),
+            Err(_) => None,
+        }
     } else {
         None
     };

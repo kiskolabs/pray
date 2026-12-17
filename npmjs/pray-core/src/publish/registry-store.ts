@@ -111,6 +111,7 @@ function versionToHash(entry: RegistryPackageVersion): Record<string, unknown> {
   if (entry.signer) hash.signer = entry.signer;
   if (entry.signerFingerprint)
     hash.signer_fingerprint = entry.signerFingerprint;
+  if (entry.signerPublicKey) hash.signer_public_key = entry.signerPublicKey;
   if (entry.publishedAt !== undefined) hash.published_at = entry.publishedAt;
   if (entry.signature) hash.signature = entry.signature;
   if (entry.derivedMetadata) hash.derived_metadata = entry.derivedMetadata;

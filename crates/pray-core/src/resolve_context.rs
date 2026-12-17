@@ -8,6 +8,8 @@ pub struct ResolveOptions {
     pub unlocked_packages: BTreeSet<String>,
     /// When true, git sources fetch remote HEAD instead of the revision pinned in Prayfile.lock.
     pub refresh_source_revisions: bool,
+    /// Resolve newer Git fork bases for packages selected for update.
+    pub refresh_git_upstreams: bool,
     /// When true, resolve against registry constraints instead of versions pinned in Prayfile.lock.
     pub ignore_locked_versions: bool,
     /// When true, refuse yanked versions even if the lockfile pins them (RFC 0050 `--strict`).

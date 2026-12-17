@@ -1,3 +1,4 @@
+import type { KeyObject } from "node:crypto";
 import { join } from "node:path";
 import { buildPackageArchiveBytes } from "../archive/praypkg.js";
 import { allowsTorrent, readDistributionSettings } from "../distribution.js";
@@ -6,6 +7,7 @@ import { httpPut, joinUrl } from "../http/client.js";
 import { requireReleaseVersion } from "../package-spec/index.js";
 import { deriveRegistryDerivedMetadataFromRoot } from "../registry/derived-metadata.js";
 import { registryArtifactSignature } from "../registry/index.js";
+import { signRegistryHashes } from "../registry/package-signing.js";
 import type {
   RegistryPackageMetadata,
   RegistryPackageVersion,
@@ -48,6 +50,7 @@ export async function publishToRoot(
   signerFingerprint?: string,
   destName = root,
   target = root,
+  signingKey?: KeyObject,
 ): Promise<PublishStats> {
   const distributionRoot = root;
   const index = loadRegistryIndex(distributionRoot);
@@ -107,6 +110,7 @@ export async function publishToRoot(
       signerFingerprint,
       archiveBytes,
       artifactPath,
+      signingKey,
     );
     preserveExistingPublishMetadata(metadata, versionEntry, storedArtifact);
     metadata.versions = metadata.versions.filter(
@@ -132,6 +136,7 @@ export async function publishToServer(
   signerFingerprint?: string,
   destName = serverUrl,
   target = serverUrl,
+  signingKey?: KeyObject,
 ): Promise<PublishStats> {
   const distribution = await fetchDistributionSettings(serverUrl);
   const stats = emptyPublishStats();
@@ -168,6 +173,7 @@ export async function publishToServer(
           signerFingerprint,
           archiveBytes,
           artifactPath,
+          signingKey,
         ),
       ],
     };
@@ -188,11 +194,16 @@ function publishedRegistryPackageVersion(
   signerFingerprint: string | undefined,
   archiveBytes: Buffer,
   artifactPath: string,
+  signingKey?: KeyObject,
 ): RegistryPackageVersion {
+  const artifactHash = sha256Prefixed(archiveBytes);
+  const signed =
+    signingKey &&
+    signRegistryHashes(signingKey, artifactHash, packageEntry.treeHash);
   return {
     version: packageEntry.spec.version,
     artifact: artifactPath,
-    artifactHash: sha256Prefixed(archiveBytes),
+    artifactHash,
     treeHash: packageEntry.treeHash,
     yanked: false,
     targets: packageEntry.spec.targets,
@@ -200,11 +211,13 @@ function publishedRegistryPackageVersion(
     signer,
     signerFingerprint,
     publishedAt: Math.floor(Date.now() / 1000),
-    signature: registryArtifactSignature(
-      archiveBytes,
-      packageEntry.treeHash,
-      signer,
-    ),
+    ...(signed ?? {
+      signature: registryArtifactSignature(
+        archiveBytes,
+        packageEntry.treeHash,
+        signer,
+      ),
+    }),
     derivedMetadata: deriveRegistryDerivedMetadataFromRoot(
       packageEntry.root,
       packageEntry.spec,

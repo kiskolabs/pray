@@ -44,6 +44,9 @@ module Pray
         lockfile.package.filter_map do |entry|
           previous = previous_lockfile.package.find { |package| package.name == entry.name }
           next "Package #{entry.name} #{entry.version} (new)" unless previous
+          if previous.git_upstream != entry.git_upstream && entry.git_upstream
+            next "#{entry.name} Git upstream #{previous.git_upstream&.commit || "none"} -> #{entry.git_upstream.commit}"
+          end
           next if previous.version == entry.version && previous.tree_hash == entry.tree_hash
 
           "Package #{entry.name} #{previous.version} -> #{entry.version}"

@@ -10,17 +10,19 @@ use pray_core::{PrayError, PrayResult};
 
 pub(crate) fn render_command(check_only: bool) -> PrayResult<()> {
     let project = resolve_project(&manifest_path())?;
+    if !check_only {
+        pray_core::resolve::ensure_git_forks_imported(&project)?;
+    }
     let rendered = render_project(&project)?;
     let previous_lockfile = read_lockfile(&lockfile_path()).ok();
-    if check_only {
-        ensure_rendered_outputs_current(&project, &rendered, previous_lockfile.as_ref())?;
-        return Ok(());
-    }
     let laid_out = layout_rendered_targets_with_previous_lockfile(
         &project,
         &rendered,
         previous_lockfile.as_ref(),
     )?;
+    if check_only {
+        return ensure_rendered_outputs_current(&project, &laid_out);
+    }
     let lockfile = build_lockfile(&project, &laid_out)?;
     write_rendered_targets_with_previous_lockfile(&project, &rendered, previous_lockfile.as_ref())?;
     write_lockfile(&lockfile_path(), &lockfile)?;

@@ -178,9 +178,17 @@ The command-line and HTTP surfaces changed only in failure behavior: unsafe inpu
 
 Audit modes applied: resource and budget, trace and identification, performance, observability, security, contracts, lineage, product and terminal surface, privacy, HTTP identity, and the Rust native boundary. Learned-system and browser-client modes were skipped because these executables neither run inference nor ship a browser client.
 
+### Follow-up on 2026-12-16
+
+- O2: TypeScript resolves required dependencies recursively, checks the constraints of all required edges, and locks transitive packages. Only manifest-owned declarations compose exports. The two regression cases failed on the previous resolver.
+- O5: TypeScript publish uses the configured Ed25519 seed. Registry installs verify the package hashes, signer key, and source rule on cold and warm cache paths. When the rule requires signed packages or has a publisher allowlist, a vendor copy requires authenticated registry metadata as well.
+- O6: TypeScript keeps a pinned yanked version with a warning and `--strict` rejects it. A fresh resolve skips yanked versions. HTTP offline resolve fails when its process cache has no registry metadata, before requesting a network resource.
+
+The registry provides metadata and package bytes. Cache and vendor contents can be rebuilt from the package artifact and verified tree hash. A trust rule or yank decision must be checked before using a cached package. Disk persistence of TypeScript HTTP metadata remains open for offline installs started in a new process.
+
 ## Next
 
-Implement O2, O5, and the TypeScript-specific O6 behavior before claiming stable-contract parity. Finish the remaining O10 arity paths. Each needs a failing test or shared fixture before the change.
+Define and validate the on-disk verification record for future offline registry resolution. Finish the remaining O10 arity paths. Each needs a failing test or shared fixture before the change.
 
 Resolve the RFC 0104 trust ambiguity, then change sync discovery so an advertised peer is only a candidate until explicitly approved. Add private-address and redirect-hop tests.
 

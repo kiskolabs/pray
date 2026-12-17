@@ -5,7 +5,7 @@ module Pray
     module Suggest
       TOP_LEVEL_COMMANDS = %w[
         add apply clean confess drift explain fmt format help init install list login manifest
-        outdated package plan prayer publish remove render repo serve sync tree trust unlock
+        outdated package plan prayer publish remove render repo serve sync tree trust unlock upstream
         update vendor verify version
       ].freeze
 

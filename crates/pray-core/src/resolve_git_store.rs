@@ -34,7 +34,13 @@ pub(crate) fn ensure_global_git_db(
         ensure_revision_in_db(&db, clone_url, revision, !offline)?;
         revision.to_string()
     } else {
-        git_head_revision(&db)?
+        match git_head_revision(&db) {
+            Err(_) if !offline && !refresh => {
+                fetch_origin_tip(&db, clone_url)?;
+                git_head_revision(&db)?
+            }
+            revision => revision?,
+        }
     };
     Ok((db, revision))
 }

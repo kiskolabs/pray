@@ -127,7 +127,9 @@ Remote install calls `require_remote_integrity_fields` in `package_integrity.rs`
 
 Unpack compares SHA-256 of artifact bytes to metadata, unpacks, then compares `tree_hash`, then `verify_package_signature`. Missing `signature` returns Ok. `ed25519:` uses hashes and `signer_public_key`. Other values compare `artifact_content_digest`. `registry_artifact_signature` in `registry.rs` aliases that digest. `package_signature_for_publish` writes ed25519 when a signing key is present, else the digest.
 
-`enforce_require_signed_packages` in `client_trust/package_sign.rs` requires a non-empty `signature` field when the source prefix matches. It does not require the `ed25519:` prefix.
+`enforce_require_signed_packages` in `client_trust/package_sign.rs` requires an Ed25519 signature when the source prefix matches. The TypeScript registry applies the matching trust rule before using cached package contents and verifies the signer against the package hashes.
+
+For Ed25519 package metadata, Rust and TypeScript derive the publisher fingerprint from the canonical text `ssh-ed25519 BASE64`, with one space and no trailing newline. They encode its SHA-256 digest in uppercase hexadecimal after the `SHA256:` prefix.
 
 Vendor and cache reuse in `registry_cache.rs` require `tree_hash` and verify ed25519 without artifact bytes. They skip the legacy digest. First unpack still verified hashes.
 

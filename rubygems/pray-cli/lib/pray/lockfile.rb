@@ -10,10 +10,10 @@ module Pray
   LockSource = Struct.new(:name, :kind, :url, :revision, :host_key_fingerprint)
   LockedPackage = Struct.new(
     :name, :version, :source, :path, :tree_hash, :artifact_hash, :artifact,
-    :exports, :dependencies, :signer_fingerprint, :upstream
+    :exports, :dependencies, :signer_fingerprint, :upstream, :git_upstream
   ) do
-    def initialize(exports: [], dependencies: [], signer_fingerprint: nil, source: nil, upstream: nil, **kwargs)
-      super(**kwargs, exports: exports, dependencies: dependencies, signer_fingerprint: signer_fingerprint, source: source, upstream: upstream)
+    def initialize(exports: [], dependencies: [], signer_fingerprint: nil, source: nil, upstream: nil, git_upstream: nil, **kwargs)
+      super(**kwargs, exports: exports, dependencies: dependencies, signer_fingerprint: signer_fingerprint, source: source, upstream: upstream, git_upstream: git_upstream)
     end
   end
 
@@ -105,6 +105,7 @@ module Pray
       }
       hash["source"] = entry.source unless entry.source.nil?
       hash["signer_fingerprint"] = entry.signer_fingerprint if entry.signer_fingerprint
+      hash["git_upstream"] = entry.git_upstream.to_h.transform_keys(&:to_s) if entry.git_upstream
       hash["upstream"] = Upstream.to_lock_hash(entry.upstream) if entry.upstream
       hash
     end
@@ -194,7 +195,8 @@ module Pray
             exports: package.selected_exports,
             dependencies: package.spec.dependencies.map(&:name),
             signer_fingerprint: package.signer_fingerprint,
-            upstream: package.upstream
+            upstream: package.upstream,
+            git_upstream: package.git_upstream
           )
         end,
         target: manifest_targets.map { |target| LockedTarget.new(name: target.name, outputs: target.outputs) },
@@ -234,7 +236,8 @@ module Pray
             exports: entry["exports"] || [],
             dependencies: entry["dependencies"] || [],
             signer_fingerprint: entry["signer_fingerprint"],
-            upstream: Upstream.from_lock_hash(entry["upstream"])
+            upstream: Upstream.from_lock_hash(entry["upstream"]),
+            git_upstream: GitUpstreamDeclaration.from_lock_hash(entry)
           )
         end,
         target: Array(data["target"]).map { |entry| LockedTarget.new(name: entry["name"], outputs: entry["outputs"] || []) },

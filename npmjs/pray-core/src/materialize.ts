@@ -26,6 +26,10 @@ import {
   type ResolveOptions,
 } from "./resolve/context.js";
 import {
+  applyGitForkChanges,
+  ensureGitForksImported,
+} from "./resolve/git-fork-project.js";
+import {
   resolveProject,
   resolveProjectWithGitRefreshFallback,
 } from "./resolve/project.js";
@@ -43,8 +47,12 @@ export interface MaterializeOptions {
   locked?: boolean;
   /** Resolve without network access. */
   offline?: boolean;
+  /** Reject yanked releases that would otherwise be retained from the lock. */
+  strict?: boolean;
   /** Refresh pinned git source revisions during resolve. */
   refreshSourceRevisions?: boolean;
+  /** Require any path-owned Git forks to have been imported already. */
+  requireImportedGitForks?: boolean;
 }
 
 function invocationContext(): ProjectInvocationContext {
@@ -88,6 +96,7 @@ async function materializeWithOptions(
   const resolveOptions: ResolveOptions = {
     ...defaultResolveOptions(),
     offline: options.offline ?? false,
+    strict: options.strict,
     refreshSourceRevisions: options.refreshSourceRevisions ?? false,
     environment: context.environment,
   };
@@ -96,6 +105,7 @@ async function materializeWithOptions(
     resolveOptions,
     !options.locked && !options.frozen,
   );
+  if (options.requireImportedGitForks) ensureGitForksImported(project);
   const lockfilePath = defaultLockfilePath(project.projectRoot);
   const previousLockfile = existsSync(lockfilePath)
     ? readLockfile(lockfilePath)
@@ -148,6 +158,7 @@ async function materializeWithOptions(
     }
   }
 
+  if (!options.locked) applyGitForkChanges(project);
   writeRenderedTargets(project, rendered, previousLockfile);
   writeLockfileIfChanged(lockfilePath, nextLockfile);
   if (!options.frozen && !options.locked) {

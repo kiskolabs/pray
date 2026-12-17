@@ -3,6 +3,7 @@ import { PrayError } from "../errors.js";
 export interface PlannedProvisionedFile {
   path: string;
   source: string;
+  bytes?: Buffer;
   package: string;
   export: string;
 }

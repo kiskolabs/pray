@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.28.0 (2026-12-16)
+
+- Accept the installed layout of compose targets for locked and frozen verification when managed blocks follow locally arranged text.
+- Detect missing or changed provisioned files in frozen installs.
+- Combine independent line edits when updating text files in a path fork (RFC 0114).
+- Resolve path forks from Git and retain their locked merge bases for offline installs and recovery (RFC 0123).
+- Resolve required transitive dependencies without composing their exports unless declared.
+- Keep locked yanked releases and reject them under strict install policy.
+- Sign package publications with Ed25519 and apply registry signing policy during install.
+
 ## 1.27.1 (2026-12-03)
 
 - Ask for confirmation before importing the signer of the selected Git revision into the client trust policy.

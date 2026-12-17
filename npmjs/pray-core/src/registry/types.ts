@@ -10,6 +10,7 @@ export interface RegistryPackageVersion {
   exports: string[];
   signer?: string;
   signerFingerprint?: string;
+  signerPublicKey?: string;
   publishedAt?: number;
   signature?: string;
   derivedMetadata?: RegistryDerivedMetadata;

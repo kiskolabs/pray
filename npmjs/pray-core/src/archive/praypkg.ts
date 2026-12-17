@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { PrayError } from "../errors.js";
 import { findPrayspecFile } from "../package-spec/index.js";
+import { renderPackageSpec } from "../package-spec/render.js";
 import type { ResolvedPackage } from "../resolve/types.js";
 import { MAX_ARCHIVE_TOTAL_BYTES } from "../resource-limits.js";
 import { validateArchiveMemberPath } from "./path-safety.js";
@@ -21,6 +22,11 @@ import { extractTarArchive } from "./tar.js";
 export function buildPackageArchiveBytes(
   packageEntry: ResolvedPackage,
 ): Buffer {
+  if (packageEntry.gitForkChanges) {
+    throw PrayError.resolution(
+      `Run \`pray install\` to import the Git upstream for ${packageEntry.declaration.name} first.`,
+    );
+  }
   const prayspecPath = findPrayspecFile(packageEntry.root);
   const prayspecName = validateArchiveMemberPath(basename(prayspecPath));
   const writtenPaths = new Set<string>();
@@ -36,7 +42,18 @@ export function buildPackageArchiveBytes(
       packageMetadataJson(packageEntry),
       "utf8",
     );
-    writeFileSync(join(staging, prayspecName), readFileSync(prayspecPath));
+    if (
+      packageEntry.spec.gitUpstream &&
+      packageEntry.spec.files.includes(prayspecName)
+    ) {
+      throw PrayError.integrity(
+        "Remove the package's prayspec from spec.files before publishing the Git fork.",
+      );
+    }
+    const portable = packageEntry.spec.gitUpstream
+      ? renderPackageSpec({ ...packageEntry.spec, gitUpstream: undefined })
+      : readFileSync(prayspecPath);
+    writeFileSync(join(staging, prayspecName), portable);
     for (const file of packageEntry.spec.files) {
       const member = validateArchiveMemberPath(file);
       if (member === prayspecName) {

@@ -150,6 +150,7 @@ function writeRegistryPackageMetadataLocal(
           exports: entry.exports,
           signer: entry.signer,
           signer_fingerprint: entry.signerFingerprint,
+          signer_public_key: entry.signerPublicKey,
           published_at: entry.publishedAt,
           signature: entry.signature,
         })),

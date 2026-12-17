@@ -37,6 +37,7 @@ module Pray
       INSPECT_COMMANDS = [
         "list                                   list declared packages",
         "search <query> [--source|--root|--url]  find packages in a distribution index",
+        "upstream recover <package> [--from PATH] restore a locked Git fork base",
         "outdated [--remote]                    show constraint vs resolved versions",
         "explain <package>                      show why a package was selected",
         "tree                                   print the dependency tree"
@@ -120,7 +121,7 @@ module Pray
         "update" => <<~TEXT.strip,
           re-resolve package versions and git sources within current constraints
 
-          Usage: pray update [package] [--latest] [--latest --dry-run]
+          Usage: pray update [package] [--latest] [--dry-run]
 
           With no package name, update re-resolves the whole graph within constraints
           and refreshes git source revisions. A package name unlocks that package only.
@@ -131,7 +132,7 @@ module Pray
 
           --latest adjusts constraints to allow the latest package versions.
           --latest also rewrites exact spec.upstream pins in path packages, then refreshes those trees.
-          --latest --dry-run prints the planned rewrite and does not write.
+          --dry-run previews Git fork updates or, with --latest, planned constraint changes.
         TEXT
         "plan" => <<~TEXT.strip,
           preview what install or apply would write after patch
@@ -189,6 +190,7 @@ module Pray
         TEXT
         "list" => "list declared packages\n\nUsage: pray list",
         "search" => "search a distribution index for package names\n\nUsage: pray search <query> [--source NAME | --root PATH | --url URL]\n\nMatches package names by case-insensitive substring. Summaries are unverified catalog claims.",
+        "upstream" => "Usage: pray upstream recover <package> [--from PATH]",
         "outdated" => <<~TEXT.strip,
           show constraint vs resolved versions
 

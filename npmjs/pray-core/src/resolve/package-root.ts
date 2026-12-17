@@ -81,6 +81,7 @@ export async function resolvePackageRoot(
         options,
       ),
       offline: options.offline,
+      strict: options.strict,
     };
 
     if (source.kind === "path") {

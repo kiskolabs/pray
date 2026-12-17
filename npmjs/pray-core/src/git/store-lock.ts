@@ -58,6 +58,15 @@ function clearStaleLock(lockDirectory: string): void {
     return;
   }
   try {
+    const owner = readFileSync(join(lockDirectory, "owner"), "utf8").split(
+      "\n",
+    )[0];
+    const pid = Number(owner);
+    if (Number.isSafeInteger(pid) && pid > 0 && ownerIsAlive(pid)) return;
+  } catch {
+    // An interrupted process may not have written an owner.
+  }
+  try {
     rmSync(lockDirectory, { recursive: true, force: true });
   } catch {
     // another process may have cleared it
@@ -78,5 +87,14 @@ function lockAgeSeconds(lockDirectory: string): number {
     return Math.floor((Date.now() - statSync(lockDirectory).mtimeMs) / 1000);
   } catch {
     return 0;
+  }
+}
+
+function ownerIsAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
   }
 }

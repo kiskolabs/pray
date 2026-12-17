@@ -22,6 +22,7 @@ mod commands_materialize;
 mod commands_package;
 mod commands_search;
 mod commands_update;
+mod commands_upstream;
 mod commands_verify;
 mod completion;
 mod confess;
@@ -106,7 +107,6 @@ use pray_core::{PrayError, PrayResult};
 use publish::publish_command;
 use std::env;
 use std::fs;
-use std::path::PathBuf;
 use sync_command::sync_command;
 #[cfg(feature = "auth")]
 use token_command::run_token_command;
@@ -242,7 +242,11 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
             allow_open_push,
         } => {
             let root = crate::publish_dest::optional_path_remote_root(to.as_deref(), &root)?;
-            serve_command(root, host, port, stdio, allow_open_push)
+            if stdio {
+                server_stdio::run_stdio_server(root)
+            } else {
+                server_listen::run_server(root, host, port, allow_open_push)
+            }
         }
         Command::Confess {
             package,
@@ -255,6 +259,9 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
         } => confess_command(package, from_lock, version, accepted, rejected, note, url),
         Command::List => list_command(),
         Command::Outdated { remote } => outdated_command(remote),
+        Command::RecoverUpstream { package, from } => {
+            commands_upstream::recover(&package, from.as_deref())
+        }
         Command::Explain { package } => explain_command(package),
         Command::Vendor => vendor_command(),
         Command::Clean { unused } => clean_command(unused),
@@ -277,21 +284,6 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
         return result.and(fs::remove_dir_all(home).map_err(Into::into));
     }
     result
-}
-
-#[cfg(feature = "auth")]
-fn serve_command(
-    root: PathBuf,
-    host: String,
-    port: u16,
-    stdio: bool,
-    allow_open_push: bool,
-) -> PrayResult<()> {
-    if stdio {
-        server_stdio::run_stdio_server(root)
-    } else {
-        server_listen::run_server(root, host, port, allow_open_push)
-    }
 }
 
 #[cfg(all(test, not(feature = "auth")))]

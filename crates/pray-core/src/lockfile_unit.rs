@@ -20,7 +20,7 @@ fn build_lockfile_records_git_source_revision() {
         &[crate::manifest::ManifestSource {
             name: "dist".to_string(),
             kind: "git".to_string(),
-            url: "git+https://example.com/dist.git".to_string(),
+            url: "git+https://pray-catalog.b90a33ce/dist.git".to_string(),
             subdir: None,
             rev: None,
             tag: None,
@@ -36,7 +36,7 @@ fn build_lockfile_records_git_source_revision() {
         vec![LockSource {
             name: "dist".to_string(),
             kind: "git".to_string(),
-            url: "git+https://example.com/dist.git".to_string(),
+            url: "git+https://pray-catalog.b90a33ce/dist.git".to_string(),
             revision: Some("abc123def4567890abc123def4567890abc123de".to_string()),
             host_key_fingerprint: None,
         }]
@@ -62,6 +62,7 @@ fn build_lockfile_records_package_upstream() {
             exports: Vec::new(),
             dependencies: Vec::new(),
             signer_fingerprint: None,
+            git_upstream: None,
             upstream: Some(crate::package_upstream::LockedUpstream {
                 name: "sample/base".to_string(),
                 version: "1.4.3".to_string(),
@@ -120,6 +121,7 @@ fn lockfiles_equivalent_ignores_field_order() {
             dependencies: Vec::new(),
             signer_fingerprint: None,
             upstream: None,
+            git_upstream: None,
         }],
         ..Lockfile::default()
     };

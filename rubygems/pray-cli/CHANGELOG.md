@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.28.0 (2026-12-16)
+
+- Accept the installed layout of compose targets in `pray install --locked` and `--frozen` when their managed blocks follow locally arranged text.
+- Detect missing or changed provisioned files in frozen installs.
+- Explain how to preserve changes when a managed block prevents installation.
+- Combine independent line edits when updating text files in a path fork (RFC 0114).
+- Import and update path forks from Git. Restore a missing merge base with `pray upstream recover` (RFC 0123).
+
 ## 1.27.1 (2026-12-03)
 
 - Run `pray --rm` with a temporary copy of persistent trust state.

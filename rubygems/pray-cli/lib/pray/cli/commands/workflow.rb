@@ -12,6 +12,7 @@ module Pray
         locked: flags[:locked],
         offline: flags[:offline],
         refresh: flags[:refresh],
+        refresh_git_upstreams: flags[:refresh_git_upstreams],
         ignore_locked_versions: flags[:ignore_locked_versions],
         unlocked_packages: flags[:unlocked_packages]
       )
@@ -25,6 +26,7 @@ module Pray
 
     def render_command(flags)
       project = resolve_current_project
+      project.packages.each { |package| GitFork.require_imported!(package) }
       rendered = Render.render_project(project)
       if flags[:check]
         ensure_rendered_outputs_current(project, rendered)
@@ -35,6 +37,7 @@ module Pray
 
     def verify_command(flags)
       project = resolve_current_project
+      project.packages.each { |package| GitFork.require_imported!(package) }
       lockfile = ensure_existing_lockfile(lockfile_path)
       report = Verify.verify_project(project, lockfile, strict: flags[:strict])
       puts format_verification_report(report) unless report.clean?
@@ -78,9 +81,10 @@ module Pray
       end
     end
 
-    def plan_command(_arguments)
+    def plan_command(arguments)
+      remote = arguments.include?("--remote")
       project = Invocation.resolve_current_project_with_git_refresh_fallback(
-        ResolveOptions.new,
+        ResolveOptions.new(refresh_source_revisions: remote, refresh_git_upstreams: remote, ignore_locked_versions: remote),
         allow_git_refresh_fallback: true
       )
       rendered = Render.render_project(project)
@@ -93,8 +97,8 @@ module Pray
     end
 
     def update_command(arguments)
-      if arguments.include?("--json") || (arguments.include?("--dry-run") && !arguments.include?("--latest"))
-        raise Error.unsupported("this Ruby CLI does not support --dry-run or --json for update; use `pray plan` to preview the current Prayfile")
+      if arguments.include?("--json")
+        raise Error.unsupported("this Ruby CLI does not support --json for update")
       end
       if arguments.include?("--major")
         raise Error.unsupported(
@@ -120,6 +124,20 @@ module Pray
         ignore_locked_versions: package.nil?,
         unlocked_packages: unlocked
       )
+      if arguments.include?("--dry-run")
+        options.refresh_git_upstreams = true
+        candidate = resolve_current_project(options)
+        unless candidate.packages.any? { |entry| entry.git_upstream && (!package || entry.declaration.name == package) }
+          raise Error.unsupported("use `pray plan` to preview the current Prayfile")
+        end
+
+        rendered = Render.render_project(candidate)
+        preview = Plan.build_materialization_preview(
+          candidate, rendered, build_lockfile(candidate, rendered), lockfile_path, candidate.previous_lockfile
+        )
+        Plan.print_materialization_report(preview, :plan)
+        return
+      end
       current = resolve_current_project(options)
       Upstream.apply_path_upstream_refreshes(current, current.previous_lockfile, package, options)
       install_command(
@@ -128,6 +146,7 @@ module Pray
           frozen: false,
           offline: offline,
           refresh: true,
+          refresh_git_upstreams: true,
           ignore_locked_versions: package.nil?,
           unlocked_packages: unlocked
         }
@@ -138,6 +157,7 @@ module Pray
       raise Error.manifest("unlock requires a package name") unless name
 
       project = resolve_current_project
+      project.packages.each { |package| GitFork.require_imported!(package) }
       unless project.manifest.packages.any? { |entry| entry.name == name }
         raise Error.manifest("package #{name} not found")
       end

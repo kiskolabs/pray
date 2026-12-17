@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { validateEnvironment } from "../environment.js";
 import { PrayError } from "../errors.js";
 import { prepareGitSources } from "../git/sources.js";
@@ -24,18 +24,30 @@ import {
   satisfyPackageConstraint,
   treeHashForRoot,
 } from "../package-spec/index.js";
-import type { PackageSpec } from "../package-spec/types.js";
+import { treeHashFromFileBytes } from "../package-spec/tree-hash.js";
 import { activeInvocationContext } from "../project-context/runtime.js";
+import { registryTrustRule } from "../registry/signature.js";
+import { readSourceFile } from "../source-path.js";
 import { defaultResolveOptions, type ResolveOptions } from "./context.js";
 import { rejectDependencyCycles, validateOptionalReferrals } from "./deps.js";
-import { loadExportBodies, selectExports } from "./exports.js";
+import {
+  buildSkillFileIndex,
+  loadExportBodies,
+  selectExports,
+} from "./exports.js";
+import { declaredGitFork, resolveGitFork } from "./git-fork.js";
 import {
   annotateFailedGitRefresh,
   resolutionMayBenefitFromGitSourceRefresh,
 } from "./git-refresh.js";
 import { HostSourceSet } from "./host-sources.js";
 import { resolveLocalFile } from "./local.js";
-import { resolvePackageRoot, vendoredPackageRoot } from "./package-root.js";
+import {
+  impliedSourceName,
+  resolvePackageRoot,
+  vendoredPackageRoot,
+} from "./package-root.js";
+import { resolveRequiredPackages } from "./required-dependencies.js";
 import { sourceMap } from "./source-map.js";
 import type {
   ResolvedLocalFile,
@@ -69,13 +81,11 @@ export async function resolveProject(
   );
   const hostSources = new HostSourceSet(projectRoot, options);
 
-  const packages: ResolvedPackage[] = [];
-  const seen = new Set<string>();
-  const resolutionErrors: string[] = [];
-
-  for (const declaration of manifest.packages) {
-    try {
-      const packageEntry = await resolvePackage(
+  const packages = await resolveRequiredPackages(
+    manifest.packages,
+    sources,
+    (declaration) =>
+      resolvePackage(
         projectRoot,
         sources,
         gitSources,
@@ -83,22 +93,8 @@ export async function resolveProject(
         declaration,
         lockfile,
         options,
-      );
-      if (seen.has(packageEntry.declaration.name)) {
-        throw PrayError.resolution(
-          `duplicate package declaration: ${packageEntry.declaration.name}`,
-        );
-      }
-      seen.add(packageEntry.declaration.name);
-      packages.push(packageEntry);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      resolutionErrors.push(`${declaration.name}: ${message}`);
-    }
-  }
-  if (resolutionErrors.length > 0) {
-    throw PrayError.resolution(resolutionErrors.join("\n"));
-  }
+      ),
+  );
   emitResolvedDeprecationWarnings(manifest.deprecatedKeywords, packages);
 
   const localFiles: ResolvedLocalFile[] = [];
@@ -185,37 +181,67 @@ export async function resolvePackage(
   lockfile: Lockfile | undefined,
   options: ResolveOptions,
 ): Promise<ResolvedPackage> {
-  const vendoredVersion = lockfile?.package.find(
+  const previous = lockfile?.package.find(
     (entry) => entry.name === declaration.name,
-  )?.version;
+  );
+  const vendoredVersion = previous?.version;
   const vendoredRoot = vendoredVersion
     ? vendoredPackageRoot(projectRoot, declaration.name, vendoredVersion)
     : undefined;
 
-  const resolution = vendoredRoot
-    ? { root: vendoredRoot }
-    : await resolvePackageRoot(
-        projectRoot,
-        sources,
-        gitSources,
-        hostSources,
-        declaration,
-        lockfile,
-        options,
-      );
+  const declarationIsGitFork =
+    previous?.git_upstream ||
+    (vendoredRoot &&
+      declaration.path &&
+      !options.strict &&
+      declaredGitFork(projectRoot, declaration.path));
+  const resolution =
+    vendoredRoot &&
+    !declarationIsGitFork &&
+    !options.strict &&
+    permitsUnverifiedVendor(declaration, sources)
+      ? { root: vendoredRoot }
+      : await resolvePackageRoot(
+          projectRoot,
+          sources,
+          gitSources,
+          hostSources,
+          declaration,
+          lockfile,
+          options,
+        );
 
   const root = resolution.root;
   const specPath = findPrayspecFile(root);
-  const spec = parsePackageSpec(readFileSync(specPath, "utf8"));
+  const specBytes = declaration.path
+    ? readSourceFile(root, basename(specPath), "package specification")
+    : readFileSync(specPath);
+  const spec = parsePackageSpec(specBytes.toString("utf8"));
   if (spec.name !== declaration.name) {
     throw PrayError.resolution(
       `package path ${root} declares ${spec.name}, expected ${declaration.name}`,
     );
   }
   satisfyPackageConstraint(spec, declaration.constraint);
+  const fork = resolveGitFork(
+    declaration,
+    spec,
+    specPath,
+    specBytes,
+    root,
+    previous,
+    options,
+  );
   const selectedExports = selectExports(declaration, spec);
-  const treeHash = treeHashForRoot(root, spec);
-  const exportBodies = loadExportBodies(root, spec, selectedExports);
+  const treeHash = fork?.files
+    ? treeHashFromFileBytes(fork.files)
+    : treeHashForRoot(root, spec);
+  const exportBodies = loadExportBodies(
+    root,
+    spec,
+    selectedExports,
+    fork?.files,
+  );
   const skillFiles = buildSkillFileIndex(spec);
   const resolved: ResolvedPackage = {
     declaration,
@@ -230,6 +256,8 @@ export async function resolvePackage(
     skillFiles,
     signerFingerprint: resolution.signerFingerprint,
     registryLatestVersion: resolution.registryLatestVersion,
+    gitUpstream: fork?.lock,
+    gitForkChanges: fork?.changes,
   };
   resolved.upstream = await lockPathUpstream(
     declaration,
@@ -251,49 +279,20 @@ export async function resolvePackage(
   return resolved;
 }
 
-function buildSkillFileIndex(spec: PackageSpec): Map<string, string[]> {
-  const index = new Map<string, string[]>();
-  for (const [exportName, exportEntry] of spec.exports.entries()) {
-    if (exportEntry.kind !== "folder" && exportEntry.kind !== "skill") {
-      continue;
-    }
-    const prefix = exportEntry.path.replace(/\/$/, "");
-    index.set(
-      exportName,
-      indexedFilesUnderPrefix(spec.files, prefix).map((file) =>
-        skillRelativeFile(file, prefix),
-      ),
-    );
-  }
-  for (const [skillName, skill] of spec.skills.entries()) {
-    const prefix = skill.path.replace(/\/$/, "");
-    index.set(
-      skillName,
-      indexedFilesUnderPrefix(spec.files, prefix).map((file) =>
-        skillRelativeFile(file, prefix),
-      ),
-    );
-  }
-  return index;
-}
-
-function indexedFilesUnderPrefix(files: string[], prefix: string): string[] {
-  const normalizedPrefix = prefix.endsWith("/") ? prefix : `${prefix}/`;
-  return files
-    .filter((file) => file === prefix || file.startsWith(normalizedPrefix))
-    .sort();
-}
-
-function skillRelativeFile(file: string, skillPrefix: string): string {
-  const normalizedPrefix = skillPrefix.replace(/\/$/, "");
-  if (!file.startsWith(normalizedPrefix)) {
-    return file;
-  }
-  const relative = file.slice(normalizedPrefix.length).replace(/^\//, "");
-  if (relative.length === 0 || file === normalizedPrefix) {
-    return file.split("/").pop() ?? file;
-  }
-  return relative;
+function permitsUnverifiedVendor(
+  declaration: ManifestPackage,
+  sources: Map<string, ManifestSource>,
+): boolean {
+  if (declaration.path || declaration.tarball) return true;
+  const sourceName = impliedSourceName(declaration, sources);
+  const source = sourceName && sources.get(sourceName);
+  if (
+    !source ||
+    !["registry", "static index", "git", "pray_ssh"].includes(source.kind)
+  )
+    return true;
+  const rule = registryTrustRule(source.url.replace(/^git\+/, ""));
+  return !rule.require_signed_packages && !rule.allowed_publishers?.length;
 }
 
 export { defaultResolveOptions, type ResolveOptions } from "./context.js";

@@ -40,12 +40,13 @@ AGENTS.md is 42688 bytes after compose. The amkisko/prayers compose
 budget asks for under 16 KiB. That overshoot was already present before
 this sync and is larger now.
 
+Commit `ee6b0b7` included the sync in 1.27.0. The composed file still measured
+42,688 bytes on 2026-12-16.
+
 ## Next
 
 - Decide whether to trim always-on AGENTS.md fragments toward the 16 KiB
   compose budget, or accept the overshoot for this dual-language tree.
-- Include this Prayfile sync in the 1.27.0 release review, or land it as
-  its own commit before publish.
 - Confirm whether "some dependencies" also meant Cargo, npm, or RubyGems
   pins beyond the prayer constraint bumps already done.
 

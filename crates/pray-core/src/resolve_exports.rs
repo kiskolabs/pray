@@ -3,7 +3,7 @@ use crate::manifest::ManifestPackage;
 use crate::package_spec::PackageSpec;
 use crate::source_path::{read_declared_file, DeclaredRead};
 use crate::{PrayError, PrayResult};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub(crate) fn select_exports(
@@ -109,8 +109,20 @@ pub(crate) fn load_package_file_bytes(
     root: &Path,
     spec: &PackageSpec,
 ) -> PrayResult<BTreeMap<String, Vec<u8>>> {
+    load_package_file_bytes_excluding(root, spec, &BTreeSet::new())
+}
+
+pub(crate) fn load_package_file_bytes_excluding(
+    root: &Path,
+    spec: &PackageSpec,
+    excluded_paths: &BTreeSet<String>,
+) -> PrayResult<BTreeMap<String, Vec<u8>>> {
     let mut file_bytes = BTreeMap::new();
-    for file in &spec.files {
+    for file in spec
+        .files
+        .iter()
+        .filter(|file| !excluded_paths.contains(*file))
+    {
         let bytes = match read_declared_file(root, file, "package file")? {
             DeclaredRead::Missing => {
                 return Err(PrayError::Integrity(format!(

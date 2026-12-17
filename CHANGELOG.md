@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.28.0 (2026-12-16)
+
+- Accept the installed layout of compose targets in `pray install --locked` and `--frozen` when their managed blocks follow locally arranged text.
+- Detect missing or changed provisioned files in frozen installs.
+- Explain how to preserve changes when a managed block prevents installation.
+- Combine independent line edits when updating text files in a path fork (RFC 0114).
+- Import and update path forks from Git with the Rust, Ruby, and TypeScript CLIs. Restore a missing merge base with `pray upstream recover` (RFC 0123).
+- Resolve required transitive dependencies in TypeScript without composing their exports unless declared.
+- Keep locked yanked releases in TypeScript installs and reject them with `--strict`.
+- Sign TypeScript package publications with Ed25519 and apply registry signing policy during install.
+
 ## 1.27.1 (2026-12-03)
 
 - Import confirmed Git signer keys into the default trust policy with `--trust --global`. Keep `--rm` trust state private and clean it up after failed commands.

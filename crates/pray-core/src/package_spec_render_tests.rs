@@ -13,9 +13,9 @@ fn complete_spec() -> PackageSpec {
         authors: vec!["Author".to_string()],
         maintainers: vec!["Kim".to_string()],
         license: Some("MIT".to_string()),
-        homepage: Some("https://example.com".to_string()),
-        source_code_uri: Some("https://example.com/source".to_string()),
-        changelog_uri: Some("https://example.com/changelog".to_string()),
+        homepage: Some("https://pray-package.c93d427e".to_string()),
+        source_code_uri: Some("https://pray-package.c93d427e/source".to_string()),
+        changelog_uri: Some("https://pray-package.c93d427e/changelog".to_string()),
         prayfile_version: Some("1".to_string()),
         files: vec!["a.md".to_string()],
         exports: BTreeMap::from([(
@@ -68,6 +68,7 @@ fn complete_spec() -> PackageSpec {
             ),
             ("priority".to_string(), LiteralValue::Integer(1)),
         ]),
+        git_upstream: None,
         upstream: Some(PackageUpstream {
             name: "sample/base".to_string(),
             constraint: "~> 1.4".to_string(),

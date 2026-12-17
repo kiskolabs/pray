@@ -1,5 +1,7 @@
 mod journal;
 mod owner;
+#[cfg(unix)]
+pub(crate) use owner::process_alive;
 
 use crate::{PrayError, PrayResult};
 use journal::Journal;

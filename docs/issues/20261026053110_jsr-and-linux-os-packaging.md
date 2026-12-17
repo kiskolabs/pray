@@ -17,11 +17,11 @@ Andrei Makarov
 - Root `flake.nix` builds `pray-cli` from this workspace. `packaging/aur/pray-cli/PKGBUILD` builds the same binary from the GitHub tag tarball.
 - `packaging/README.md`, `docs/releasing.md`, `scripts/release/README.md`, and README install sections describe the new surfaces and the deferred Linux channels.
 - Later pass 20261026155200: public API JSDoc and no-slow-types dry-run; CI dry-run gate; `.github/workflows/publish-jsr.yml` for OIDC provenance. Description and runtime compatibility still set on jsr.io Settings.
+- The public JSR API lists 1.27.1, a description, the GitHub repository link, and Node.js and browser badges for both packages. A checkout smoke test passed on Node.js, Bun, and Deno. The 1.27.1 GitHub source archive returns 404, so the AUR recipe cannot yet use it.
 
 ## Next
 
-- On jsr.io package Settings: set description (from npm package description), mark Node.js and Deno compatible (Bun optional), link the GitHub repository `kiskolabs/pray`.
-- Republish after symbol docs and slow-type fixes so the score reflects them; prefer `.github/workflows/publish-jsr.yml` for OIDC provenance (token publish does not create provenance).
+- Validate the published packages on Deno and Bun before adding those badges in the authenticated JSR Settings view. The browser badge needs a scope check because the smoke tests exercise a CLI and the worker check exercises only parsing.
 - Submit or adopt an AUR package from `packaging/aur/pray-cli`.
 - Open a nixpkgs PR once the flake derivation is proven on a Nix host (`nix build`, `nix run`).
 - When wanted: Debian or Ubuntu ITP or PPA, Fedora COPR or rpm, Guix; Flatpak and Snap stay low priority for a CLI binary.

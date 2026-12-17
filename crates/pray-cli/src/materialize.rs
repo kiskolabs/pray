@@ -71,7 +71,7 @@ pub(crate) fn build_package_archive_bytes(
         .file_name()
         .ok_or_else(|| PrayError::Integrity("missing prayspec filename".to_string()))?;
     let prayspec_member = Path::new(prayspec_name);
-    let prayspec_bytes = fs::read(&prayspec_path)?;
+    let prayspec_bytes = archive_prayspec_bytes(package, &prayspec_path)?;
     let mut tar_bytes = Vec::new();
     {
         let mut archive = tar::Builder::new(&mut tar_bytes);
@@ -106,6 +106,31 @@ pub(crate) fn build_package_archive_bytes(
     let mut output = Vec::new();
     zstd::stream::copy_encode(&tar_bytes[..], &mut output, 0)?;
     Ok(output)
+}
+
+pub(crate) fn archive_prayspec_bytes(
+    package: &pray_core::resolve::ResolvedPackage,
+    path: &Path,
+) -> PrayResult<Vec<u8>> {
+    if package.spec.git_upstream.is_some() {
+        if let Some(name) = path.file_name() {
+            if package
+                .spec
+                .files
+                .iter()
+                .any(|entry| Path::new(entry) == Path::new(name))
+            {
+                return Err(PrayError::Integrity(
+                    "Remove the package's prayspec from spec.files before publishing the Git fork."
+                        .into(),
+                ));
+            }
+        }
+        return Ok(
+            pray_core::package_spec::render_published_package_spec(&package.spec).into_bytes(),
+        );
+    }
+    Ok(fs::read(path)?)
 }
 
 pub(crate) fn package_metadata(

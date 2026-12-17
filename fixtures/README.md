@@ -27,3 +27,5 @@ Current packs exercised by all three runtimes:
 - `resolver/git-distribution` and `resolver/registry-distribution`
 - `resolver/tarball-package`
 - `render/compose-fragment`
+
+The [Git path-fork fixture](resolver/git-path-fork/README.md) contains the pending RFC 0123 CLI cases and executable Git setup checks.

@@ -146,7 +146,7 @@ fn collect_verification_report(
                         report.findings.push(VerificationFinding {
                             kind: "custom_implementation".to_string(),
                             message: format!(
-                                "`{}` marker `{}` (`{}::{}`) was edited. Restore the managed block or run `pray install` to regenerate it.",
+                                "`{}` marker `{}` (`{}::{}`) differs from the locked content. Restore the managed block, or move the file aside to preserve your changes before regenerating it.",
                                 target_path, span.id, span.package, span.export
                             ),
                         });

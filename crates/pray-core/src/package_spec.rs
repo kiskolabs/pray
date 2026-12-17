@@ -1,6 +1,7 @@
 use crate::literal::{
     find_top_level, is_balanced, parse_literal, prepare_parser_lines, split_top_level, LiteralValue,
 };
+pub use crate::package_spec_render::render_published_package_spec;
 use crate::package_upstream::{parse_upstream, PackageUpstream};
 use crate::{PrayError, PrayResult};
 use serde::{Deserialize, Serialize};
@@ -45,6 +46,8 @@ pub struct PackageSpec {
     pub metadata: BTreeMap<String, LiteralValue>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upstream: Option<PackageUpstream>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_upstream: Option<crate::git_upstream::GitUpstream>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -137,13 +140,17 @@ impl<'a> BlockParser<'a> {
             return Ok(());
         }
         if let Some(rest) = statement.strip_prefix("spec.upstream ") {
-            if spec.upstream.is_some() {
+            if spec.upstream.is_some() || spec.git_upstream.is_some() {
                 return Err(PrayError::Parse {
                     kind: "prayspec",
                     message: "upstream may only be declared once".to_string(),
                 });
             }
-            spec.upstream = Some(parse_upstream(rest)?);
+            if crate::git_upstream::git_keywords(rest) {
+                spec.git_upstream = Some(crate::git_upstream::parse_git_upstream(rest)?);
+            } else {
+                spec.upstream = Some(parse_upstream(rest)?);
+            }
             return Ok(());
         }
         if let Some(rest) = statement.strip_prefix("spec.") {

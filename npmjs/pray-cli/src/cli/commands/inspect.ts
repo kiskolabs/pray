@@ -48,7 +48,7 @@ export function parseOutdatedArguments(argumentsList: string[]): {
 export async function runOutdated(argumentsList: string[] = []): Promise<void> {
   const { remote } = parseOutdatedArguments(argumentsList);
   if (remote) {
-    await previewRemoteUpdates(undefined, false);
+    await previewRemoteUpdates(undefined, false, true);
     return;
   }
 

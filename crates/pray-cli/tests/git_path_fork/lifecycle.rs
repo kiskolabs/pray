@@ -1,0 +1,180 @@
+use super::project::{Project, DETAILS, GUIDE};
+use std::fs;
+
+#[test]
+fn imports_only_mapped_files_and_preserves_a_local_file() {
+    let project = Project::new();
+    let spec = project
+        .read("fork/fork.prayspec")
+        .replace(", branch:", ",\n    branch:");
+    project.write("fork/fork.prayspec", &spec);
+    project.success(&["install"]);
+    let history = &project.origin.history;
+    assert_eq!(project.read(GUIDE), history.base["SKILL.md"]);
+    assert_eq!(project.read(DETAILS), history.base["details.md"]);
+    assert_eq!(
+        project.read("fork/local.md"),
+        "Keep this fork-specific note.\n"
+    );
+    assert!(!project.root.join("fork/README.md").exists());
+    assert!(!project.root.join("fork/vendor/review/README.md").exists());
+    project.assert_lock(&project.origin.base, &history.base);
+}
+
+#[test]
+fn malformed_pins_are_rejected_before_fetching() {
+    let project = Project::new();
+    for (kind, value, detail) in [
+        (
+            "branch",
+            "main:refs/heads/other",
+            "invalid Git upstream branch",
+        ),
+        ("commit", "abcd", "full Git object ID"),
+        ("tag", "../release", "invalid Git upstream branch or tag"),
+    ] {
+        project.pin(kind, value);
+        project.failure(&["install"], &[detail]);
+        assert!(!project.root.join("cache/git").exists());
+    }
+}
+
+#[test]
+fn initial_import_preserves_a_preexisting_edit() {
+    let project = Project::new();
+    fs::create_dir_all(project.root.join("fork/vendor/review")).unwrap();
+    project.write(GUIDE, "Preexisting local skill.\n");
+    let before = project.snapshot();
+    project.failure(&["install"], &["SKILL.md"]);
+    assert_eq!(project.snapshot(), before);
+}
+
+#[test]
+fn branch_update_combines_independent_edits() {
+    let project = Project::new();
+    project.success(&["install"]);
+    project.origin.branch(&project.origin.updated);
+    project.write(GUIDE, &project.origin.history.independent_local_edit);
+    assert!(project
+        .success(&["outdated", "--remote"])
+        .contains("sample/fork"));
+    project.success(&["update"]);
+    let history = &project.origin.history;
+    assert_eq!(project.read(GUIDE), history.merged);
+    assert_eq!(project.read(DETAILS), history.upstream["details.md"]);
+    project.assert_lock(&project.origin.updated, &history.upstream);
+}
+
+#[test]
+fn tag_update_uses_the_peeled_tag_commit() {
+    let project = Project::new();
+    project.pin("tag", "release");
+    project.success(&["install"]);
+    project.assert_lock(&project.origin.base, &project.origin.history.base);
+    project.origin.tag(&project.origin.updated);
+    project.success(&["update"]);
+    project.assert_lock(&project.origin.updated, &project.origin.history.upstream);
+    assert_eq!(
+        project.read(GUIDE),
+        project.origin.history.upstream["SKILL.md"]
+    );
+}
+
+#[test]
+fn full_commit_pin_stays_fixed_until_the_declaration_changes() {
+    let project = Project::new();
+    let origin = &project.origin;
+    project.pin("commit", &origin.base);
+    origin.branch(&origin.updated);
+    project.success(&["install"]);
+    let before = project.snapshot();
+    project.success(&["update"]);
+    project.assert_lock(&origin.base, &origin.history.base);
+    assert_eq!(project.snapshot(), before);
+    project.pin("rev", &origin.updated);
+    project.success(&["update"]);
+    project.assert_lock(&origin.updated, &origin.history.upstream);
+}
+
+#[test]
+fn commits_outside_the_mapping_leave_the_locked_base_in_place() {
+    let project = Project::new();
+    project.success(&["install"]);
+    project.origin.branch(&project.origin.outside_change);
+    let before = project.snapshot();
+    assert!(!project
+        .success(&["outdated", "--remote"])
+        .contains("sample/fork"));
+    project.success(&["update"]);
+    project.assert_lock(&project.origin.base, &project.origin.history.base);
+    assert_eq!(project.snapshot(), before);
+    project.write(GUIDE, &project.origin.history.independent_local_edit);
+    assert!(!project
+        .success(&["outdated", "--remote"])
+        .contains("sample/fork"));
+}
+
+#[test]
+fn plan_previews_imported_file_exports_before_materializing_the_fork() {
+    let project = Project::new();
+    project.write(
+        "Prayfile",
+        "prayfile \"1\"\npray \"sample/fork\", path: \"fork\", file: \"REVIEW.md\"\n",
+    );
+    let spec = project
+        .read("fork/fork.prayspec")
+        .replace("\"fragment\"", "\"file\"");
+    project.write("fork/fork.prayspec", &spec);
+    let before = project.snapshot();
+    project.success(&["plan"]);
+    project.failure(&["render"], &["pray install"]);
+    assert_eq!(project.snapshot(), before);
+    assert!(!project.root.join("REVIEW.md").exists());
+    project.success(&["install"]);
+    assert_eq!(
+        project.read("REVIEW.md"),
+        project.origin.history.base["SKILL.md"]
+    );
+    project.success(&["install", "--offline", "--frozen"]);
+}
+
+#[test]
+fn a_catalog_consumer_can_install_the_published_fork_without_the_git_origin() {
+    let project = Project::new();
+    project.success(&["install"]);
+    project.success(&["publish", "--root", "catalog"]);
+    let metadata = project.read("catalog/v1/packages/sample/fork.json");
+    let row: serde_json::Value = serde_json::from_str(&metadata).unwrap();
+    assert!(row["versions"][0].get("git_upstream").is_none());
+    let artifact = row["versions"][0]["artifact"].as_str().unwrap();
+    let artifact = fs::File::open(project.root.join("catalog").join(artifact)).unwrap();
+    let decoder = zstd::stream::read::Decoder::new(artifact).unwrap();
+    let mut archive = tar::Archive::new(decoder);
+    let mut specification = String::new();
+    for mut entry in archive.entries().unwrap().map(Result::unwrap) {
+        if entry.path().unwrap().ends_with("fork.prayspec") {
+            std::io::Read::read_to_string(&mut entry, &mut specification).unwrap();
+        }
+    }
+    let spec = pray_core::package_spec::parse_package_spec(&specification).unwrap();
+    assert!(spec.git_upstream.is_none());
+
+    fs::remove_dir_all(&project.origin.path).unwrap();
+    fs::remove_dir_all(project.root.join("cache")).unwrap();
+    fs::remove_file(project.root.join("Prayfile.lock")).unwrap();
+    fs::remove_file(project.root.join("AGENTS.md")).unwrap();
+    project.write("Prayfile", "prayfile \"1\"\nsource \"sample\", \"./catalog\"\ncompose \"AGENTS.md\" do\n  pray \"sample/fork\"\nend\n");
+    project.success(&["install"]);
+    project.success(&["install", "--offline", "--frozen"]);
+    assert!(project.read("AGENTS.md").contains("Check the spelling."));
+}
+
+#[test]
+fn a_branch_moved_to_unrelated_history_leaves_the_fork_and_lock_unchanged() {
+    let project = Project::new();
+    project.success(&["install"]);
+    project.origin.branch(&project.origin.unrelated);
+    let before = project.snapshot();
+    project.failure(&["update"], &["sample/fork", &project.origin.base]);
+    assert_eq!(project.snapshot(), before);
+}

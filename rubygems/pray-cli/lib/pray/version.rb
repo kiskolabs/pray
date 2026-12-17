@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
 module Pray
-  VERSION = "1.27.1"
-  GENERATED_BY = "pray 1.27.1"
+  VERSION = "1.28.0"
+  GENERATED_BY = "pray 1.28.0"
 end

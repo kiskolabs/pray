@@ -45,6 +45,7 @@ pub(crate) const INSPECT_COMMANDS: &[&str] = &[
     "list                                   list declared packages",
     "search <query> [--source|--root|--url]  find packages in a distribution index",
     "outdated [--remote]                    show constraint vs resolved versions",
+    "upstream recover <package> [--from PATH] restore a locked Git fork base",
     "explain <package>                      show why a package was selected",
     "tree                                   print the dependency tree",
 ];
@@ -78,7 +79,8 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
              Usage: pray install [--locked|--frozen|--offline|--strict]\n\n\
              Install renders dest and writes Prayfile.lock. Package versions stay at the lock.\n\
              Listed local compose files are re-embedded and their span checksums refresh.\n\
-             A path package with spec.upstream copies upstream files when the path tree has no content yet.\n\
+             A path package with spec.upstream can copy a package upstream into an empty fork.\n\
+             A Git upstream imports its mapped directory while preserving unrelated local files.\n\
              Use pray update to re-resolve package versions and git sources.\n\
              Use pray plan to preview a write.\n\n\
              --locked   require an existing lockfile\n\
@@ -129,7 +131,7 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
              Usage: pray update [package] [--major] [--latest] [--dry-run] [--json]\n\n\
              With no package name, update re-resolves the whole graph within constraints\n\
              and refreshes git source revisions. A package name unlocks that package only.\n\
-             Path-fork packages can refresh from upstream.\n\
+             Path-fork packages can merge updates from a package or Git upstream.\n\
              When a branded path fork conflicts, reset conflicting content to the locked upstream,\n\
              run update --latest, re-apply overlays, then bump the fork version.\n\
              Listed local compose files are re-embedded by pray install, not by update.\n\n\
@@ -141,6 +143,7 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
              --json prints machine-readable output.\n\
              For files from an older pray, install the original package version first.",
         ),
+        "upstream" => Some("restore a locked Git fork base\n\nUsage: pray upstream recover <package> [--from PATH]"),
         "unlock" => Some("clear a locked package pin\n\nUsage: pray unlock <package>"),
         "vendor" => Some("copy resolved packages locally\n\nUsage: pray vendor"),
         "clean" => Some(

@@ -31,7 +31,10 @@ fn init_distribution(distribution: &Path) {
         "git user.name",
     );
     assert_success(
-        &git(distribution, &["config", "user.email", "pray@example.com"]),
+        &git(
+            distribution,
+            &["config", "user.email", "pray@pray-catalog.b90a33ce"],
+        ),
         "git user.email",
     );
     assert_success(
@@ -464,7 +467,7 @@ fn install_copies_empty_path_fork_from_upstream() {
 }
 
 #[test]
-fn update_keeps_overlay_file_when_upstream_moves() {
+fn update_keeps_overlay_file_and_independent_line_edit_when_upstream_moves() {
     let (catalog, source) = publish_upstream_catalog();
     write_empty_fork_package(&catalog, "~> 1.4");
     assert_success(&run_pray(&catalog, &["install"]), "install empty fork");
@@ -474,6 +477,11 @@ fn update_keeps_overlay_file_when_upstream_moves() {
         "local overlay\n",
     )
     .expect("overlay file");
+    fs::write(
+        catalog.join("packages/fork-base/exports/testing-basics.md"),
+        "Testing guidance\n\nLocal testing notes.\n",
+    )
+    .expect("edit another part of upstream export");
     let spec_path = catalog.join("packages/fork-base/fork-base.prayspec");
     let spec = fs::read_to_string(&spec_path).expect("spec");
     let spec = spec.replace("\"README.md\"", "\"README.md\", \"overlays/note.md\"");
@@ -510,7 +518,7 @@ fn update_keeps_overlay_file_when_upstream_moves() {
     assert_eq!(
         fs::read_to_string(catalog.join("packages/fork-base/exports/testing-basics.md"))
             .expect("export"),
-        "Testing guidance v2\n"
+        "Testing guidance v2\n\nLocal testing notes.\n"
     );
 }
 

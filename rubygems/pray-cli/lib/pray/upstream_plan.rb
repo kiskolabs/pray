@@ -8,6 +8,7 @@ module Pray
       :old_version,
       :new_version,
       :paths,
+      :details,
       keyword_init: true
     )
 
@@ -47,7 +48,7 @@ module Pray
           conflict.upstream_name,
           conflict.old_version,
           conflict.new_version,
-          conflict.paths
+          conflict.details
         )
       end
       raise Error.resolution(messages.join("\n"))
@@ -69,15 +70,16 @@ module Pray
       )
       old_content = content_file_bytes(old_package.root, old_package.spec)
       new_content = content_file_bytes(new_package.root, new_package.spec)
-      _merged, conflict_paths = try_merge_content_files(old_content, new_content, local_content)
-      return nil if conflict_paths.empty?
+      _merged, conflicts = merge_file_trees(old_content, new_content, local_content)
+      return nil if conflicts.empty?
 
       PathUpstreamConflict.new(
         package_name: package.declaration.name,
         upstream_name: old_upstream.name,
         old_version: old_upstream.version,
         new_version: new_upstream.version,
-        paths: conflict_paths
+        paths: conflicts.map(&:path),
+        details: conflicts.map(&:describe)
       )
     end
     private_class_method :plan_one_path_upstream_conflict

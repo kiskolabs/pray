@@ -22,6 +22,8 @@ export interface ResolvedLocalFile {
 export interface ResolvedPackage {
   /** Manifest package declaration. */
   declaration: ManifestPackage;
+  /** False when this package was selected only as a transitive dependency. */
+  explicit?: boolean;
   /** Absolute package root on disk. */
   root: string;
   /** Parsed prayspec. */
@@ -46,6 +48,8 @@ export interface ResolvedPackage {
   registryLatestVersion?: string;
   /** Upstream package identity when embedded. */
   upstream?: import("../lockfile/types.js").LockedUpstream;
+  gitUpstream?: import("../lockfile/types.js").LockedGitUpstream;
+  gitForkChanges?: import("./git-fork.js").GitForkChanges;
 }
 
 /** Fully resolved project graph for render, lock, and verify. */

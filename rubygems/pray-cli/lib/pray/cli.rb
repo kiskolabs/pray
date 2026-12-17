@@ -13,6 +13,7 @@ require_relative "cli/commands/init"
 require_relative "cli/commands/init_prayer_manifest"
 require_relative "cli/commands/init_prayer"
 require_relative "cli/commands/workflow"
+require_relative "cli/commands/upstream"
 require_relative "cli/commands/update_latest"
 require_relative "cli/commands/packages"
 require_relative "cli/commands/search"
@@ -100,6 +101,7 @@ module Pray
       in [:add, add_args] then add_command(**add_args)
       in [:remove, name] then remove_command(name)
       in [:update, arguments] then update_command(arguments)
+      in [:upstream_recover, name, backup] then upstream_recover_command(name, backup)
       in [:unlock, name] then unlock_command(name)
       in [:render, flags] then render_command(flags)
       in [:plan, arguments] then plan_command(arguments)

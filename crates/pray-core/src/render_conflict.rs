@@ -74,7 +74,7 @@ pub(crate) fn reject_managed_span_conflicts(
             }
             return Err(PrayError::Render(format!(
                 "conflict: managed span `{}` in `{}` differs from lock and from fresh render (`{}::{}`).\n\
-                 Move the destination aside and rerun `pray install`, or restore the managed block to the locked bytes.",
+                 Restore the managed block, or move the file aside to preserve your changes before regenerating it.",
                 span.id, target_path, span.package, span.export
             )));
         }

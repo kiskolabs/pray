@@ -1,7 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import semver from "semver";
-import { versionSatisfies } from "../constraint.js";
 import { PrayError } from "../errors.js";
 import { materializeGitCatalogFile } from "../git/materialize.js";
 import {
@@ -25,9 +23,20 @@ import { registryCacheDirectory } from "./cache.js";
 import { derivedMetadataFromHash } from "./derived-metadata.js";
 import { installArtifactToCache, requireIntegrityFields } from "./install.js";
 
+import {
+  applyYankPolicy,
+  registryLatestVersionLabel,
+  selectPackageVersion,
+} from "./selection.js";
+
 export { registryCacheDirectory } from "./cache.js";
+export {
+  registryLatestVersionLabel,
+  selectPackageVersion,
+} from "./selection.js";
 export { registryArtifactSignature } from "./signature.js";
 
+import { registryTrustRule, trustedRegistrySigner } from "./signature.js";
 import type {
   RegistryPackageMetadata,
   RegistryPackageResolution,
@@ -42,14 +51,25 @@ export async function resolveRegistryPackageRoot(
   declaration: ManifestPackage,
   options: RegistryResolveOptions = {},
 ): Promise<RegistryPackageResolution> {
-  const metadata = await fetchPackageMetadata(sourceUrl, declaration.name);
+  const rule = registryTrustRule(sourceUrl);
+  const metadata = await fetchPackageMetadata(
+    sourceUrl,
+    declaration.name,
+    options.offline,
+  );
   const registryLatestVersion = registryLatestVersionLabel(metadata);
   const selected = selectPackageVersion(
     metadata,
     declaration.constraint,
     options.preferredVersion,
   );
+  applyYankPolicy(declaration.name, selected, options.strict);
   requireIntegrityFields(declaration.name, selected);
+  const signerFingerprint = trustedRegistrySigner(
+    rule,
+    declaration.name,
+    selected,
+  );
   const cacheDirectory = registryCacheDirectory(
     projectRoot,
     sourceUrl,
@@ -60,7 +80,7 @@ export async function resolveRegistryPackageRoot(
   if (cacheReady(cacheDirectory, selected)) {
     return {
       root: cacheDirectory,
-      signerFingerprint: selected.signerFingerprint,
+      signerFingerprint,
       registryLatestVersion,
     };
   }
@@ -76,7 +96,7 @@ export async function resolveRegistryPackageRoot(
 
   return {
     root: cacheDirectory,
-    signerFingerprint: selected.signerFingerprint,
+    signerFingerprint,
     registryLatestVersion,
   };
 }
@@ -88,6 +108,7 @@ export async function resolveLocalRegistryPackageRoot(
   declaration: ManifestPackage,
   options: RegistryResolveOptions = {},
 ): Promise<RegistryPackageResolution> {
+  const rule = registryTrustRule(sourceKey);
   const metadataPath = join(
     sourceRoot,
     "v1",
@@ -109,7 +130,13 @@ export async function resolveLocalRegistryPackageRoot(
     declaration.constraint,
     options.preferredVersion,
   );
+  applyYankPolicy(declaration.name, selected, options.strict);
   requireIntegrityFields(declaration.name, selected);
+  const signerFingerprint = trustedRegistrySigner(
+    rule,
+    declaration.name,
+    selected,
+  );
   const cacheDirectory = registryCacheDirectory(
     projectRoot,
     sourceKey,
@@ -120,7 +147,7 @@ export async function resolveLocalRegistryPackageRoot(
   if (cacheReady(cacheDirectory, selected)) {
     return {
       root: cacheDirectory,
-      signerFingerprint: selected.signerFingerprint,
+      signerFingerprint,
       registryLatestVersion,
     };
   }
@@ -136,7 +163,7 @@ export async function resolveLocalRegistryPackageRoot(
 
   return {
     root: cacheDirectory,
-    signerFingerprint: selected.signerFingerprint,
+    signerFingerprint,
     registryLatestVersion,
   };
 }
@@ -144,11 +171,13 @@ export async function resolveLocalRegistryPackageRoot(
 export interface RegistryResolveOptions {
   preferredVersion?: string;
   offline?: boolean;
+  strict?: boolean;
 }
 
 export async function fetchPackageMetadata(
   sourceUrl: string,
   packageName: string,
+  offline = false,
 ): Promise<RegistryPackageMetadata> {
   validatePackageName(packageName);
   if (isLocalSourceUrl(sourceUrl)) {
@@ -164,6 +193,11 @@ export async function fetchPackageMetadata(
   const cached = packageMetadataCache.get(cacheKey);
   if (cached) {
     return cached;
+  }
+  if (offline) {
+    throw PrayError.resolution(
+      `offline install has no cached registry metadata for ${packageName}`,
+    );
   }
   const metadata = parseMetadata(
     await httpGetText(joinUrl(sourceUrl, `v1/packages/${packageName}.json`)),
@@ -202,6 +236,9 @@ export function versionFromHash(
     signerFingerprint: entry.signer_fingerprint
       ? String(entry.signer_fingerprint)
       : undefined,
+    signerPublicKey: entry.signer_public_key
+      ? String(entry.signer_public_key)
+      : undefined,
     publishedAt: publishTimestampFromValue(entry.published_at),
     signature: entry.signature ? String(entry.signature) : undefined,
     derivedMetadata: derivedMetadataFromHash(entry.derived_metadata),
@@ -231,57 +268,6 @@ function publishTimestampFromValue(value: unknown): number | undefined {
     );
   }
   return timestamp;
-}
-
-export function selectPackageVersion(
-  metadata: RegistryPackageMetadata,
-  constraint: string,
-  preferredVersion?: string,
-): RegistryPackageVersion {
-  if (preferredVersion) {
-    const preferred = metadata.versions.find(
-      (entry) => entry.version === preferredVersion && !entry.yanked,
-    );
-    if (preferred && versionSatisfies(preferred.version, constraint)) {
-      return preferred;
-    }
-  }
-
-  let selected: RegistryPackageVersion | undefined;
-  for (const version of metadata.versions) {
-    if (version.yanked) {
-      continue;
-    }
-    if (!versionSatisfies(version.version, constraint)) {
-      continue;
-    }
-    if (!selected || semver.gt(version.version, selected.version)) {
-      selected = version;
-    }
-  }
-
-  if (!selected) {
-    throw PrayError.resolution(
-      `no registry version for ${metadata.name} satisfies ${constraint}`,
-    );
-  }
-
-  return selected;
-}
-
-export function registryLatestVersionLabel(
-  metadata: RegistryPackageMetadata,
-): string | undefined {
-  let highest: RegistryPackageVersion | undefined;
-  for (const version of metadata.versions) {
-    if (version.yanked) {
-      continue;
-    }
-    if (!highest || semver.gt(version.version, highest.version)) {
-      highest = version;
-    }
-  }
-  return highest?.version;
 }
 
 function cacheReady(

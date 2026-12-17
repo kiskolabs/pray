@@ -61,6 +61,7 @@ export function loadExportBodies(
   root: string,
   spec: PackageSpec,
   selectedExports: string[],
+  plannedFiles?: Map<string, Buffer>,
 ): Map<string, string> {
   const exportBodies = new Map<string, string>();
   for (const exportName of selectedExports) {
@@ -75,7 +76,14 @@ export function loadExportBodies(
     }
     let bytes: Buffer;
     try {
-      bytes = readSourceFile(root, entry.path, "package file");
+      const file = plannedFiles
+        ? plannedFiles.get(entry.path)
+        : readSourceFile(root, entry.path, "package file");
+      if (!file)
+        throw PrayError.integrity(
+          `package file missing for export ${exportName}: ${entry.path}`,
+        );
+      bytes = file;
     } catch (error) {
       if (error instanceof PrayError) throw error;
       throw PrayError.integrity(
@@ -120,4 +128,49 @@ function utf8Text(bytes: Buffer): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+export function buildSkillFileIndex(spec: PackageSpec): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  for (const [exportName, exportEntry] of spec.exports.entries()) {
+    if (exportEntry.kind !== "folder" && exportEntry.kind !== "skill") {
+      continue;
+    }
+    const prefix = exportEntry.path.replace(/\/$/, "");
+    index.set(
+      exportName,
+      indexedFilesUnderPrefix(spec.files, prefix).map((file) =>
+        skillRelativeFile(file, prefix),
+      ),
+    );
+  }
+  for (const [skillName, skill] of spec.skills.entries()) {
+    const prefix = skill.path.replace(/\/$/, "");
+    index.set(
+      skillName,
+      indexedFilesUnderPrefix(spec.files, prefix).map((file) =>
+        skillRelativeFile(file, prefix),
+      ),
+    );
+  }
+  return index;
+}
+
+function indexedFilesUnderPrefix(files: string[], prefix: string): string[] {
+  const normalizedPrefix = prefix.endsWith("/") ? prefix : `${prefix}/`;
+  return files
+    .filter((file) => file === prefix || file.startsWith(normalizedPrefix))
+    .sort();
+}
+
+function skillRelativeFile(file: string, skillPrefix: string): string {
+  const normalizedPrefix = skillPrefix.replace(/\/$/, "");
+  if (!file.startsWith(normalizedPrefix)) {
+    return file;
+  }
+  const relative = file.slice(normalizedPrefix.length).replace(/^\//, "");
+  if (relative.length === 0 || file === normalizedPrefix) {
+    return file.split("/").pop() ?? file;
+  }
+  return relative;
 }

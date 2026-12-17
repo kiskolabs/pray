@@ -41,7 +41,7 @@ export function inspectLockedDestinations(
       if (marker.checksum !== span.ideal_checksum) {
         report.findings.push({
           kind: "custom_implementation",
-          message: `\`${targetPath}\` marker \`${span.id}\` (\`${span.package}::${span.export}\`) was edited. Restore the managed block or run \`pray install\` to regenerate it.`,
+          message: `\`${targetPath}\` marker \`${span.id}\` (\`${span.package}::${span.export}\`) differs from the locked content. Restore the managed block, or move the file aside to preserve your changes before regenerating it.`,
         });
       }
     }

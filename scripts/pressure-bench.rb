@@ -14,8 +14,8 @@ CEILINGS_PATH = ENV.fetch(
 LOADS = ENV.fetch("PRAY_PRESSURE_LOADS", "1,10,100").split(",").map { |part| Integer(part) }
 SAMPLES = Integer(ENV.fetch("PRAY_PRESSURE_SAMPLES", "1"))
 HEADROOM = Float(ENV.fetch("PRAY_PRESSURE_HEADROOM", "1.15"))
-ITERATIONS = ENV.fetch("PRAY_BENCH_ITERATIONS", "50")
-WARMUP = ENV.fetch("PRAY_BENCH_WARMUP", "5")
+ITERATIONS = Integer(ENV.fetch("PRAY_BENCH_ITERATIONS", "50"))
+WARMUP = Integer(ENV.fetch("PRAY_BENCH_WARMUP", "5"))
 IMPLS = ENV.fetch("PRAY_PRESSURE_IMPLS", PressureBench::DEFAULT_IMPLS.join(",")).split(",").map(&:strip)
 
 gate = ARGV.include?("--gate")
@@ -23,6 +23,7 @@ propose = ARGV.include?("--propose")
 write = ARGV.include?("--write")
 include_ship = ARGV.include?("--include-ship")
 self_test = ARGV.include?("--self-test")
+report_only = ARGV.include?("--json")
 
 if self_test
   sample = <<~TEXT
@@ -40,6 +41,21 @@ if self_test
   }
   abort("self-test stage separation failed") unless parsed.slice(*expected_stages.keys) == expected_stages
   abort("self-test digest failed") unless parsed["output_sha256"] == "sha256:abc"
+  PressureBench.verify_workload!(parsed, packages: 1, iterations: 50, warmup: 5)
+  begin
+    PressureBench.verify_workload!(parsed, packages: 1, iterations: 15, warmup: 5)
+  rescue ArgumentError => error
+    abort("self-test workload error failed") unless error.message.include?("iterations")
+  else
+    abort("self-test accepted a sample with different iteration counts")
+  end
+  begin
+    PressureBench.assert_digest_parity!(1 => {"rust" => [parsed, parsed.merge("output_sha256" => "sha256:def")]})
+  rescue ArgumentError => error
+    abort("self-test parity error failed") unless error.message.include?("digest mismatch")
+  else
+    abort("self-test accepted a mismatched digest after the first sample")
+  end
   summary = PressureBench.summarize([parsed, parsed.merge("wall_ms" => 4.5)])
   abort("self-test median failed") unless summary["wall_ms"]["median"] == 4.0
   proposed = PressureBench.propose_ceilings(
@@ -53,46 +69,46 @@ if self_test
 end
 
 abort("gate, propose, and write require at least three samples per load") if (gate || propose || write) && SAMPLES < 3
+abort("samples and iterations must be positive, and warmup must not be negative") unless SAMPLES.positive? && ITERATIONS.positive? && WARMUP >= 0
+abort("select one or more distinct implementations: #{PressureBench::DEFAULT_IMPLS.join(', ')}") if
+  IMPLS.empty? || IMPLS.uniq != IMPLS || (IMPLS - PressureBench::DEFAULT_IMPLS).any?
+abort("select one or more distinct positive package counts") if LOADS.empty? || LOADS.uniq != LOADS || !LOADS.all?(&:positive?)
 
-COMPAT = {
-  "rust" => ->(env) {
-    Open3.capture3(
-      env,
-      "cargo", "run", "--release", "-q", "-p", "pray-bench", "--example", "compat_bench",
-      chdir: ROOT
+def compat_command(implementation)
+  case implementation
+  when "rust"
+    output, error, status = Open3.capture3(
+      "cargo", "build", "--locked", "--release", "-q", "-p", "pray-bench", "--example", "compat_bench",
+      "--message-format=json-render-diagnostics", chdir: ROOT
     )
-  },
-  "ruby" => ->(env) {
-    Open3.capture3(
-      env,
-      "ruby", "rubygems/pray-cli/benchmarks/compat_bench.rb",
-      chdir: ROOT
-    )
-  },
-  "npm" => ->(env) {
-    Open3.capture3(
-      env,
-      "bash", "-lc",
-      "npm run build --prefix ../pray-core && node scripts/compat-bench.mjs",
-      chdir: File.join(ROOT, "npmjs/pray-cli")
-    )
-  }
-}.freeze
-
-def run_compat!(implementation, package_count)
-  runner = COMPAT.fetch(implementation) do
-    abort("unknown implementation: #{implementation}")
+    warn(error) unless error.empty?
+    executable = output.each_line.filter_map do |line|
+      message = JSON.parse(line)
+      message["executable"] if message.dig("target", "name") == "compat_bench"
+    end.last
+    abort("building the Rust compatibility probe failed") unless status.success? && executable
+    [executable]
+  when "ruby"
+    ["ruby", "rubygems/pray-cli/benchmarks/compat_bench.rb"]
+  when "npm"
+    abort("building pray-core failed") unless system("npm", "run", "--silent", "build", "--prefix", "npmjs/pray-core", chdir: ROOT, out: $stderr)
+    ["node", "npmjs/pray-cli/scripts/compat-bench.mjs"]
   end
+end
+
+def run_compat!(implementation, command, package_count)
   env = {
     "PRAY_BENCH_PACKAGES" => package_count.to_s,
-    "PRAY_BENCH_ITERATIONS" => ITERATIONS,
-    "PRAY_BENCH_WARMUP" => WARMUP
+    "PRAY_BENCH_ITERATIONS" => ITERATIONS.to_s,
+    "PRAY_BENCH_WARMUP" => WARMUP.to_s
   }
-  output, error, status = runner.call(env)
+  output, error, status = Open3.capture3(env, *command, chdir: ROOT)
   warn(error) unless error.empty?
   abort("#{implementation} compat_bench failed at packages=#{package_count}") unless status.success?
 
-  PressureBench.parse_compat_output(output)
+  sample = PressureBench.parse_compat_output(output)
+  PressureBench.verify_workload!(sample, packages: package_count, iterations: ITERATIONS, warmup: WARMUP)
+  sample
 end
 
 def run_size_check!
@@ -108,29 +124,33 @@ def run_size_check!
   end.to_h
 end
 
+commands = IMPLS.to_h { |implementation| [implementation, compat_command(implementation)] }
+samples_by_load = LOADS.to_h { |load| [load, IMPLS.to_h { |implementation| [implementation, []] }] }
 started_at = Time.now.utc.iso8601
-impl_summaries = {}
-parity_samples = Hash.new { |hash, key| hash[key] = {} }
+SAMPLES.times do |round|
+  LOADS.each_with_index do |load, load_index|
+    IMPLS.rotate(round + load_index).each do |implementation|
+      samples_by_load[load][implementation] << run_compat!(implementation, commands.fetch(implementation), load)
+    end
+  end
+end
+PressureBench.assert_digest_parity!(samples_by_load)
 
-IMPLS.each do |implementation|
-  summaries = {}
-  LOADS.each do |load|
-    samples = Array.new(SAMPLES) { run_compat!(implementation, load) }
-    summaries[load] = PressureBench.summarize(samples)
-    parity_samples[load][implementation] = samples.first
-    median = summaries[load]
-    puts(
+progress = report_only ? $stderr : $stdout
+impl_summaries = IMPLS.to_h do |implementation|
+  summaries = samples_by_load.to_h do |load, by_impl|
+    median = PressureBench.summarize(by_impl.fetch(implementation))
+    progress.puts(
       "impl=#{implementation} load=#{load} wall_ms=#{median['wall_ms']['median']} " \
       "cpu_ms=#{median['cpu_ms']['median']} " \
       "peak_rss_bytes=#{median['peak_rss_bytes']['median']} " \
       "resolve_p95_us=#{median['resolve_p95_us']['median']} " \
       "network=not_in_scope n=#{SAMPLES}"
     )
+    [load, median]
   end
-  impl_summaries[implementation] = summaries
+  [implementation, summaries]
 end
-
-PressureBench.assert_digest_parity!(parity_samples) if IMPLS.length > 1
 
 ship = include_ship ? run_size_check! : nil
 previous = File.file?(CEILINGS_PATH) ? JSON.parse(File.read(CEILINGS_PATH)) : nil
@@ -139,7 +159,7 @@ proposed = propose ? PressureBench.propose_multi(impl_summaries, headroom: HEADR
 if write
   abort("--write requires --propose") unless proposed
   File.write(CEILINGS_PATH, JSON.pretty_generate(proposed) + "\n")
-  puts "wrote #{CEILINGS_PATH}"
+  progress.puts "wrote #{CEILINGS_PATH}"
 end
 
 failures = []
@@ -167,6 +187,9 @@ report = {
   "implementations" => IMPLS,
   "loads" => LOADS,
   "samples_per_load" => SAMPLES,
+  "benchmark_iterations" => ITERATIONS,
+  "benchmark_warmup" => WARMUP,
+  "output_sha256_by_load" => samples_by_load.transform_values { |by_impl| by_impl.values.first.first.fetch("output_sha256") },
   "headroom" => HEADROOM,
   "network" => "not_in_scope",
   "summaries" => impl_summaries.transform_values { |summaries| summaries.transform_keys(&:to_s) },

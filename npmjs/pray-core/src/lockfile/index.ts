@@ -118,6 +118,9 @@ export function buildLockfile(input: {
         ? { signer_fingerprint: packageEntry.signerFingerprint }
         : {}),
       ...(packageEntry.upstream ? { upstream: packageEntry.upstream } : {}),
+      ...(packageEntry.gitUpstream
+        ? { git_upstream: packageEntry.gitUpstream }
+        : {}),
     })),
     target: input.manifestTargets.map((target) => ({
       name: target.name,

@@ -16,6 +16,7 @@ module Pray
         "manifest_hash = #{format_string(lockfile.manifest_hash)}"
       ]
       lines << "environment = #{format_string(lockfile.environment)}" if lockfile.environment
+      append_empty_fork_collections(lines, lockfile)
       lines << ""
 
       lockfile.source.each { |entry| append_section(lines, format_source(entry)) }
@@ -26,6 +27,14 @@ module Pray
 
       lines.pop while lines.last == ""
       "#{lines.join("\n")}\n"
+    end
+
+    def append_empty_fork_collections(lines, lockfile)
+      return unless lockfile.package.any?(&:git_upstream)
+
+      %i[source target managed_span].each do |field|
+        lines << "#{field} = []" if lockfile.public_send(field).empty?
+      end
     end
 
     def append_section(lines, section_lines)
@@ -66,6 +75,10 @@ module Pray
       lines << "exports = #{format_string_array(entry.exports)}"
       lines << "dependencies = #{format_string_array(entry.dependencies)}"
       lines << "signer_fingerprint = #{format_string(entry.signer_fingerprint)}" if entry.signer_fingerprint
+      if entry.git_upstream
+        lines.concat(["", "[package.git_upstream]"])
+        append_scalars(lines, entry.git_upstream.to_h.transform_keys(&:to_s).to_a)
+      end
       if entry.upstream
         lines << ""
         lines << "[package.upstream]"

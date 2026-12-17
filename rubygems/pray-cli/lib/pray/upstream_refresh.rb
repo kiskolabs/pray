@@ -96,11 +96,11 @@ module Pray
       old_content = content_file_bytes(old_package.root, old_package.spec)
       new_content = content_file_bytes(new_package.root, new_package.spec)
       local_content = content_file_bytes(package.root, package.spec)
-      merged, conflicts = try_merge_content_files(old_content, new_content, local_content)
+      merged, conflicts = merge_file_trees(old_content, new_content, local_content)
       unless conflicts.empty?
         raise Error.resolution(
           merge_conflict_message(
-            package.declaration.name, old_upstream.name, old_upstream.version, new_upstream.version, conflicts
+            package.declaration.name, old_upstream.name, old_upstream.version, new_upstream.version, conflicts.map(&:describe)
           )
         )
       end

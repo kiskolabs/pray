@@ -1,0 +1,4 @@
+prayfile "1"
+compose "AGENTS.md" do
+  pray "sample/fork", path: "fork"
+end

@@ -11,12 +11,12 @@ use crate::project_paths::{
 };
 use pray_core::lockfile::{read_lockfile, write_lockfile_if_changed};
 use pray_core::render::{
-    layout_rendered_targets_with_previous_lockfile, render_project,
-    write_rendered_targets_with_previous_lockfile,
+    layout_rendered_targets_with_previous_lockfile, provisioned_destination_statuses,
+    render_project, write_rendered_targets_with_previous_lockfile, ProvisionedDestinationStatus,
 };
 use pray_core::resolve::ResolvedProject;
 use pray_core::resolve_context::ResolveOptions;
-use pray_core::PrayResult;
+use pray_core::{PrayError, PrayResult};
 
 pub(crate) fn install_command(
     locked: bool,
@@ -69,26 +69,38 @@ pub(crate) fn materialize_command(
         )? {
             project = resolve_project_for_materialization(&resolve_options, locked, frozen)?;
         }
+        pray_core::resolve::apply_git_fork_changes(&project)?;
     }
     let rendered = render_project(&project)?;
     let lockfile_path = lockfile_path();
-    if locked {
-        let lockfile = ensure_existing_lockfile(&lockfile_path)?;
-        ensure_lockfile_current(&project, &rendered, &lockfile)?;
-        if frozen {
-            ensure_rendered_outputs_current(&project, &rendered, Some(&lockfile))?;
-            return Ok(None);
-        }
-        write_rendered_targets_with_previous_lockfile(&project, &rendered, Some(&lockfile))?;
-        return Ok(None);
-    }
-
-    let previous_lockfile = read_lockfile(&lockfile_path).ok();
+    let previous_lockfile = if locked {
+        Some(ensure_existing_lockfile(&lockfile_path)?)
+    } else {
+        read_lockfile(&lockfile_path).ok()
+    };
     let laid_out = layout_rendered_targets_with_previous_lockfile(
         &project,
         &rendered,
         previous_lockfile.as_ref(),
     )?;
+    if let Some(lockfile) = previous_lockfile.as_ref().filter(|_| locked) {
+        ensure_lockfile_current(&project, &laid_out, lockfile)?;
+        if frozen {
+            ensure_rendered_outputs_current(&project, &laid_out)?;
+            for (file, status) in provisioned_destination_statuses(&project, Some(lockfile))? {
+                if status != ProvisionedDestinationStatus::Unchanged {
+                    return Err(PrayError::Render(format!(
+                        "Provisioned file `{}` is missing or stale. Run `pray plan` to inspect the change.",
+                        file.path.display()
+                    )));
+                }
+            }
+        } else {
+            write_rendered_targets_with_previous_lockfile(&project, &rendered, Some(lockfile))?;
+        }
+        return Ok(None);
+    }
+
     let lockfile = build_lockfile(&project, &laid_out)?;
     let preview = if report_mode.is_some() {
         Some(build_materialization_preview(

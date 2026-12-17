@@ -3,7 +3,8 @@ use crate::config::load_user_config;
 use crate::lockfile::Lockfile;
 use crate::package_spec_render::{fork_spec_after_refresh, render_package_spec};
 use crate::package_upstream::{
-    is_clean_replica, try_merge_content_files, upstream_merge_conflict_message, LockedUpstream,
+    is_clean_replica, merge_file_trees, upstream_merge_conflict_message, ContentConflict,
+    LockedUpstream,
 };
 use crate::paths::find_prayspec_file;
 use crate::resolve_context::ResolveOptions;
@@ -125,15 +126,18 @@ fn apply_one_path_upstream(
     )?;
     let old_content = content_file_bytes(&old_package.root, &old_package.spec)?;
     let new_content = content_file_bytes(&new_package.root, &new_package.spec)?;
-    let merged = match try_merge_content_files(&old_content, &new_content, &local_content) {
+    let merged = match merge_file_trees(&old_content, &new_content, &local_content) {
         Ok(merged) => merged,
-        Err(paths) => {
+        Err(conflicts) => {
             return Err(PrayError::Resolution(upstream_merge_conflict_message(
                 &package.declaration.name,
                 &old_upstream.name,
                 &old_upstream.version,
                 &new_upstream.version,
-                &paths,
+                &conflicts
+                    .iter()
+                    .map(ContentConflict::describe)
+                    .collect::<Vec<_>>(),
             )));
         }
     };

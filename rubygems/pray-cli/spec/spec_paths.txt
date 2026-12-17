@@ -1,6 +1,7 @@
 spec/pray/apply_report_spec.rb
 spec/pray/archive_spec.rb
 spec/pray/clean_spec.rb
+spec/pray/cli_global_flags_spec.rb
 spec/pray/cli_help_spec.rb
 spec/pray/cli_helpers_spec.rb
 spec/pray/cli_parse_spec.rb
@@ -18,11 +19,13 @@ spec/pray/environment_spec.rb
 spec/pray/format_manifest_spec.rb
 spec/pray/git_clone_spec.rb
 spec/pray/git_distribution_spec.rb
+spec/pray/git_fork_spec.rb
 spec/pray/git_host_environment_spec.rb
 spec/pray/git_materialize_recovery_spec.rb
 spec/pray/git_pinned_fetch_spec.rb
 spec/pray/git_refresh_spec.rb
 spec/pray/git_sources_spec.rb
+spec/pray/git_trust_import_spec.rb
 spec/pray/host_package_sources_spec.rb
 spec/pray/http_body_spec.rb
 spec/pray/install_git_global_cache_spec.rb

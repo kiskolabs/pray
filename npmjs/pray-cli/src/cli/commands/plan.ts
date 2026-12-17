@@ -21,6 +21,7 @@ export async function runPlanCommand(argumentsList: string[]): Promise<void> {
     ? await resolveCurrentProject({
         ...defaultResolveOptions(),
         refreshSourceRevisions: true,
+        refreshGitUpstreams: true,
         ignoreLockedVersions: true,
       })
     : await resolveCurrentProjectWithGitRefreshFallback(
@@ -61,6 +62,14 @@ export async function runPlanCommand(argumentsList: string[]): Promise<void> {
     const previousPackage = previous.package.find(
       (entry) => entry.name === packageEntry.name,
     );
+    if (
+      packageEntry.git_upstream &&
+      packageEntry.git_upstream.commit !== previousPackage?.git_upstream?.commit
+    ) {
+      process.stdout.write(
+        `would update Git upstream for ${packageEntry.name} ${previousPackage?.git_upstream?.commit ?? "none"} -> ${packageEntry.git_upstream.commit}\n`,
+      );
+    }
     if (previousPackage && previousPackage.version !== packageEntry.version) {
       process.stdout.write(
         `would update ${packageEntry.name} ${previousPackage.version} -> ${packageEntry.version}\n`,

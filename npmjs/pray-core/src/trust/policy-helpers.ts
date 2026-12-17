@@ -4,6 +4,19 @@ export function normalizeKey(value: string): string {
   return value.trim().toUpperCase();
 }
 
+export function effectiveRule(policy: TrustPolicy, source: string): TrustRule {
+  let selected = policy.default;
+  let length = 0;
+  for (const rule of policy.rules) {
+    const prefix = rule.match_prefix;
+    if (prefix && prefix.length > length && source.startsWith(prefix)) {
+      selected = rule;
+      length = prefix.length;
+    }
+  }
+  return selected;
+}
+
 export function mutableRuleForMatchPrefix(
   policy: TrustPolicy,
   matchPrefix: string,

@@ -8,6 +8,7 @@ import { initDistributionRoot } from "pray-core/publish/index.js";
 import { maybeDeclarePublishRemote } from "pray-core/publish/remote-init.js";
 import { ensureRenderedTargetsCurrent } from "pray-core/render/check.js";
 import { renderProject } from "pray-core/render/project.js";
+import { ensureGitForksImported } from "pray-core/resolve/git-fork-project.js";
 import { renderDependencyTree } from "pray-core/tree/index.js";
 import { runTrustCommand } from "pray-core/trust/index.js";
 import {
@@ -29,6 +30,7 @@ import { runAdd, runRemove, runUnlock } from "./commands/packages.js";
 import { runPlanCommand } from "./commands/plan.js";
 import { runSearch } from "./commands/search.js";
 import { runUpdateCommand } from "./commands/update.js";
+import { runUpstream } from "./commands/upstream.js";
 import { runFormat, runPackage } from "./commands/workspace.js";
 import { conciseHelpText } from "./help.js";
 import {
@@ -100,6 +102,9 @@ export async function dispatchCommand(
     case "update":
       await runUpdateCommand(rest);
       return 0;
+    case "upstream":
+      runUpstream(rest);
+      return 0;
     case "unlock":
       await runUnlock(rest[0]);
       return 0;
@@ -109,11 +114,13 @@ export async function dispatchCommand(
         "--frozen",
         "--locked",
         "--offline",
+        ...(command === "install" ? ["--strict"] : []),
       ]);
       await materializeProject({
         frozen: rest.includes("--frozen"),
         locked: rest.includes("--locked"),
         offline: rest.includes("--offline"),
+        strict: rest.includes("--strict"),
       });
       return 0;
     case "plan":
@@ -123,6 +130,7 @@ export async function dispatchCommand(
       rejectUnknownArguments(command, rest, ["--check"]);
       if (rest.includes("--check")) {
         const project = await resolveCurrentProject();
+        ensureGitForksImported(project);
         const previous = existsSync(lockfilePath())
           ? readLockfile(lockfilePath())
           : undefined;
@@ -130,12 +138,13 @@ export async function dispatchCommand(
         process.stdout.write("render check: ok\n");
         return 0;
       }
-      await materializeProject();
+      await materializeProject({ requireImportedGitForks: true });
       return 0;
     case "verify": {
       rejectUnknownArguments(command, rest, ["--strict"]);
       const project = await resolveCurrentProject();
       const lockfile = readLockfile(lockfilePath());
+      ensureGitForksImported(project);
       verifyProject(project, lockfile, rest.includes("--strict"));
       process.stdout.write("verify: ok\n");
       return 0;

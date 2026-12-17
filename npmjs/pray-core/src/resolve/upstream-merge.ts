@@ -1,5 +1,6 @@
 import { extname } from "node:path";
 import { PrayError } from "../errors.js";
+import { mergeText } from "./upstream-text-merge.js";
 
 export function isIdentityPath(path: string): boolean {
   return extname(path) === ".prayspec";
@@ -25,11 +26,31 @@ export function isCleanReplica(
   return true;
 }
 
+interface ContentConflict {
+  path: string;
+  detail?: string;
+}
+
+export function describeContentConflict(conflict: ContentConflict): string {
+  return conflict.detail
+    ? `${conflict.path} (${conflict.detail})`
+    : conflict.path;
+}
+
 export function tryMergeContentFiles(
   oldContent: Map<string, Buffer>,
   newContent: Map<string, Buffer>,
   localContent: Map<string, Buffer>,
 ): Map<string, Buffer> | string[] {
+  const result = mergeFileTrees(oldContent, newContent, localContent);
+  return Array.isArray(result) ? result.map(({ path }) => path) : result;
+}
+
+export function mergeFileTrees(
+  oldContent: Map<string, Buffer>,
+  newContent: Map<string, Buffer>,
+  localContent: Map<string, Buffer>,
+): Map<string, Buffer> | ContentConflict[] {
   if (isCleanReplica(oldContent, localContent)) {
     return new Map(newContent);
   }
@@ -39,65 +60,36 @@ export function tryMergeContentFiles(
     ...localContent.keys(),
   ]);
   const merged = new Map<string, Buffer>();
-  const conflicts: string[] = [];
+  const conflicts: ContentConflict[] = [];
   for (const path of [...paths].sort()) {
-    const oldBytes = oldContent.get(path);
-    const newBytes = newContent.get(path);
-    const localBytes = localContent.get(path);
-    if (
-      newBytes !== undefined &&
-      localBytes !== undefined &&
-      localBytes.equals(newBytes)
-    ) {
-      merged.set(path, newBytes);
-    } else if (
-      oldBytes !== undefined &&
-      newBytes !== undefined &&
-      localBytes !== undefined &&
-      localBytes.equals(oldBytes)
-    ) {
-      merged.set(path, newBytes);
-    } else if (
-      oldBytes !== undefined &&
-      newBytes !== undefined &&
-      localBytes !== undefined &&
-      oldBytes.equals(newBytes)
-    ) {
-      merged.set(path, localBytes);
-    } else if (
-      oldBytes !== undefined &&
-      newBytes === undefined &&
-      localBytes !== undefined &&
-      localBytes.equals(oldBytes)
-    ) {
-    } else if (
-      oldBytes !== undefined &&
-      newBytes !== undefined &&
-      localBytes === undefined &&
-      oldBytes.equals(newBytes)
-    ) {
-    } else if (
-      oldBytes === undefined &&
-      newBytes !== undefined &&
-      localBytes === undefined
-    ) {
-      merged.set(path, newBytes);
-    } else if (
-      oldBytes === undefined &&
-      newBytes === undefined &&
-      localBytes !== undefined
-    ) {
-      merged.set(path, localBytes);
-    } else if (
-      oldBytes !== undefined &&
-      newBytes === undefined &&
-      localBytes === undefined
-    ) {
+    const old = oldContent.get(path);
+    const upstream = newContent.get(path);
+    const local = localContent.get(path);
+    if (sameBytes(local, upstream) || sameBytes(local, old)) {
+      if (upstream) merged.set(path, upstream);
+    } else if (sameBytes(old, upstream)) {
+      if (local) merged.set(path, local);
     } else {
-      conflicts.push(path);
+      const result =
+        old && upstream && local ? mergeText(old, upstream, local) : undefined;
+      if (Buffer.isBuffer(result)) {
+        merged.set(path, result);
+      } else {
+        conflicts.push(result ? { path, detail: result } : { path });
+      }
     }
   }
   return conflicts.length === 0 ? merged : conflicts;
+}
+
+function sameBytes(
+  first: Buffer | undefined,
+  second: Buffer | undefined,
+): boolean {
+  return (
+    first === second ||
+    (first !== undefined && second !== undefined && first.equals(second))
+  );
 }
 
 export function mergeContentFiles(
@@ -105,11 +97,13 @@ export function mergeContentFiles(
   newContent: Map<string, Buffer>,
   localContent: Map<string, Buffer>,
 ): Map<string, Buffer> {
-  const merged = tryMergeContentFiles(oldContent, newContent, localContent);
+  const merged = mergeFileTrees(oldContent, newContent, localContent);
   if (merged instanceof Map) {
     return merged;
   }
-  throw PrayError.resolution(`upstream merge conflict in ${merged.join(", ")}`);
+  throw PrayError.resolution(
+    `upstream merge conflict in ${merged.map(describeContentConflict).join(", ")}`,
+  );
 }
 
 export function upstreamMergeConflictMessage(

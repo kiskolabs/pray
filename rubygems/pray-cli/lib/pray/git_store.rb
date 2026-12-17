@@ -28,7 +28,15 @@ module Pray
           return [db, pinned_revision]
         end
 
-        [db, git_head_revision(db)]
+        revision = begin
+          git_head_revision(db)
+        rescue Error
+          raise if offline || refresh
+
+          fetch_origin_tip(db, clone_url)
+          git_head_revision(db)
+        end
+        [db, revision]
       end
     end
 
@@ -123,7 +131,22 @@ module Pray
       age = lock_age_seconds(lock_directory)
       return if age < STALE_LOCK_SECONDS
 
+      owner = File.join(lock_directory, "owner")
+      pid = File.file?(owner) ? File.read(owner).lines.first.to_i : 0
+      return if pid.positive? && git_cache_owner_alive?(pid)
+
       FileUtils.rm_rf(lock_directory)
+    rescue Errno::ENOENT
+      nil
+    end
+
+    def git_cache_owner_alive?(pid)
+      Process.kill(0, pid)
+      true
+    rescue Errno::EPERM
+      true
+    rescue Errno::ESRCH
+      false
     end
 
     def lock_age_seconds(lock_directory)
@@ -136,7 +159,7 @@ module Pray
     rescue Errno::ENOENT
       0
     end
-    private_class_method :write_lock_owner!, :clear_stale_lock!, :lock_age_seconds
+    private_class_method :write_lock_owner!, :clear_stale_lock!, :lock_age_seconds, :git_cache_owner_alive?
 
     def ensure_revision_in_db(db, clone_url, revision, allow_fetch)
       return if GitRun.try_run_git(db, "cat-file", "-e", revision)

@@ -18,6 +18,10 @@ import {
   defaultResolveOptions,
   type ResolveOptions,
 } from "pray-core/resolve/context.js";
+import {
+  applyGitForkChanges,
+  remoteGitForkLines,
+} from "pray-core/resolve/git-fork-project.js";
 import type { ResolvedProject } from "pray-core/resolve/types.js";
 import { applyPathUpstreamRefreshes } from "pray-core/resolve/upstream-refresh.js";
 import { writeProjectFile } from "pray-core/transaction/index.js";
@@ -33,6 +37,7 @@ import {
 export async function previewRemoteUpdates(
   selectedPackage: string | undefined,
   json: boolean,
+  checkAvailability = false,
 ): Promise<void> {
   if (json) {
     throw PrayError.unsupported("--json is not supported with --dry-run");
@@ -41,9 +46,8 @@ export async function previewRemoteUpdates(
     ? readLockfile(lockfilePath())
     : undefined;
   const project = await resolveCurrentProject({
-    ...defaultResolveOptions(),
-    refreshSourceRevisions: true,
-    ignoreLockedVersions: true,
+    ...updateResolveOptions(selectedPackage),
+    refreshGitUpstreams: !checkAvailability,
   });
   const rendered = renderProject(project);
   const updated = buildLockfile({
@@ -58,6 +62,8 @@ export async function previewRemoteUpdates(
     project,
     previousLockfile: previous,
   });
+  const gitLines = checkAvailability ? remoteGitForkLines(project) : [];
+  for (const line of gitLines) printlnStdout(line);
   if (
     printUpdateSummary(
       previous,
@@ -70,7 +76,10 @@ export async function previewRemoteUpdates(
     printConstraintBlockedPackages(project, "Remote update preview", false);
     return;
   }
-  if (printConstraintBlockedPackages(project, "Outdated packages", true)) {
+  if (
+    printConstraintBlockedPackages(project, "Outdated packages", true) ||
+    gitLines.length > 0
+  ) {
     return;
   }
   printlnStdout("Outdated packages");
@@ -83,6 +92,7 @@ export function updateResolveOptions(
   return {
     ...defaultResolveOptions(),
     refreshSourceRevisions: true,
+    refreshGitUpstreams: true,
     ignoreLockedVersions: packageName === undefined,
     unlockedPackages: packageName ? new Set([packageName]) : new Set<string>(),
   };
@@ -176,6 +186,7 @@ export async function writeUpdate(
       process.stdout.write(`${file.path}: ${status}\n`);
     return;
   }
+  applyGitForkChanges(project);
   writeRenderedTargets(project, rendered, previous);
   if (manifestUpdate !== undefined)
     writeProjectFile(project.manifestPath, manifestUpdate);

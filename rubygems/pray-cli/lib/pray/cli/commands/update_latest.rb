@@ -11,6 +11,7 @@ module Pray
         offline: offline,
         refresh: true,
         refresh_source_revisions: true,
+        refresh_git_upstreams: dry_run,
         ignore_locked_versions: package.nil?,
         unlocked_packages: unlocked
       )
@@ -71,6 +72,7 @@ module Pray
           frozen: false,
           offline: offline,
           refresh: true,
+          refresh_git_upstreams: true,
           ignore_locked_versions: package.nil?,
           unlocked_packages: unlocked
         }

@@ -7,6 +7,7 @@ export interface UpdatePackageEntry {
   name: string;
   from_version?: string;
   to_version: string;
+  git_upstream_changed?: boolean;
 }
 
 export interface UpdateSummaryReport {
@@ -54,15 +55,26 @@ export function buildUpdateSummary(
       });
       continue;
     }
-    if (previousPackage.version === packageEntry.version) {
+    const gitChanged =
+      previousPackage.git_upstream?.commit !==
+      packageEntry.git_upstream?.commit;
+    if (gitChanged) {
+      lines.push(
+        `Updated Git upstream for ${packageEntry.name} ${previousPackage.git_upstream?.commit ?? "none"} -> ${packageEntry.git_upstream?.commit ?? "none"}`,
+      );
+    }
+    if (previousPackage.version === packageEntry.version && !gitChanged) {
       continue;
     }
-    lines.push(
-      `Updated package ${packageEntry.name} ${previousPackage.version} -> ${packageEntry.version}`,
-    );
+    if (previousPackage.version !== packageEntry.version) {
+      lines.push(
+        `Updated package ${packageEntry.name} ${previousPackage.version} -> ${packageEntry.version}`,
+      );
+    }
     updatedPackages.push({
       name: packageEntry.name,
       from_version: previousPackage.version,
+      ...(gitChanged ? { git_upstream_changed: true } : {}),
       to_version: packageEntry.version,
     });
   }

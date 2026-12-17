@@ -82,7 +82,10 @@ pub(crate) fn build_update_summary(
         let version_changed = previous_package.version != package.version;
         let artifact_changed = previous_package.artifact_hash != package.artifact_hash;
         let tree_changed = previous_package.tree_hash != package.tree_hash;
-        if !version_changed && !artifact_changed && !tree_changed {
+        let git_upstream_changed = previous_package.git_upstream != package.git_upstream;
+        let content_changed = git_upstream_changed
+            || (package.git_upstream.is_none() && (artifact_changed || tree_changed));
+        if !version_changed && !content_changed {
             continue;
         }
 
@@ -112,6 +115,8 @@ pub(crate) fn build_update_summary(
                 "Updated package {} {} -> {}",
                 package.name, previous_package.version, package.version
             ));
+        } else if git_upstream_changed {
+            lines.push(format!("Updated Git upstream for {}", package.name));
         } else {
             lines.push(format!(
                 "Refreshed package {} at {} (registry content changed)",
@@ -132,7 +137,7 @@ pub(crate) fn build_update_summary(
             ));
         }
         lines.push("  warnings: none".to_string());
-        structured_updates.push(serde_json::json!({
+        let mut summary = serde_json::json!({
             "name": package.name,
             "from_version": previous_package.version,
             "to_version": package.version,
@@ -144,7 +149,11 @@ pub(crate) fn build_update_summary(
             "rendered_files_affected": rendered_files,
             "dependent_packages_affected": dependents,
             "warnings": [],
-        }));
+        });
+        if git_upstream_changed {
+            summary["git_upstream_changed"] = true.into();
+        }
+        structured_updates.push(summary);
     }
 
     Ok(UpdateSummaryReport {

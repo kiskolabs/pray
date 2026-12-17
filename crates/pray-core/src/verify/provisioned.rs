@@ -1,6 +1,6 @@
 use super::VerificationFinding;
 use crate::hashing::sha256_prefixed;
-use crate::render::{expected_provisioned_bytes, planned_provisioned_files};
+use crate::render::planned_provisioned_files;
 use crate::resolve::{missing_local_embed_guidance, ResolvedProject};
 use crate::PrayResult;
 use std::fs;
@@ -42,7 +42,7 @@ pub(super) fn push_provisioned_and_local_findings(
             }
         }
         let destination_bytes = crate::render_file::read_regular_bytes(&absolute, &path_text)?;
-        let expected_bytes = expected_provisioned_bytes(&file.source, &project.manifest.symbols)?;
+        let expected_bytes = file.expected_bytes(project)?;
         let destination_hash = sha256_prefixed(&destination_bytes);
         if destination_hash != sha256_prefixed(&expected_bytes) {
             let recovery = if previous.get(path_text.as_str()).copied()

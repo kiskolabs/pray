@@ -2,7 +2,11 @@ import { readSync } from "node:fs";
 import { PrayError } from "../errors.js";
 import { envTruthy, noInputRequested } from "../terminal.js";
 import { repositorySigningKeys } from "./import-repo.js";
-import { appendMissingKeys, normalizeKey } from "./policy-helpers.js";
+import {
+  appendMissingKeys,
+  effectiveRule,
+  normalizeKey,
+} from "./policy-helpers.js";
 import { loadTrustPolicy, saveTrustPolicy } from "./store.js";
 import type { TrustPolicy, TrustRule } from "./types.js";
 
@@ -57,19 +61,6 @@ export function promptImportSigningKeys(
     target.allowed_signing_keys = result.list;
     saveTrustPolicy(latest);
   }
-}
-
-function effectiveRule(policy: TrustPolicy, source: string): TrustRule {
-  let selected = policy.default;
-  let length = 0;
-  for (const rule of policy.rules) {
-    const prefix = rule.match_prefix;
-    if (prefix && prefix.length > length && source.startsWith(prefix)) {
-      selected = rule;
-      length = prefix.length;
-    }
-  }
-  return selected;
 }
 
 function sourceRule(

@@ -101,6 +101,7 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
         "confess" => parse_confess_command(iter),
         "list" => Ok(Command::List),
         "outdated" => parse_outdated_command(iter),
+        "upstream" => crate::commands_upstream::parse_recover(iter),
         "explain" => parse_explain_command(iter),
         "vendor" => Ok(Command::Vendor),
         "clean" => parse_clean_command(iter),

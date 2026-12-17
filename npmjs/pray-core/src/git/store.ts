@@ -80,7 +80,13 @@ export function ensureGlobalGitDb(
       ensureRevisionInDb(db, cloneUrl, pinnedRevision, !offline);
       return { db, revision: pinnedRevision };
     }
-    return { db, revision: gitHeadRevision(db) };
+    try {
+      return { db, revision: gitHeadRevision(db) };
+    } catch (error) {
+      if (offline || refresh) throw error;
+      fetchOriginTip(db, cloneUrl);
+      return { db, revision: gitHeadRevision(db) };
+    }
   });
 }
 
@@ -108,7 +114,7 @@ function installBareClone(
   renameSync(staging, db);
 }
 
-function markGitCacheReady(globalCache: string): void {
+export function markGitCacheReady(globalCache: string): void {
   writeFileSync(join(globalCache, READY_MARKER), "1");
 }
 

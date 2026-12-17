@@ -13,7 +13,7 @@ module Pray
   ResolvedPackage = Struct.new(
     :declaration, :root, :spec, :tree_hash, :artifact_hash, :artifact,
     :selected_exports, :source_checksum, :export_bodies, :skill_files,
-    :signer_fingerprint, :registry_latest_version, :upstream
+    :signer_fingerprint, :registry_latest_version, :upstream, :git_upstream, :git_fork_changes
   )
 
   ResolvedLocalFile = Struct.new(
@@ -166,8 +166,10 @@ module Pray
       end
       spec.satisfy_constraint!(declaration.constraint)
 
+      previous = lockfile&.package&.find { |entry| entry.name == declaration.name }
+      fork = GitFork.resolve(declaration, spec, spec_path, spec_text, root, previous, options)
       selected_exports = select_exports(declaration, spec)
-      file_bytes = load_package_file_bytes(root, spec)
+      file_bytes = fork&.files || load_package_file_bytes(root, spec)
       tree_hash = PackageSpec.tree_hash_from_file_bytes(file_bytes)
       export_bodies = load_export_bodies(file_bytes, spec, selected_exports)
       skill_files = build_skill_file_index(spec)
@@ -185,6 +187,8 @@ module Pray
         skill_files: skill_files,
         signer_fingerprint: nil,
         registry_latest_version: registry_latest_version,
+        git_upstream: fork&.lock,
+        git_fork_changes: fork&.changes,
         upstream: Upstream.lock_path(
           project_root, sources, git_sources, host_sources, user_config, declaration, spec, lockfile, options
         )

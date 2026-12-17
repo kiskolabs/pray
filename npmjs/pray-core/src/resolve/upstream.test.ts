@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { PrayError } from "../errors.js";
 import { ensureLockedUpstreamMatches } from "./upstream.js";
@@ -12,6 +13,40 @@ import {
 } from "./upstream-merge.js";
 
 describe("package upstream", () => {
+  const fixtures = JSON.parse(
+    readFileSync(
+      new URL("../../../../fixtures/fork-line-merge.json", import.meta.url),
+      "utf8",
+    ),
+  ) as Array<
+    { label: string; base: string; upstream: string; local: string } & (
+      | { merged: string }
+      | { conflict: string }
+    )
+  >;
+  for (const fixture of fixtures) {
+    it(fixture.label, () => {
+      const tree = (content: string) =>
+        new Map([["SKILL.md", Buffer.from(content)]]);
+      const merge = () =>
+        mergeContentFiles(
+          tree(fixture.base),
+          tree(fixture.upstream),
+          tree(fixture.local),
+        );
+      if ("merged" in fixture) {
+        assert.deepEqual(merge(), tree(fixture.merged));
+      } else {
+        assert.throws(
+          merge,
+          (error: Error) =>
+            error.message.includes("SKILL.md") &&
+            error.message.includes(fixture.conflict),
+        );
+      }
+    });
+  }
+
   it("rejects content that no longer matches the locked upstream", () => {
     assert.throws(
       () =>

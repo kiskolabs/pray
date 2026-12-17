@@ -3,7 +3,9 @@ import type { Lockfile } from "../lockfile/types.js";
 
 export interface ResolveOptions {
   offline: boolean;
+  strict?: boolean;
   refreshSourceRevisions: boolean;
+  refreshGitUpstreams?: boolean;
   ignoreLockedVersions: boolean;
   unlockedPackages: Set<string>;
   environment?: string;

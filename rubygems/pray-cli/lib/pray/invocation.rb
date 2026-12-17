@@ -106,7 +106,7 @@ module Pray
     def top_level_command?(token)
       %w[
         manifest init prayer repo install add remove update unlock render plan apply verify drift
-        format fmt package publish login serve confess list outdated explain vendor clean tree sync trust
+        format fmt package publish login serve confess list outdated explain vendor clean tree sync trust upstream
         version -V --version -h --help help
       ].include?(token)
     end

@@ -1,4 +1,6 @@
-.PHONY: build clean install bench bench-compat bench-scaling pressure-bench size-check ruby-test loc-check rfc-ids audit audit-rust audit-ruby audit-npm \
+.PHONY: build clean install test test-rs test-rb test-ts ruby-test \
+	bench bench-compat bench-scaling pressure-bench size-check loc-check rfc-ids \
+	audit audit-rust audit-ruby audit-npm \
 	libyears libyears-rust libyears-ruby libyears-npm bump-homebrew bump-aur \
 	release-dry-run release-crates release-npm release-jsr release-rubygems release-distribution release-all \
 	release-github release-github-sync \
@@ -20,8 +22,20 @@ clean:
 install:
 	cargo install --path crates/pray-cli --locked --force
 
-ruby-test:
-	cd rubygems/pray-cli && bundle install && make test
+test: test-rs test-rb test-ts
+
+test-rs:
+	cargo test --workspace --locked
+
+test-rb:
+	$(MAKE) -C rubygems/pray-cli test
+
+test-ts:
+	npm --prefix npmjs/pray-core test
+	npm --prefix npmjs/pray-cli test
+
+# Alias kept for older scripts and muscle memory.
+ruby-test: test-rb
 
 # Soft warn at 150 LOC; hard fail above 300 unless ratcheted in scripts/loc-limits.allowlist.
 loc-check:

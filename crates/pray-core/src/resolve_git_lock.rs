@@ -32,8 +32,9 @@ pub(crate) fn acquire_git_cache_lock(db: &Path) -> PrayResult<GitCacheLock> {
     for _ in 0..LOCK_ATTEMPTS {
         match fs::create_dir(&lock_directory) {
             Ok(()) => {
-                write_lock_owner(&lock_directory)?;
-                return Ok(GitCacheLock { lock_directory });
+                let guard = GitCacheLock { lock_directory };
+                write_lock_owner(&guard.lock_directory)?;
+                return Ok(guard);
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                 if try_clear_stale_lock(&lock_directory) {
@@ -73,6 +74,14 @@ fn write_lock_owner(lock_directory: &Path) -> PrayResult<()> {
 fn try_clear_stale_lock(lock_directory: &Path) -> bool {
     let age_secs = lock_age_secs(lock_directory);
     if age_secs < STALE_LOCK_SECS {
+        return false;
+    }
+    #[cfg(unix)]
+    if std::fs::read_to_string(lock_directory.join("owner"))
+        .ok()
+        .and_then(|owner| owner.lines().next()?.parse::<u32>().ok())
+        .is_some_and(|pid| pid != 0 && crate::transaction::process_alive(pid))
+    {
         return false;
     }
     let _ = fs::remove_dir_all(lock_directory);
@@ -129,7 +138,19 @@ mod tests {
             .expect("clock")
             .as_secs()
             .saturating_sub(STALE_LOCK_SECS + 5);
-        fs::write(lock.join("owner"), format!("1\n{old}\n")).expect("owner");
+        #[cfg(unix)]
+        {
+            fs::write(
+                lock.join("owner"),
+                format!("{}\n{old}\n", std::process::id()),
+            )
+            .expect("live owner");
+            assert!(
+                !try_clear_stale_lock(&lock),
+                "a long-running Git transfer still owns the cache"
+            );
+        }
+        fs::write(lock.join("owner"), format!("{}\n{old}\n", i32::MAX)).expect("owner");
         assert!(try_clear_stale_lock(&lock));
         assert!(!lock.exists());
         let _guard = acquire_git_cache_lock(&db).expect("acquire");

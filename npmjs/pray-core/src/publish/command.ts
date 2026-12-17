@@ -7,6 +7,7 @@ import { parseManifest, readManifestText } from "../manifest/index.js";
 import type { ManifestPublishRemote } from "../manifest/types.js";
 import { printlnStdout } from "../output.js";
 import { requireReleaseVersion } from "../package-spec/index.js";
+import { loadPackageSigningKey } from "../registry/package-signing.js";
 import { resolveProject } from "../resolve/project.js";
 import type { ResolvedPackage, ResolvedProject } from "../resolve/types.js";
 import { publishToRoot, publishToServer } from "./index.js";
@@ -45,6 +46,7 @@ export async function runPublish(argumentsList: string[]): Promise<void> {
     printPublishPlan(project, dests);
     return;
   }
+  const signingKey = loadPackageSigningKey(cli.signingKey);
   let stats = emptyPublishStats();
   for (const dest of dests) {
     const packages = selectedPackages(project, dest.packages);
@@ -60,6 +62,7 @@ export async function runPublish(argumentsList: string[]): Promise<void> {
           undefined,
           dest.name,
           target,
+          signingKey,
         ),
       );
     }
@@ -73,6 +76,7 @@ export async function runPublish(argumentsList: string[]): Promise<void> {
           undefined,
           dest.name,
           target,
+          signingKey,
         ),
       );
     }
@@ -105,11 +109,12 @@ export function optionalPathRemoteRoot(
 
 function parsePublishCli(
   argumentsList: string[],
-): PublishCliDest & { dryRun: boolean } {
+): PublishCliDest & { dryRun: boolean; signingKey?: string } {
   const roots: string[] = [];
   const servers: string[] = [];
   const to: string[] = [];
   let dryRun = false;
+  let signingKey: string | undefined;
   for (let index = 0; index < argumentsList.length; index += 1) {
     const argument = argumentsList[index];
     if (argument === "--root") {
@@ -136,6 +141,10 @@ function parsePublishCli(
     } else if (argument === "--dry-run") {
       dryRun = true;
     } else if (argument === "--signing-key") {
+      signingKey = argumentsList[index + 1];
+      if (!signingKey || signingKey.startsWith("--")) {
+        throw PrayError.usage("publish requires a path after --signing-key");
+      }
       index += 1;
     } else if (argument?.startsWith("--")) {
       throw PrayError.usage(`unknown publish flag: ${argument}`);
@@ -143,7 +152,7 @@ function parsePublishCli(
       throw PrayError.usage(`unexpected publish argument: ${argument}`);
     }
   }
-  return { to, roots, servers, dryRun };
+  return { to, roots, servers, dryRun, signingKey };
 }
 
 function selectedPackages(

@@ -22,7 +22,8 @@ fn verify_reports_custom_implementation() {
     let stderr = String::from_utf8_lossy(&verify.stderr);
     assert!(stderr.contains("custom_implementation") || stderr.contains("verify error"));
     assert!(stderr.contains("sample/base::testing-basics"));
-    assert!(stderr.contains("pray install"));
+    assert!(stderr.contains("differs from the locked content"));
+    assert!(stderr.contains("Restore the managed block"));
 }
 
 #[test]
@@ -89,7 +90,10 @@ fn install_rejects_conflicting_managed_changes_when_conflict_policy_is_fail() {
 
     let install = run_pray(&repo, &["install"]);
     assert!(!install.status.success());
-    assert!(String::from_utf8_lossy(&install.stderr).contains("conflict"));
+    let stderr = String::from_utf8_lossy(&install.stderr);
+    assert!(stderr.contains("conflict"));
+    assert!(stderr.contains("Restore the managed block"));
+    assert!(!stderr.contains("rerun `pray install`"));
     let rendered = fs::read_to_string(&rendered_path).expect("rendered file exists");
     assert!(rendered.contains("Conflicting guidance"));
 }

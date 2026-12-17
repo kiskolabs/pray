@@ -60,7 +60,7 @@ fn acquire_path(directory: &Path, path: &Path, depth: usize) -> PrayResult<Guard
         }
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             let previous = read_owner(path)?;
-            if previous.host != host() || alive(previous.pid) {
+            if previous.host != host() || process_alive(previous.pid) {
                 return Err(failure(
                     "another pray command owns this project; retry after it finishes",
                 ));
@@ -124,13 +124,13 @@ pub(super) fn sync_directory(path: &Path) -> PrayResult<()> {
 }
 
 #[cfg(unix)]
-fn alive(pid: u32) -> bool {
+pub(crate) fn process_alive(pid: u32) -> bool {
     pid > i32::MAX as u32
         || unsafe { libc::kill(pid as i32, 0) } == 0
         || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
 }
 #[cfg(not(unix))]
-fn alive(_pid: u32) -> bool {
+pub(crate) fn process_alive(_pid: u32) -> bool {
     true
 }
 

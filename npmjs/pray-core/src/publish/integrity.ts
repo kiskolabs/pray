@@ -5,7 +5,7 @@ import { unpackPraypkg } from "../archive/praypkg.js";
 import type { RegistryDistributionSettings } from "../distribution.js";
 import { sha256Prefixed } from "../hashing.js";
 import { findPrayspecFile } from "../package-spec/index.js";
-import { registryArtifactSignature } from "../registry/index.js";
+import { verifyRegistrySignature } from "../registry/signature.js";
 import type { RegistryPackageVersion } from "../registry/types.js";
 import type { ResolvedPackage } from "../resolve/types.js";
 import { torrentDescriptorPresent } from "./torrent-manifest.js";
@@ -44,17 +44,19 @@ export function storedPublishMatches(
   packageEntry: ResolvedPackage,
   existing: RegistryPackageVersion,
 ): boolean {
-  if (existing.signer === undefined || existing.signature === undefined) {
+  if (existing.signature === undefined) {
     return false;
   }
-  return (
-    existing.signature ===
-    registryArtifactSignature(
+  try {
+    verifyRegistrySignature(
+      packageEntry.declaration.name,
+      existing,
       artifactBytes,
-      packageEntry.treeHash,
-      existing.signer,
-    )
-  );
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function storedPrayspecMatches(

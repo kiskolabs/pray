@@ -92,6 +92,7 @@ fn unlocked_packages_skip_locked_version_hints() {
             dependencies: vec![],
             signer_fingerprint: None,
             upstream: None,
+            git_upstream: None,
         }],
         ..Lockfile::default()
     };

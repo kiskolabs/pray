@@ -6,7 +6,7 @@ use super::lock::ensure_locked_upstream_matches;
 use super::resolution_context::UpstreamResolutionContext;
 use crate::config::load_user_config;
 use crate::lockfile::Lockfile;
-use crate::package_upstream::{try_merge_content_files, LockedUpstream};
+use crate::package_upstream::{merge_file_trees, ContentConflict, LockedUpstream};
 use crate::resolve_context::ResolveOptions;
 use crate::resolve_git_sources::prepare_git_sources;
 use crate::PrayResult;
@@ -18,6 +18,7 @@ pub struct PathUpstreamConflict {
     pub old_version: String,
     pub new_version: String,
     pub paths: Vec<String>,
+    pub details: Vec<String>,
 }
 
 pub fn plan_path_upstream_conflicts(
@@ -106,14 +107,18 @@ fn plan_one_path_upstream_conflict(
     )?;
     let old_content = content_file_bytes(&old_package.root, &old_package.spec)?;
     let new_content = content_file_bytes(&new_package.root, &new_package.spec)?;
-    match try_merge_content_files(&old_content, &new_content, &local_content) {
+    match merge_file_trees(&old_content, &new_content, &local_content) {
         Ok(_) => Ok(None),
-        Err(paths) => Ok(Some(PathUpstreamConflict {
+        Err(conflicts) => Ok(Some(PathUpstreamConflict {
             package_name: package.declaration.name.clone(),
             upstream_name: old_upstream.name.clone(),
             old_version: old_upstream.version.clone(),
             new_version: new_upstream.version.clone(),
-            paths,
+            details: conflicts.iter().map(ContentConflict::describe).collect(),
+            paths: conflicts
+                .into_iter()
+                .map(|conflict| conflict.path)
+                .collect(),
         })),
     }
 }

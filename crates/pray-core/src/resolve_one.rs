@@ -55,7 +55,7 @@ pub(in crate::resolve) fn resolve_package(
             )));
         }
     };
-    let spec = parse_package_spec(&spec_text)?;
+    let mut spec = parse_package_spec(&spec_text)?;
     if spec.name != declaration.name {
         return Err(PrayError::Resolution(format!(
             "package path {:?} declares {:?}, expected {:?}",
@@ -63,8 +63,21 @@ pub(in crate::resolve) fn resolve_package(
         )));
     }
     spec.satisfy_constraint(&declaration.constraint)?;
+    let (git_upstream, planned_files, git_upstream_changes) = super::git_fork::resolve_git_fork(
+        declaration,
+        &mut spec,
+        (&spec_path, &spec_text),
+        &root,
+        lockfile,
+        options,
+    )?
+    .map(|fork| (Some(fork.lock), fork.files, fork.changes))
+    .unwrap_or_default();
     let selected_exports = select_exports(declaration, &spec)?;
-    let file_bytes = load_package_file_bytes(&root, &spec)?;
+    let file_bytes = match planned_files {
+        Some(files) => files,
+        None => load_package_file_bytes(&root, &spec)?,
+    };
     let tree_hash = PackageSpec::tree_hash_from_file_bytes(&file_bytes)?;
     let export_bodies = load_export_bodies(&file_bytes, &spec, &selected_exports)?;
     let skill_files = build_skill_file_index(&spec);
@@ -100,5 +113,7 @@ pub(in crate::resolve) fn resolve_package(
         registry_latest_version,
         explicit: false,
         upstream,
+        git_upstream,
+        git_upstream_changes,
     })
 }

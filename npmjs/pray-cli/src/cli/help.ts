@@ -1,5 +1,5 @@
 const WORKFLOW_COMMANDS = [
-  "install [--locked|--frozen|--offline]  keep locked versions, re-embed listed locals",
+  "install [--locked|--frozen|--offline|--strict]  keep locked versions, re-embed listed locals",
   "plan [--remote]                        dry-run of install: dest after patch",
   "apply                                  apply the current plan",
   "verify [--strict]                      dest managed spans versus Prayfile.lock",
@@ -18,7 +18,7 @@ const PACKAGE_COMMANDS = [
 ];
 
 const DISTRIBUTION_COMMANDS = [
-  "publish [--root PATH|--server URL|--to NAME] [--dry-run]",
+  "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--signing-key PATH]",
   "login --server URL --email EMAIL",
   "serve [--root PATH | --to NAME] [--host HOST] [--port PORT] [--stdio]",
   "sync [--root PATH] [--peer URL ...]",
@@ -32,6 +32,7 @@ const TRUST_COMMANDS = [
 const INSPECT_COMMANDS = [
   "list                                   list declared packages",
   "search <query> [--source|--root|--url]  find packages in a distribution index",
+  "upstream recover <package> [--from PATH] restore a locked Git fork base",
   "outdated [--remote]                    show constraint vs resolved versions",
   "explain <package>                      show why a package was selected",
   "tree                                   print the dependency tree",
@@ -58,7 +59,7 @@ const GLOBAL_OPTIONS = [
 const COMMAND_HELP: Record<string, string> = {
   install:
     "keep locked package versions and re-embed listed local compose sources\n\n" +
-    "Usage: pray install [--locked|--frozen|--offline]\n\n" +
+    "Usage: pray install [--locked|--frozen|--offline|--strict]\n\n" +
     "Install renders dest and writes Prayfile.lock. Package versions stay at the lock.\n" +
     "Listed local compose files are re-embedded and their span checksums refresh.\n" +
     "A path package with spec.upstream copies upstream files when the path tree has no content yet.\n" +
@@ -66,7 +67,8 @@ const COMMAND_HELP: Record<string, string> = {
     "Use pray plan to preview a write.\n\n" +
     "--locked   require an existing lockfile\n" +
     "--frozen   fail if dest or lock would change\n" +
-    "--offline  use cache only",
+    "--offline  use cache only\n" +
+    "--strict   reject yanked package versions",
   verify:
     "compare dest managed spans versus Prayfile.lock\n\n" +
     "Usage: pray verify [--strict]\n\n" +
@@ -113,6 +115,7 @@ const COMMAND_HELP: Record<string, string> = {
     "preview what install or apply would write after patch\n\n" +
     "Usage: pray plan [--remote]\n\n" +
     "This is the dry-run of a write. It does not write dest or the lock.",
+  upstream: "Usage: pray upstream recover <package> [--from PATH]",
   outdated:
     "show constraint vs resolved versions\n\n" +
     "Usage: pray outdated [--remote]\n\n" +
@@ -138,10 +141,11 @@ const COMMAND_HELP: Record<string, string> = {
   init: "create a starter Prayfile\n\nUsage: pray init [--targets tool_a,tool_b]",
   publish:
     "upload path packages to a registry or local root\n\n" +
-    "Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run]\n\n" +
+    "Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--signing-key PATH]\n\n" +
     "Prayfile publish remotes supply dests when flags are omitted.\n" +
     "Live publish prints published or unchanged lines and a short count footer.\n" +
     "--dry-run prints the planned lines without writing.\n" +
+    "--signing-key PATH signs package releases with an Ed25519 key.\n" +
     "Global -q/--quiet suppresses this stdout; -v/--verbose adds artifact paths.",
   serve:
     "run a local registry server\n\n" +

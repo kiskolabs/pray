@@ -15,8 +15,10 @@ module Pray
       offline: false,
       refresh: false,
       ignore_locked_versions: false,
-      unlocked_packages: nil
+      unlocked_packages: nil,
+      refresh_git_upstreams: false
     )
+      locked ||= frozen
       context = Invocation.invocation_context
       manifest_path = File.expand_path(manifest_path || context.manifest_path)
       unless File.exist?(manifest_path)
@@ -28,6 +30,7 @@ module Pray
         offline: offline,
         refresh: refresh,
         refresh_source_revisions: refresh,
+        refresh_git_upstreams: refresh_git_upstreams,
         ignore_locked_versions: ignore_locked_versions,
         unlocked_packages: unlocked_packages ? Set.new(unlocked_packages) : Set.new,
         environment: context.environment
@@ -97,22 +100,16 @@ module Pray
               )
             end
           end
+          RenderDest.validate_destinations!(project, existing).each do |file, status|
+            next if status == :unchanged
+
+            raise Error.render("Provisioned file `#{file.path}` is missing or stale. Run `pray plan` to inspect the change.")
+          end
         end
         return
       end
 
-      if frozen
-        existing = previous_lockfile
-        if existing
-          rendered.each do |target|
-            output_path = File.join(project.project_root, target.path)
-            unless File.exist?(output_path)
-              raise Error.verify("Rendered file #{target.path} is missing under frozen mode")
-            end
-          end
-        end
-      end
-
+      GitFork.apply(project)
       Render.write_rendered_targets(project, rendered, previous_lockfile)
       Pray.write_lockfile_if_changed(lockfile_path, next_lockfile)
     end

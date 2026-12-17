@@ -49,6 +49,8 @@ pub struct ResolvedPackage {
     /// True when the package was declared in Prayfile; false for transitive dependencies.
     pub explicit: bool,
     pub upstream: Option<crate::package_upstream::LockedUpstream>,
+    pub git_upstream: Option<crate::git_upstream::LockedGitUpstream>,
+    pub(crate) git_upstream_changes: Option<git_fork::GitForkChanges>,
 }
 
 #[derive(Debug, Clone)]
@@ -139,9 +141,12 @@ pub(crate) use implied_source::implied_source_name;
 mod package_root;
 pub(crate) use package_root::{resolve_package_root, PackageRootResolution};
 
+#[path = "resolve_git_fork.rs"]
+mod git_fork;
 #[path = "resolve_upstream.rs"]
 pub mod resolve_upstream;
 pub use crate::resolve_git_materialize_confirm::confirm_git_source_revisions_materializable;
+pub use git_fork::{apply_git_fork_changes, ensure_git_forks_imported, recover_git_fork};
 pub use resolve_upstream::{
     apply_path_upstream_refreshes, path_fork_drift_lines, plan_path_upstream_conflicts,
     PathUpstreamConflict,

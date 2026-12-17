@@ -1,4 +1,5 @@
 import { PrayError } from "../errors.js";
+import { validateGitCommit } from "../package-spec/git-upstream.js";
 import {
   optionalString,
   requireBoolean,
@@ -8,6 +9,7 @@ import {
   requireStringArray,
 } from "../validation.js";
 import type {
+  LockedGitUpstream,
   LockedPackage,
   LockedTarget,
   Lockfile,
@@ -78,6 +80,9 @@ function parseLockedPackages(value: unknown): LockedPackage[] {
 function parseLockedPackage(value: unknown, index: number): LockedPackage {
   const context = `${CONTEXT}.package[${index}]`;
   const record = requireRecord(value, context);
+  if (record.upstream !== undefined && record.git_upstream !== undefined) {
+    throw PrayError.parse(CONTEXT, "conflicting package upstream declarations");
+  }
   return {
     name: requireString(record.name, "name", context),
     version: requireString(record.version, "version", context),
@@ -102,6 +107,33 @@ function parseLockedPackage(value: unknown, index: number): LockedPackage {
       context,
     ),
     upstream: parseLockedUpstream(record.upstream, context),
+    ...(record.git_upstream === undefined
+      ? {}
+      : {
+          git_upstream: parseLockedGitUpstream(
+            record.git_upstream,
+            `${context}.git_upstream`,
+          ),
+        }),
+  };
+}
+
+function parseLockedGitUpstream(
+  value: unknown,
+  context: string,
+): LockedGitUpstream {
+  const record = requireRecord(value, context);
+  const commit = requireString(record.commit, "commit", context);
+  validateGitCommit(commit);
+  const hash = requireString(record.tree_hash, "tree_hash", context);
+  if (hash.length !== 71 || !/^sha256:[0-9a-f]{64}$/.test(hash))
+    throw PrayError.parse(CONTEXT, "invalid Git upstream tree hash");
+  return {
+    url: requireString(record.url, "url", context),
+    path: requireString(record.path, "path", context),
+    into: requireString(record.into, "into", context),
+    commit,
+    tree_hash: hash,
   };
 }
 

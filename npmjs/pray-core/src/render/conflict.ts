@@ -53,7 +53,7 @@ export function rejectManagedSpanConflicts(
     }
     throw PrayError.render(
       `conflict: managed span \`${span.id}\` in \`${span.target}\` differs from lock and from fresh render (\`${span.package}::${span.export}\`).\n` +
-        "Move the destination aside and rerun `pray install`, or restore the managed block to the locked bytes.",
+        "Restore the managed block, or move the file aside to preserve your changes before regenerating it.",
     );
   }
 }

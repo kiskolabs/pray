@@ -1,0 +1,51 @@
+[
+  {
+    "label": "combines separate paragraphs",
+    "base": "Use the catalog.\n\nCheck the spelling.\n",
+    "upstream": "Use the catalog.\n\nCheck the syntax.\n",
+    "local": "Use the local catalog.\n\nCheck the spelling.\n",
+    "merged": "Use the local catalog.\n\nCheck the syntax.\n"
+  },
+  {
+    "label": "combines adjacent replacements and retains CRLF and incomplete last line",
+    "base": "\ufeffFirst\r\nSecond",
+    "upstream": "\ufeffFirst\r\nUpstream second",
+    "local": "\ufeffLocal first\r\nSecond",
+    "merged": "\ufeffLocal first\r\nUpstream second"
+  },
+  {
+    "label": "preserves Unicode line separators inside LF-delimited lines",
+    "base": "Alku\nVäli\u2028erotin\u2029merkki\nLoppu\n",
+    "upstream": "Alku\nVäli\u2028erotin\u2029merkki\nUusi loppu\n",
+    "local": "Oma alku\nVäli\u2028erotin\u2029merkki\nLoppu\n",
+    "merged": "Oma alku\nVäli\u2028erotin\u2029merkki\nUusi loppu\n"
+  },
+  {
+    "label": "combines an insertion at the start of a replacement",
+    "base": "First\nLast\n",
+    "upstream": "Upstream first\nLast\n",
+    "local": "Local header\nFirst\nLast\n",
+    "merged": "Local header\nUpstream first\nLast\n"
+  },
+  {
+    "label": "reports positions for overlapping changes",
+    "base": "First\nLast\n",
+    "upstream": "First\nUpstream last\n",
+    "local": "Local header\nFirst\nLocal last\n",
+    "conflict": "base lines 2, upstream lines 2, local lines 3"
+  },
+  {
+    "label": "reports conflicting insertions at the same position",
+    "base": "First\nLast\n",
+    "upstream": "First\nUpstream insertion\nLast\n",
+    "local": "First\nLocal insertion\nLast\n",
+    "conflict": "base lines before 2, upstream lines 2, local lines 2"
+  },
+  {
+    "label": "keeps whole-file conflict rules for binary content",
+    "base": "First\u0000\nLast\n",
+    "upstream": "First\u0000\nUpstream last\n",
+    "local": "Local first\u0000\nLast\n",
+    "conflict": ""
+  }
+]

@@ -62,6 +62,29 @@ pray "sample/rules", "~> 1.0", path: "packages/rules", file: "rules.txt"
   const outputs = ["AGENTS.md", "rules.txt", "Prayfile.lock"];
 
   for (const flag of ["--locked", "--frozen"]) {
+    it(`${flag} accepts the installed layout with local guidance and unmanaged text`, async () => {
+      setup();
+      writeFileSync(join(root, "local.md"), "Local guidance.\n");
+      const manifest = join(root, "Prayfile");
+      writeFileSync(
+        manifest,
+        readFileSync(manifest, "utf8").replace(
+          'compose "AGENTS.md" do\n',
+          'compose "AGENTS.md" do\n  pray "local.md"\n',
+        ),
+      );
+      await materializeProject();
+      const destination = join(root, "AGENTS.md");
+      writeFileSync(
+        destination,
+        `# Existing project notes\n${readFileSync(destination, "utf8")}`,
+      );
+      await materializeProject();
+      const lockfile = snapshot(["Prayfile.lock"]);
+      assert.equal(await runCli(["install", flag]), 0);
+      assert.deepEqual(snapshot(["Prayfile.lock"]), lockfile);
+    });
+
     it(`${flag} rejects a missing lock before creating outputs`, async () => {
       setup();
       assert.equal(await runCli(["install", flag]), 3);

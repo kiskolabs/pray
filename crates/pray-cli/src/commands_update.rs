@@ -110,6 +110,7 @@ fn update_command_with_manifest_constraints(
 fn update_resolve_options(package: Option<&str>) -> ResolveOptions {
     let mut options = ResolveOptions {
         refresh_source_revisions: true,
+        refresh_git_upstreams: true,
         ignore_locked_versions: package.is_none(),
         ..ResolveOptions::default()
     };
@@ -129,6 +130,9 @@ fn write_update(
     upstream_constraint_updates: Vec<serde_json::Value>,
 ) -> PrayResult<()> {
     let previous_lockfile = read_lockfile(&lockfile_path()).ok();
+    if !dry_run {
+        pray_core::resolve::apply_git_fork_changes(&project)?;
+    }
     let rendered = render_project(&project)?;
     let laid_out = layout_rendered_targets_with_previous_lockfile(
         &project,
@@ -197,6 +201,7 @@ pub(crate) fn unlock_command(package: String) -> PrayResult<()> {
     let mut options = ResolveOptions::default();
     options.unlocked_packages.insert(package.clone());
     let project = resolve_project_with_options(&manifest_path(), &options)?;
+    pray_core::resolve::ensure_git_forks_imported(&project)?;
     let rendered = render_project(&project)?;
     let laid_out = layout_rendered_targets_with_previous_lockfile(
         &project,
@@ -221,7 +226,10 @@ pub(crate) fn constraint_preview_options() -> ResolveOptions {
 }
 
 pub(crate) fn remote_preview_options() -> ResolveOptions {
-    constraint_preview_options()
+    ResolveOptions {
+        refresh_git_upstreams: true,
+        ..constraint_preview_options()
+    }
 }
 
 pub(crate) fn preview_remote_updates(selected_package: Option<&str>, json: bool) -> PrayResult<()> {
@@ -231,7 +239,10 @@ pub(crate) fn preview_remote_updates(selected_package: Option<&str>, json: bool)
         ));
     }
     let previous_lockfile = read_lockfile(&lockfile_path()).ok();
-    let options = remote_preview_options();
+    let options = match selected_package {
+        Some(name) => update_resolve_options(Some(name)),
+        None => remote_preview_options(),
+    };
     let project = resolve_project_with_options(&manifest_path(), &options)?;
     latest::report_path_upstream_would_conflicts(
         &project,

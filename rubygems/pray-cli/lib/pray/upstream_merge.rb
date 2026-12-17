@@ -1,7 +1,15 @@
 # frozen_string_literal: true
 
+require_relative "upstream_text_merge"
+
 module Pray
   module Upstream
+    ContentConflict = Struct.new(:path, :detail) do
+      def describe
+        detail ? "#{path} (#{detail})" : path
+      end
+    end
+
     module_function
 
     def identity_path?(path)
@@ -17,54 +25,38 @@ module Pray
     end
 
     def try_merge_content_files(old_content, new_content, local_content)
+      merged, conflicts = merge_file_trees(old_content, new_content, local_content)
+      [merged, conflicts.map(&:path)]
+    end
+
+    def merge_file_trees(old_content, new_content, local_content)
       return [new_content.dup, []] if clean_replica?(old_content, local_content)
 
       merged = {}
       conflicts = []
       (old_content.keys + new_content.keys + local_content.keys).uniq.sort.each do |path|
-        result = merge_one_content_path(old_content[path], new_content[path], local_content[path])
-        if result == :conflict
-          conflicts << path
-        elsif result != :omit
-          merged[path] = result
+        old, new, local = old_content[path], new_content[path], local_content[path]
+        if local == new || local == old
+          merged[path] = new if new
+        elsif old == new
+          merged[path] = local if local
+        else
+          bytes, detail = UpstreamTextMerge.merge(old, new, local) if old && new && local
+          if bytes
+            merged[path] = bytes
+          else
+            conflicts << ContentConflict.new(path, detail)
+          end
         end
       end
       [merged, conflicts]
     end
 
-    def merge_one_content_path(old, new, local)
-      case [old.nil?, new.nil?, local.nil?]
-      when [false, false, false]
-        merge_all_present(old, new, local)
-      when [false, true, false]
-        (local == old) ? :omit : :conflict
-      when [false, false, true]
-        (old == new) ? :omit : :conflict
-      when [true, false, true]
-        new
-      when [true, true, false]
-        local
-      when [true, false, false]
-        (local == new) ? new : :conflict
-      when [false, true, true]
-        :omit
-      else
-        :conflict
-      end
-    end
-
-    def merge_all_present(old, new, local)
-      return new if local == new || local == old
-      return local if old == new
-
-      :conflict
-    end
-
     def merge_content_files(old_content, new_content, local_content)
-      merged, conflicts = try_merge_content_files(old_content, new_content, local_content)
+      merged, conflicts = merge_file_trees(old_content, new_content, local_content)
       return merged if conflicts.empty?
 
-      raise Error.resolution("upstream merge conflict in #{conflicts.join(", ")}")
+      raise Error.resolution("upstream merge conflict in #{conflicts.map(&:describe).join(", ")}")
     end
 
     def merge_conflict_message(fork, upstream_name, old_version, new_version, paths)
@@ -105,6 +97,5 @@ module Pray
         "#{fork} #{path} missing from fork"
       end
     end
-    private_class_method :merge_one_content_path, :merge_all_present
   end
 end

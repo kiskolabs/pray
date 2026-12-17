@@ -34,6 +34,7 @@ export function provisionedLockRecords(
     const expected = expectedProvisionedBytes(
       file.source,
       project.manifest.symbols ?? {},
+      file.bytes,
     );
     return {
       path: file.path.replaceAll("\\", "/"),
@@ -74,6 +75,7 @@ export function provisionedDestinationStatus(
   const expected = expectedProvisionedBytes(
     file.source,
     project.manifest.symbols ?? {},
+    file.bytes,
   );
   return classifyDestination(
     resolve(project.projectRoot, file.path),
@@ -139,6 +141,7 @@ function writeLeaf(
   const expected = expectedProvisionedBytes(
     file.source,
     project.manifest.symbols ?? {},
+    file.bytes,
   );
   const record = previous.get(file.path.replaceAll("\\", "/"));
   const status = classifyDestination(destination, file.path, expected, record);

@@ -11,7 +11,8 @@ import type { ResolvedPackage, ResolvedProject } from "./types.js";
 import { ensureLockedUpstreamMatches } from "./upstream.js";
 import { contentFileBytes, localContentForRefresh } from "./upstream-io.js";
 import {
-  tryMergeContentFiles,
+  describeContentConflict,
+  mergeFileTrees,
   upstreamMergeConflictMessage,
 } from "./upstream-merge.js";
 
@@ -21,6 +22,7 @@ export type PathUpstreamConflict = {
   oldVersion: string;
   newVersion: string;
   paths: string[];
+  details: string[];
 };
 
 export async function planPathUpstreamConflicts(
@@ -85,7 +87,7 @@ export async function reportPathUpstreamWouldConflicts(
         conflict.upstreamName,
         conflict.oldVersion,
         conflict.newVersion,
-        conflict.paths,
+        conflict.details,
       ),
     );
   }
@@ -156,7 +158,7 @@ async function planOnePathUpstreamConflict(
   );
   const oldContent = contentFileBytes(oldPackage.root, oldPackage.spec);
   const newContent = contentFileBytes(newPackage.root, newPackage.spec);
-  const merged = tryMergeContentFiles(oldContent, newContent, localContent);
+  const merged = mergeFileTrees(oldContent, newContent, localContent);
   if (!Array.isArray(merged)) {
     return undefined;
   }
@@ -165,7 +167,8 @@ async function planOnePathUpstreamConflict(
     upstreamName: oldUpstream.name,
     oldVersion: oldUpstream.version,
     newVersion: newUpstream.version,
-    paths: merged,
+    paths: merged.map(({ path }) => path),
+    details: merged.map(describeContentConflict),
   };
 }
 

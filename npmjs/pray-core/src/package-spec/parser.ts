@@ -23,6 +23,9 @@ export function parsePackageSpecText(text: string): PackageSpec {
   return parser.parseRoot();
 }
 
+import { findTopLevel, splitTopLevel } from "../literal/split.js";
+import { parseGitUpstream } from "./git-upstream.js";
+
 class BlockParser {
   private readonly reader: StatementReader;
 
@@ -86,13 +89,19 @@ class BlockParser {
       return;
     }
     if (statement.startsWith("spec.upstream ")) {
-      if (spec.upstream) {
+      if (spec.upstream || spec.gitUpstream) {
         throw PrayError.parse(
           PARSE_CONTEXT,
           "upstream may only be declared once",
         );
       }
-      spec.upstream = parseUpstream(statement.slice("spec.upstream ".length));
+      const rest = statement.slice("spec.upstream ".length);
+      const parts = splitTopLevel(rest, ",");
+      if (parts.some((part) => findTopLevel(part, ":") !== undefined)) {
+        spec.gitUpstream = parseGitUpstream(parts);
+      } else {
+        spec.upstream = parseUpstream(rest);
+      }
       return;
     }
     if (statement.startsWith("spec.")) {

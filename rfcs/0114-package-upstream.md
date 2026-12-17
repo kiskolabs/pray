@@ -29,7 +29,7 @@ end
 The catalog Prayfile names a source that can resolve `sample/base` and keeps the fork as a path package:
 
 ```manifest
-source "sample", git: "https://example.com/sample-prayers.git"
+source "sample", git: "https://pray-catalog.b90a33ce/sample-prayers.git"
 pray "fork/base", path: "prayers/base"
 ```
 
@@ -57,7 +57,11 @@ Identity files are `*.prayspec` under the package root. Update MUST NOT overwrit
 
 A content file is any `spec.files` path that is not identity. Clean replica: every old-upstream content file exists in the path tree with identical bytes, and the path tree has no extra content files. Clean replica MUST replace content files from the new upstream and delete content files that existed only in the old upstream.
 
-Otherwise implementations MUST three-way merge each content path in the union of old upstream, new upstream, and the path tree. Take new when local equals old. Keep local when local equals new or old equals new. Otherwise fail with a resolution error that names the fork package, the previously locked upstream version, the newly resolved upstream version, and every conflicting content path. Extra local content files stay. A path file that equals old upstream and is absent from new upstream MUST be deleted; if it differs from old, fail.
+Otherwise implementations MUST three-way merge each content path in the union of old upstream, new upstream, and the path tree. Take new when local equals old. Keep local when local equals new or old equals new. Extra local content files stay. A path file that equals old upstream and is absent from new upstream MUST be deleted. A deletion and a modification of the same file conflict. Different files added at the same path conflict.
+
+When all three versions of a changed file exist and decode as UTF-8 without NUL bytes, implementations MUST compare the local and upstream edits against the locked upstream at line boundaries. A line includes its LF terminator when present. Preserve the bytes of unchanged and selected lines, including CRLF and the absence of a final LF. Apply disjoint edits in base order and apply identical edits once. Different insertions at the same base position conflict. An insertion strictly inside a replaced or deleted range conflicts. Insertions at range boundaries can be combined with the replacement. Different replacements of overlapping ranges conflict. Files outside this text definition use the whole-file comparisons above.
+
+On conflict, update MUST stop without changing the fork's content, prayspec, or lock. The resolution error MUST name the fork package, the locked and discovered upstream versions, and every conflicting path. For a text conflict it MUST include the base, upstream, and local line ranges for a conflicting edit. A merge that cannot complete within the implementation's resource budget MUST fail without writing and identify the affected path.
 
 `*.prayspec` is not merged as content.
 
@@ -78,7 +82,7 @@ Catalog JSON does not echo upstream because consumers must not fetch it, and a s
 
 ## Prior art
 
-Bundler and Cargo lock exact versions while the manifest holds a constraint. Debian records an upstream version beside a downstream revision.
+Bundler and Cargo lock exact versions while the manifest holds a constraint. Debian records an upstream version beside a downstream revision. Git's three-way file merge uses a common base to combine independent line edits.
 
 ## Unresolved questions
 

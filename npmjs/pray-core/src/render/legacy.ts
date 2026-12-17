@@ -25,6 +25,7 @@ export function renderLegacyCompose(
   builder.appendEmptyLine();
 
   for (const packageEntry of project.packages) {
+    if (packageEntry.explicit === false) continue;
     if (
       !packageMatchesEnvironment(
         packageEntry.declaration.groups,

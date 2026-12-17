@@ -1,11 +1,12 @@
 use crate::destination::package_bound_to_tree;
 use crate::environment::package_matches_environment;
 use crate::paths::validate_destination_path;
-use crate::resolve::ResolvedProject;
+use crate::resolve::{ResolvedPackage, ResolvedProject};
 use crate::substitute::substitute_pray_symbols;
 use crate::{PrayError, PrayResult};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub struct PlannedProvisionedFile {
@@ -13,6 +14,17 @@ pub struct PlannedProvisionedFile {
     pub source: PathBuf,
     pub package: String,
     pub export: String,
+    pending: Option<Arc<[u8]>>,
+}
+
+impl PlannedProvisionedFile {
+    pub(crate) fn expected_bytes(&self, project: &ResolvedProject) -> PrayResult<Vec<u8>> {
+        let symbols = &project.manifest.symbols;
+        match &self.pending {
+            Some(bytes) => substitute_bytes(bytes.to_vec(), symbols),
+            None => expected_provisioned_bytes(&self.source, symbols),
+        }
+    }
 }
 
 pub fn planned_provisioned_files(
@@ -62,11 +74,22 @@ pub fn expected_provisioned_bytes(
     source: &Path,
     symbols: &std::collections::BTreeMap<String, String>,
 ) -> PrayResult<Vec<u8>> {
-    let bytes = fs::read(source)?;
+    substitute_bytes(fs::read(source)?, symbols)
+}
+
+fn substitute_bytes(
+    bytes: Vec<u8>,
+    symbols: &std::collections::BTreeMap<String, String>,
+) -> PrayResult<Vec<u8>> {
     match String::from_utf8(bytes) {
         Ok(text) => Ok(substitute_pray_symbols(&text, symbols)?.into_bytes()),
         Err(error) => Ok(error.into_bytes()),
     }
+}
+
+fn pending_git_file(package: &ResolvedPackage, source: &Path) -> Option<Arc<[u8]>> {
+    let path = source.strip_prefix(&package.root).ok()?.to_str()?;
+    package.git_upstream_changes.as_ref()?.file(path)
 }
 
 fn collect_exact_file_bindings(
@@ -93,7 +116,8 @@ fn collect_exact_file_bindings(
                 continue;
             }
             let source = package.root.join(&export.path);
-            if !source.is_file() {
+            let pending = pending_git_file(package, &source);
+            if pending.is_none() && !source.is_file() {
                 return Err(PrayError::Render(format!(
                     "file export source missing: {}",
                     source.display()
@@ -105,6 +129,7 @@ fn collect_exact_file_bindings(
                 source,
                 package: package.declaration.name.clone(),
                 export: export_name.clone(),
+                pending,
             });
             matched = true;
             break;
@@ -148,7 +173,7 @@ fn collect_legacy_skill_files(
             &destination_root.join(skill_name),
             skill_files,
             (&[], &[]),
-            (&package.declaration.name, skill_name),
+            (package, skill_name),
             planned,
         )?;
     }
@@ -191,7 +216,7 @@ fn collect_selected_export_files(
                     &destination_root.join(destination_name),
                     indexed_files,
                     (&export.only, &export.except),
-                    (&package.declaration.name, export_name),
+                    (package, export_name),
                     planned,
                 )?;
             }
@@ -200,7 +225,8 @@ fn collect_selected_export_files(
                     continue;
                 }
                 let source = package.root.join(&export.path);
-                if !source.is_file() {
+                let pending = pending_git_file(package, &source);
+                if pending.is_none() && !source.is_file() {
                     return Err(PrayError::Render(format!(
                         "file export source missing: {}",
                         source.display()
@@ -222,6 +248,7 @@ fn collect_selected_export_files(
                     source,
                     package: package.declaration.name.clone(),
                     export: export_name.clone(),
+                    pending,
                 });
             }
             _ => {}
@@ -237,62 +264,6 @@ fn folder_destination_name(export_name: &str, export_path: &str) -> String {
         .unwrap_or_else(|| export_name.to_string())
 }
 
-fn collect_tree_files(
-    project: &ResolvedProject,
-    source_root: &Path,
-    destination_root: &Path,
-    relative_files: &[String],
-    filters: (&[String], &[String]),
-    origin: (&str, &str),
-    planned: &mut Vec<PlannedProvisionedFile>,
-) -> PrayResult<()> {
-    let (only, except) = filters;
-    let (package, export) = origin;
-    if !source_root.is_dir() {
-        return Err(PrayError::Render(format!(
-            "folder source directory missing: {}",
-            source_root.display()
-        )));
-    }
-
-    if relative_files.is_empty() {
-        return Err(PrayError::Render(format!(
-            "no files listed in package manifest for {}",
-            source_root.display()
-        )));
-    }
-
-    let mut matched = false;
-    for relative in relative_files {
-        if !only.is_empty() && !only.iter().any(|entry| entry == relative) {
-            continue;
-        }
-        if except.iter().any(|entry| entry == relative) {
-            continue;
-        }
-        let source = source_root.join(relative);
-        if !source.is_file() {
-            return Err(PrayError::Render(format!(
-                "provisioned file missing: {}",
-                source.display()
-            )));
-        }
-        let destination = destination_root.join(relative);
-        planned.push(PlannedProvisionedFile {
-            path: relative_project_path(project, &destination),
-            source,
-            package: package.to_string(),
-            export: export.to_string(),
-        });
-        matched = true;
-    }
-
-    if !matched && only.is_empty() && except.is_empty() {
-        return Err(PrayError::Render(format!(
-            "no files listed in package manifest for {}",
-            source_root.display()
-        )));
-    }
-
-    Ok(())
-}
+#[path = "render_provisioned_tree.rs"]
+mod tree;
+use tree::collect_tree_files;

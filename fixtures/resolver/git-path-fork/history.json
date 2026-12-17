@@ -1,0 +1,13 @@
+{
+  "base": {
+    "SKILL.md": "# Review\n\nUse the upstream catalog.\n\nCheck the spelling.\n",
+    "details.md": "Original details.\n"
+  },
+  "upstream": {
+    "SKILL.md": "# Review\n\nUse the upstream catalog.\n\nCheck the syntax.\n",
+    "details.md": "Revised details.\n"
+  },
+  "independent_local_edit": "# Review\n\nUse the local catalog.\n\nCheck the spelling.\n",
+  "merged": "# Review\n\nUse the local catalog.\n\nCheck the syntax.\n",
+  "conflicting_local_edit": "# Review\n\nUse the upstream catalog.\n\nCheck the release notes.\n"
+}

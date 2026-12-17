@@ -31,6 +31,7 @@ pub const TOP_LEVEL_COMMANDS: &[&str] = &[
     "trust",
     "unlock",
     "update",
+    "upstream",
     "upgrade",
     "vendor",
     "verify",

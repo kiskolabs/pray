@@ -80,6 +80,17 @@ function formatPackage(packageEntry: LockedPackage): string[] {
       `signer_fingerprint = ${formatString(packageEntry.signer_fingerprint)}`,
     );
   }
+  if (packageEntry.git_upstream !== undefined) {
+    lines.push("", "[package.git_upstream]");
+    const { url, path, into, commit, tree_hash } = packageEntry.git_upstream;
+    appendScalars(lines, [
+      ["url", url],
+      ["path", path],
+      ["into", into],
+      ["commit", commit],
+      ["tree_hash", tree_hash],
+    ]);
+  }
   if (packageEntry.upstream !== undefined) {
     lines.push("");
     lines.push("[package.upstream]");

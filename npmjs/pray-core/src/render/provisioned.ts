@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, relative as relativePath, resolve } from "node:path";
 import { packageMatchesEnvironment } from "../environment.js";
 import { PrayError } from "../errors.js";
 import { packageBoundToTree } from "../manifest/destination.js";
@@ -21,6 +21,7 @@ export function plannedProvisionedFiles(
     for (const folderRoot of target.skills) {
       const destinationRoot = resolve(project.projectRoot, folderRoot);
       for (const packageEntry of project.packages) {
+        if (packageEntry.explicit === false) continue;
         if (
           !packageMatchesEnvironment(
             packageEntry.declaration.groups,
@@ -56,8 +57,9 @@ export function plannedProvisionedFiles(
 export function expectedProvisionedBytes(
   source: string,
   symbols: Record<string, string>,
+  plannedBytes?: Buffer,
 ): Buffer {
-  const bytes = readFileSync(source);
+  const bytes = plannedBytes ?? readFileSync(source);
   try {
     const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     return Buffer.from(substitutePraySymbols(decoded, symbols), "utf8");
@@ -93,12 +95,14 @@ function collectExactFileBindings(
         continue;
       }
       const source = resolve(packageEntry.root, exportEntry.path);
-      if (!existsSync(source)) {
+      const bytes = packageEntry.gitForkChanges?.after.get(exportEntry.path);
+      if (!bytes && !existsSync(source)) {
         throw PrayError.render(`file export source missing: ${source}`);
       }
       planned.push({
         path: destination,
         source,
+        bytes,
         package: packageEntry.declaration.name,
         export: exportName,
       });
@@ -136,7 +140,7 @@ function collectLegacySkillFiles(
       skillFiles,
       [],
       [],
-      packageEntry.declaration.name,
+      packageEntry,
       skillName,
       planned,
     );
@@ -189,7 +193,7 @@ function collectSelectedExportFiles(
         indexedFiles,
         exportEntry.only ?? [],
         exportEntry.except ?? [],
-        packageEntry.declaration.name,
+        packageEntry,
         exportName,
         planned,
       );
@@ -200,7 +204,8 @@ function collectSelectedExportFiles(
         continue;
       }
       const source = resolve(packageEntry.root, exportEntry.path);
-      if (!existsSync(source)) {
+      const bytes = packageEntry.gitForkChanges?.after.get(exportEntry.path);
+      if (!bytes && !existsSync(source)) {
         throw PrayError.render(`file export source missing: ${source}`);
       }
       const fileName = basename(exportEntry.path);
@@ -213,6 +218,7 @@ function collectSelectedExportFiles(
       planned.push({
         path: relativeProjectPath(project.projectRoot, destination),
         source,
+        bytes,
         package: packageEntry.declaration.name,
         export: exportName,
       });
@@ -237,11 +243,11 @@ function collectTreeFiles(
   relativeFiles: string[],
   only: string[],
   except: string[],
-  packageName: string,
+  packageEntry: ResolvedPackage,
   exportName: string,
   planned: PlannedProvisionedFile[],
 ): void {
-  if (!existsSync(sourceRoot)) {
+  if (!packageEntry.gitForkChanges && !existsSync(sourceRoot)) {
     throw PrayError.render(`folder source directory missing: ${sourceRoot}`);
   }
   if (relativeFiles.length === 0) {
@@ -259,14 +265,17 @@ function collectTreeFiles(
       continue;
     }
     const source = resolve(sourceRoot, relative);
-    if (!existsSync(source)) {
+    const path = relativePath(packageEntry.root, source).replaceAll("\\", "/");
+    const bytes = packageEntry.gitForkChanges?.after.get(path);
+    if (!bytes && !existsSync(source)) {
       throw PrayError.render(`provisioned file missing: ${source}`);
     }
     const destination = resolve(destinationRoot, relative);
     planned.push({
       path: relativeProjectPath(project.projectRoot, destination),
       source,
-      package: packageName,
+      bytes,
+      package: packageEntry.declaration.name,
       export: exportName,
     });
     matched = true;

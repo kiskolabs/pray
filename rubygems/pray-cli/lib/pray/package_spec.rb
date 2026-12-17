@@ -14,13 +14,13 @@ module Pray
   PackageSpec = Struct.new(
     :name, :version, :summary, :description, :authors, :maintainers, :license, :homepage,
     :source_code_uri, :changelog_uri, :prayfile_version, :files, :exports,
-    :skills, :templates, :adapters, :targets, :related, :dependencies, :metadata, :upstream
+    :skills, :templates, :adapters, :targets, :related, :dependencies, :metadata, :upstream, :git_upstream
   ) do
     def initialize(
       name: "", version: "", summary: nil, description: nil, authors: [], maintainers: [], license: nil,
       homepage: nil, source_code_uri: nil, changelog_uri: nil, prayfile_version: nil,
       files: [], exports: {}, skills: {}, templates: {}, adapters: {}, targets: [],
-      related: [], dependencies: [], metadata: {}, upstream: nil
+      related: [], dependencies: [], metadata: {}, upstream: nil, git_upstream: nil
     )
       super
     end
@@ -203,9 +203,15 @@ module Pray
         when /\Aspec\.add_optional_dependency (.+)\z/
           spec.dependencies << parse_dependency(Regexp.last_match(1), true)
         when /\Aspec\.upstream (.+)\z/
-          raise Error.parse("prayspec", "upstream may only be declared once") if spec.upstream
+          raise Error.parse("prayspec", "upstream may only be declared once") if spec.upstream || spec.git_upstream
 
-          spec.upstream = parse_upstream(Regexp.last_match(1))
+          rest = Regexp.last_match(1)
+          parts = Literal.split_top_level(rest, ",")
+          if parts.any? { |part| Literal.find_top_level(part, ":") }
+            spec.git_upstream = GitUpstreamDeclaration.parse(parts)
+          else
+            spec.upstream = parse_upstream(rest)
+          end
         when /\Aspec\.(.+) = (.+)\z/
           apply_assignment(spec, Regexp.last_match(1).strip, Regexp.last_match(2).strip)
         else

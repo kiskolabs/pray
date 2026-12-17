@@ -103,14 +103,16 @@ module Pray
       puts lines.join("\n")
     end
 
-    def outdated_command(_arguments)
+    def outdated_command(arguments)
       previous_lockfile = File.exist?(lockfile_path) ? Pray.read_lockfile(lockfile_path) : nil
       project = resolve_current_project
       rendered = Render.render_project(project)
       latest_lockfile = build_lockfile(project, rendered)
       Terminal.println_stdout("Outdated packages")
+      remote_lines = arguments.include?("--remote") ? GitFork.remote_lines(project) : []
+      remote_lines.each { |line| Terminal.println_stdout(line) }
       if previous_lockfile && Pray.lockfiles_equivalent?(latest_lockfile, previous_lockfile)
-        Terminal.println_stdout("All packages up to date")
+        Terminal.println_stdout("All packages up to date") if remote_lines.empty?
       else
         Plan.package_summary_lines(previous_lockfile, latest_lockfile, project).each do |line|
           Terminal.println_stdout(line)

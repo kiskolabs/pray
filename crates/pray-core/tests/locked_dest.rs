@@ -39,6 +39,7 @@ fn lockfile_with_span(checksum: &str) -> Lockfile {
             dependencies: Vec::new(),
             signer_fingerprint: None,
             upstream: None,
+            git_upstream: None,
         }],
         managed_span: vec![ManagedSpanRecord {
             id: "abcd1234".to_string(),

@@ -13,6 +13,14 @@ export interface LockSource {
 }
 
 /** Locked package entry in `Prayfile.lock`. */
+export interface LockedGitUpstream {
+  url: string;
+  path: string;
+  into: string;
+  commit: string;
+  tree_hash: string;
+}
+
 export interface LockedPackage {
   /** Package name. */
   name: string;
@@ -36,6 +44,7 @@ export interface LockedPackage {
   signer_fingerprint?: string;
   /** Upstream package identity when this entry embeds another package. */
   upstream?: LockedUpstream;
+  git_upstream?: LockedGitUpstream;
 }
 
 export interface LockedUpstream {
@@ -139,5 +148,5 @@ export function canonicalLockfile(lockfile: Lockfile): Lockfile {
 }
 
 /** Published package version string for this TypeScript surface. */
-export const PACKAGE_VERSION = "1.27.1";
+export const PACKAGE_VERSION = "1.28.0";
 export const GENERATED_BY = `pray ${PACKAGE_VERSION} (typescript)`;

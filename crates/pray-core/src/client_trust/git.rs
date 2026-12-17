@@ -18,7 +18,11 @@ pub fn trust_git_env(home: &Path, source_url: &str) -> PrayResult<Vec<(String, S
     if !path.is_file() {
         std::fs::write(&path, "")?;
     }
-    Ok(vec![
+    Ok(signers_environment(&path))
+}
+
+fn signers_environment(path: &Path) -> Vec<(String, String)> {
+    vec![
         ("GIT_CONFIG_COUNT".to_string(), "1".to_string()),
         (
             "GIT_CONFIG_KEY_0".to_string(),
@@ -28,7 +32,7 @@ pub fn trust_git_env(home: &Path, source_url: &str) -> PrayResult<Vec<(String, S
             "GIT_CONFIG_VALUE_0".to_string(),
             path.to_string_lossy().to_string(),
         ),
-    ])
+    ]
 }
 
 pub fn trust_git_output(
@@ -37,7 +41,7 @@ pub fn trust_git_output(
     repository: &Path,
     arguments: &[&str],
 ) -> PrayResult<String> {
-    let environment = trust_git_env(home, source_url)?;
+    let environment = signers_environment(&trust_allowed_signers_path(home, source_url));
     git_output(repository, arguments, &environment)
 }
 
@@ -47,7 +51,7 @@ pub fn trust_git_run(
     repository: &Path,
     arguments: &[&str],
 ) -> PrayResult<()> {
-    let environment = trust_git_env(home, source_url)?;
+    let environment = signers_environment(&trust_allowed_signers_path(home, source_url));
     git_run(repository, arguments, &environment)
 }
 
@@ -142,7 +146,11 @@ fn run_git(
     environment: &[(String, String)],
 ) -> PrayResult<Output> {
     let mut command = git_command(repository);
-    command.args(arguments);
+    command
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .env("GIT_ALLOW_PROTOCOL", "")
+        .args(arguments);
     for (key, value) in environment {
         command.env(key, value);
     }

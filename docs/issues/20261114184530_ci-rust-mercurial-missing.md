@@ -12,9 +12,7 @@ Install Mercurial in the GitHub Actions rust job so `publish_records_hg_revision
 
 Main CI run 43618954464 failed only on the rust job. `cargo test -p pray-cli --test revision` panicked at `Command::new("hg")` with `NotFound` because ubuntu-latest does not ship Mercurial. Ruby and npm jobs stayed green. Same failure mode appears on earlier main pushes from 2026-11-12 onward. Local check with Mercurial present: `cargo test -p pray-cli --test revision` passes four tests.
 
-## Next
-
-Commit and open a pull request from `patch/ci-install-mercurial`. Confirm the rust job installs Mercurial before `cargo test --workspace` and that the revision suite passes on the PR run.
+Commit `ab2bf77` landed the Mercurial installation on main. The CI workflow installs it before running the Rust tests.
 
 ## Source
 

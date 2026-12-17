@@ -54,6 +54,7 @@ export function pushProvisionedFindings(
     const expectedBytes = expectedProvisionedBytes(
       file.source,
       project.manifest.symbols ?? {},
+      file.bytes,
     );
     const destinationHash = sha256Prefixed(destinationBytes);
     if (destinationHash !== sha256Prefixed(expectedBytes)) {

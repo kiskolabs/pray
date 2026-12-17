@@ -18,6 +18,7 @@ import {
   renderProject,
   writeRenderedTargets,
 } from "pray-core/render/project.js";
+import { ensureGitForksImported } from "pray-core/resolve/git-fork-project.js";
 import { resolveProject } from "pray-core/resolve/project.js";
 
 export async function runAdd(argumentsList: string[]): Promise<void> {
@@ -56,6 +57,7 @@ export async function runUnlock(name: string | undefined): Promise<void> {
   }
   const manifestPath = defaultManifestPath();
   const project = await resolveProject(manifestPath);
+  ensureGitForksImported(project);
   if (!project.manifest.packages.some((entry) => entry.name === name)) {
     throw PrayError.manifest(`package ${name} not found`);
   }

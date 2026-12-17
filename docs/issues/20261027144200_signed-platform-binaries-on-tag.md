@@ -51,7 +51,7 @@ macOS:
 
 ## Next
 
-- Freeze the HTTP contract under `pray.kisko.dev`: versioned binary paths, checksum and signature sidecars, index document shape, RSS feed shape and URL, and prune of versions beyond the last 10 (candidate: `releases/v{VERSION}/`, `releases/index.json`, `releases/feed.xml`).
+- Review the paths, signed version manifest, release index, feed, and retention proposed in RFC 0124. Choose the production signing identity and verifier keys before enabling direct upgrades.
 - Provision Cloudflare R2 (and Worker or `releases` subdomain if path split is chosen) for binary objects; keep landing on the existing Pages site; decide whether index and RSS are written into Pages, into R2, or both.
 - Add local-first release scripts (and Makefile targets) that download those Actions artifacts, optionally sign/notarize on the operator host (macOS for Apple notary; Windows or cross-platform client for Trusted Signing; any host with cosign for Linux), checksum, upload objects, rewrite index and RSS, and prune older than the last 10 versions; dry-run by default; document credentials and publish flag in `docs/releasing.md`, `scripts/release/README.md`, and `packaging/README.md`.
 - Choose the Windows signing client for non-Windows hosts (default lean: Jsign) under dependency-policy when the operator wants one session for all three; smoke-test Artifact Signing of a PE and cosign sign-blob keyless of a Linux artifact from the chosen host; freeze production verify policy (signed-required versus allow unsigned) and identity strings for `pray upgrade`.
@@ -67,6 +67,7 @@ macOS:
 - scripts/release/github.sh
 - packaging/README.md
 - crates/pray-cli/src/cli_release.rs
+- ../../rfcs/0124-signed-cli-release-origin.md
 - docs/issues/20261026053110_jsr-and-linux-os-packaging.md
 - https://github.com/Prayfile/prayfile.github.io
 - https://pray.kisko.dev/

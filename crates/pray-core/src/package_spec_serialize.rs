@@ -58,6 +58,16 @@ pub fn render_package_spec(spec: &PackageSpec) -> String {
     if !spec.metadata.is_empty() {
         lines.push(format!("  spec.metadata = {}", literal_map(&spec.metadata)));
     }
+    if let Some(upstream) = &spec.git_upstream {
+        let (pin, value) = upstream.pin.declaration();
+        lines.push(format!(
+            "  spec.upstream git: {}, {pin}: {}, path: {}, into: {}",
+            quote(&upstream.url),
+            quote(value),
+            quote(&upstream.path),
+            quote(&upstream.into)
+        ));
+    }
     if let Some(upstream) = &spec.upstream {
         lines.push(format!(
             "  spec.upstream {}, {}",

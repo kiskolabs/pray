@@ -64,6 +64,10 @@ module Pray
       unless spec.metadata.nil? || spec.metadata.empty?
         lines << "  spec.metadata = #{literal_map(spec.metadata)}"
       end
+      if (git = spec.git_upstream)
+        fields = {"git" => git.url, git.pin_kind => git.pin, "path" => git.path, "into" => git.into}
+        lines << "  spec.upstream #{fields.map { |key, value| "#{key}: #{quote(value)}" }.join(", ")}"
+      end
       return unless spec.upstream
 
       lines << "  spec.upstream #{quote(spec.upstream.name)}, #{quote(spec.upstream.constraint)}"

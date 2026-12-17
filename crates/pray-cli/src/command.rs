@@ -10,6 +10,10 @@ pub(crate) enum Command {
         directory: Option<String>,
     },
     RepoInit,
+    RecoverUpstream {
+        package: String,
+        from: Option<PathBuf>,
+    },
     Install {
         locked: bool,
         frozen: bool,

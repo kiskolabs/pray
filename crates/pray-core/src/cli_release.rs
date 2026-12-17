@@ -107,7 +107,7 @@ pub fn should_check_upgrade(command: &str, offline: bool) -> bool {
     }
     !matches!(
         command,
-        "upgrade" | "version" | "help" | "-h" | "--help" | "-V" | "--version"
+        "upgrade" | "version" | "upstream" | "help" | "-h" | "--help" | "-V" | "--version"
     )
 }
 
@@ -182,9 +182,10 @@ edition = "2021"
     }
 
     #[test]
-    fn skips_version_check_for_upgrade_and_version_commands() {
+    fn skips_version_check_for_upgrade_version_and_upstream_commands() {
         assert!(!should_check_upgrade("upgrade", false));
         assert!(!should_check_upgrade("version", false));
+        assert!(!should_check_upgrade("upstream", false));
         assert!(should_check_upgrade("install", false));
         assert!(!should_check_upgrade("install", true));
     }

@@ -136,7 +136,7 @@ module Pray
             if checksum != span.ideal_checksum
               report.findings << VerificationFinding.new(
                 kind: "custom_implementation",
-                message: "`#{target_path}` marker `#{span.id}` (`#{span.package}::#{span.export}`) was edited. Restore the managed block or run `pray install` to regenerate it."
+                message: "`#{target_path}` marker `#{span.id}` (`#{span.package}::#{span.export}`) differs from the locked content. Restore the managed block, or move the file aside to preserve your changes before regenerating it."
               )
             end
           end

@@ -1,7 +1,7 @@
 use crate::literal::{parse_literal, split_top_level, LiteralValue};
 use crate::{PrayError, PrayResult};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -68,16 +68,23 @@ pub fn is_clean_replica(
 mod overlay;
 pub use overlay::{overlay_drift_line, overlay_file_changes, OverlayFileChange};
 
+#[path = "package_upstream_text.rs"]
+mod text;
+
 pub fn merge_content_files(
     old_content: &BTreeMap<String, Vec<u8>>,
     new_content: &BTreeMap<String, Vec<u8>>,
     local_content: &BTreeMap<String, Vec<u8>>,
 ) -> PrayResult<BTreeMap<String, Vec<u8>>> {
-    match try_merge_content_files(old_content, new_content, local_content) {
+    match merge_file_trees(old_content, new_content, local_content) {
         Ok(merged) => Ok(merged),
-        Err(paths) => Err(PrayError::Resolution(format!(
+        Err(conflicts) => Err(PrayError::Resolution(format!(
             "upstream merge conflict in {}",
-            paths.join(", ")
+            conflicts
+                .iter()
+                .map(ContentConflict::describe)
+                .collect::<Vec<_>>()
+                .join(", ")
         ))),
     }
 }
@@ -87,45 +94,66 @@ pub fn try_merge_content_files(
     new_content: &BTreeMap<String, Vec<u8>>,
     local_content: &BTreeMap<String, Vec<u8>>,
 ) -> Result<BTreeMap<String, Vec<u8>>, Vec<String>> {
+    merge_file_trees(old_content, new_content, local_content).map_err(|conflicts| {
+        conflicts
+            .into_iter()
+            .map(|conflict| conflict.path)
+            .collect()
+    })
+}
+
+pub(crate) struct ContentConflict {
+    pub(crate) path: String,
+    detail: String,
+}
+
+impl ContentConflict {
+    pub(crate) fn describe(&self) -> String {
+        if self.detail.is_empty() {
+            self.path.clone()
+        } else {
+            format!("{} ({})", self.path, self.detail)
+        }
+    }
+}
+
+pub(crate) fn merge_file_trees(
+    old_content: &BTreeMap<String, Vec<u8>>,
+    new_content: &BTreeMap<String, Vec<u8>>,
+    local_content: &BTreeMap<String, Vec<u8>>,
+) -> Result<BTreeMap<String, Vec<u8>>, Vec<ContentConflict>> {
     if is_clean_replica(old_content, local_content) {
         return Ok(new_content.clone());
     }
-    let mut paths = BTreeMap::new();
-    for path in old_content
+    let paths: BTreeSet<_> = old_content
         .keys()
         .chain(new_content.keys())
         .chain(local_content.keys())
-    {
-        paths.insert(path.clone(), ());
-    }
+        .collect();
     let mut merged = BTreeMap::new();
     let mut conflicts = Vec::new();
-    for path in paths.keys() {
+    for path in paths {
         let old = old_content.get(path);
         let new = new_content.get(path);
         let local = local_content.get(path);
-        match (old, new, local) {
-            (_, Some(new_bytes), Some(local_bytes)) if local_bytes == new_bytes => {
-                merged.insert(path.clone(), new_bytes.clone());
+        let result = if local == new || local == old {
+            Ok(new.cloned())
+        } else if old == new {
+            Ok(local.cloned())
+        } else if let (Some(old), Some(new), Some(local)) = (old, new, local) {
+            text::merge_text(old, new, local).map(Some)
+        } else {
+            Err(String::new())
+        };
+        match result {
+            Ok(Some(bytes)) => {
+                merged.insert(path.clone(), bytes);
             }
-            (Some(old_bytes), Some(new_bytes), Some(local_bytes)) if local_bytes == old_bytes => {
-                merged.insert(path.clone(), new_bytes.clone());
-            }
-            (Some(old_bytes), Some(new_bytes), Some(local_bytes)) if old_bytes == new_bytes => {
-                merged.insert(path.clone(), local_bytes.clone());
-            }
-            (Some(old_bytes), None, Some(local_bytes)) if local_bytes == old_bytes => {}
-            (Some(old_bytes), Some(new_bytes), None) if old_bytes == new_bytes => {}
-            (None, Some(new_bytes), None) => {
-                merged.insert(path.clone(), new_bytes.clone());
-            }
-            (None, None, Some(local_bytes)) => {
-                merged.insert(path.clone(), local_bytes.clone());
-            }
-            (Some(_), None, None) => {}
-            _ => {
-                conflicts.push(path.clone());
-            }
+            Ok(None) => {}
+            Err(detail) => conflicts.push(ContentConflict {
+                path: path.clone(),
+                detail,
+            }),
         }
     }
     if conflicts.is_empty() {
@@ -176,106 +204,5 @@ fn string_from_value(value: &LiteralValue) -> PrayResult<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn try_merge_reports_would_conflict_paths_without_writing() {
-        let old = BTreeMap::from([("README.md".to_string(), b"old".to_vec())]);
-        let new = BTreeMap::from([("README.md".to_string(), b"new".to_vec())]);
-        let local = BTreeMap::from([("README.md".to_string(), b"brand".to_vec())]);
-        let paths = try_merge_content_files(&old, &new, &local).expect_err("conflict");
-        assert_eq!(paths, vec!["README.md".to_string()]);
-    }
-
-    #[test]
-    fn clean_replica_takes_new_tree() {
-        let old = BTreeMap::from([("exports/a.md".to_string(), b"old".to_vec())]);
-        let new = BTreeMap::from([("exports/a.md".to_string(), b"new".to_vec())]);
-        let merged = merge_content_files(&old, &new, &old).expect("merge");
-        assert_eq!(
-            merged.get("exports/a.md").map(Vec::as_slice),
-            Some(&b"new"[..])
-        );
-    }
-
-    #[test]
-    fn local_edit_against_upstream_change_conflicts() {
-        let old = BTreeMap::from([("exports/a.md".to_string(), b"old".to_vec())]);
-        let new = BTreeMap::from([("exports/a.md".to_string(), b"new".to_vec())]);
-        let local = BTreeMap::from([("exports/a.md".to_string(), b"edit".to_vec())]);
-        let error = merge_content_files(&old, &new, &local).expect_err("conflict");
-        assert!(error.to_string().contains("exports/a.md"));
-    }
-
-    #[test]
-    fn merge_lists_every_conflicting_path() {
-        let old = BTreeMap::from([
-            ("README.md".to_string(), b"old readme".to_vec()),
-            ("exports/a.md".to_string(), b"old".to_vec()),
-        ]);
-        let new = BTreeMap::from([
-            ("README.md".to_string(), b"new readme".to_vec()),
-            ("exports/a.md".to_string(), b"new".to_vec()),
-        ]);
-        let local = BTreeMap::from([
-            ("README.md".to_string(), b"local readme".to_vec()),
-            ("exports/a.md".to_string(), b"edit".to_vec()),
-        ]);
-        let paths = try_merge_content_files(&old, &new, &local).expect_err("conflict");
-        assert!(paths.contains(&"README.md".to_string()));
-        assert!(paths.contains(&"exports/a.md".to_string()));
-        let message =
-            upstream_merge_conflict_message("fork/base", "sample/base", "1.4.3", "1.4.4", &paths);
-        assert!(message.contains("fork/base"));
-        assert!(message.contains("sample/base 1.4.3 to 1.4.4"));
-        assert!(message.contains("README.md"));
-        assert!(message.contains("exports/a.md"));
-        assert!(message.contains("upstream_merge_conflict"));
-        assert!(message.contains("pray update --latest"));
-    }
-
-    #[test]
-    fn local_edit_kept_when_upstream_unchanged() {
-        let old = BTreeMap::from([("exports/a.md".to_string(), b"old".to_vec())]);
-        let local = BTreeMap::from([("exports/a.md".to_string(), b"edit".to_vec())]);
-        let merged = merge_content_files(&old, &old, &local).expect("merge");
-        assert_eq!(
-            merged.get("exports/a.md").map(Vec::as_slice),
-            Some(&b"edit"[..])
-        );
-    }
-
-    #[test]
-    fn fork_deleted_file_conflicts_when_upstream_changes_it() {
-        let old = BTreeMap::from([("exports/drop.md".to_string(), b"old".to_vec())]);
-        let new = BTreeMap::from([("exports/drop.md".to_string(), b"new".to_vec())]);
-        let local = BTreeMap::new();
-        let paths = try_merge_content_files(&old, &new, &local).expect_err("conflict");
-        assert!(paths.contains(&"exports/drop.md".to_string()));
-    }
-
-    #[test]
-    fn both_sides_deleted_omits_path() {
-        let old = BTreeMap::from([("exports/drop.md".to_string(), b"old".to_vec())]);
-        let new = BTreeMap::new();
-        let local = BTreeMap::new();
-        let merged = merge_content_files(&old, &new, &local).expect("merge");
-        assert!(!merged.contains_key("exports/drop.md"));
-    }
-
-    #[test]
-    fn fork_deleted_stays_deleted_when_upstream_unchanged() {
-        let old = BTreeMap::from([("exports/drop.md".to_string(), b"old".to_vec())]);
-        let local = BTreeMap::new();
-        let merged = merge_content_files(&old, &old, &local).expect("merge");
-        assert!(!merged.contains_key("exports/drop.md"));
-    }
-
-    #[test]
-    fn exact_constraint_rewrites_to_new_version() {
-        assert_eq!(next_upstream_constraint("= 1.4.3", "1.4.4"), "= 1.4.4");
-        assert_eq!(next_upstream_constraint("1.4.3", "1.4.4"), "= 1.4.4");
-        assert_eq!(next_upstream_constraint("~> 1.4", "1.4.4"), "~> 1.4");
-    }
-}
+#[path = "package_upstream_tests.rs"]
+mod tests;

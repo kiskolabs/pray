@@ -49,6 +49,15 @@ pub(crate) fn read_declared_file(
     relative: &str,
     label: &str,
 ) -> PrayResult<DeclaredRead> {
+    read_declared_file_bounded(root, relative, label, u64::MAX - 1)
+}
+
+pub(crate) fn read_declared_file_bounded(
+    root: &Path,
+    relative: &str,
+    label: &str,
+    limit: u64,
+) -> PrayResult<DeclaredRead> {
     let mut current = root.to_path_buf();
     let mut parts = Vec::new();
     for component in Path::new(relative).components() {
@@ -70,7 +79,7 @@ pub(crate) fn read_declared_file(
         let last = index + 1 == parts.len();
         // Final leaf: open with O_NOFOLLOW instead of a separate metadata probe.
         if last {
-            return read_without_following(&current, label, relative);
+            return read_without_following(&current, label, relative, limit);
         }
         let metadata = match fs::symlink_metadata(&current) {
             Ok(metadata) => metadata,
@@ -89,7 +98,12 @@ pub(crate) fn read_declared_file(
     Ok(DeclaredRead::Missing)
 }
 
-fn read_without_following(path: &Path, label: &str, relative: &str) -> PrayResult<DeclaredRead> {
+fn read_without_following(
+    path: &Path,
+    label: &str,
+    relative: &str,
+    limit: u64,
+) -> PrayResult<DeclaredRead> {
     let mut options = OpenOptions::new();
     options.read(true);
     add_no_follow(&mut options);
@@ -114,10 +128,16 @@ fn read_without_following(path: &Path, label: &str, relative: &str) -> PrayResul
             "{label} is not a regular file: {relative}"
         )));
     }
-    Ok(DeclaredRead::Bytes(read_rest(&mut file)?))
+    let bytes = read_rest(&mut file.by_ref().take(limit + 1))?;
+    if bytes.len() as u64 > limit {
+        return Err(PrayError::Integrity(format!(
+            "{label} exceeds package limits: {relative}"
+        )));
+    }
+    Ok(DeclaredRead::Bytes(bytes))
 }
 
-fn read_rest(file: &mut std::fs::File) -> PrayResult<Vec<u8>> {
+fn read_rest(file: &mut impl Read) -> PrayResult<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut buffer = [0u8; 8192];
     loop {

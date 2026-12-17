@@ -69,6 +69,41 @@ RSpec.describe "render reconciliation" do
     expect(run_pray("drift")[2]).to be_success
   end
 
+  it "accepts the installed compose layout in frozen and locked mode" do
+    write_two_package_project
+    FileUtils.mkdir_p(File.join(workspace, ".agents"))
+    File.write(File.join(workspace, ".agents/project.md"), "Local guidance\n")
+    manifest = File.join(workspace, "Prayfile")
+    File.write(manifest, File.read(manifest).sub('compose "AGENTS.md" do', "compose \"AGENTS.md\" do\n  pray \".agents/project.md\""))
+    destination = File.join(workspace, "AGENTS.md")
+    expect(run_pray("install")[2]).to be_success
+    File.write(destination, "# Existing project notes\n#{File.read(destination)}")
+    expect(run_pray("install")[2]).to be_success
+    paths = [destination, File.join(workspace, "Prayfile.lock")]
+    before = paths.map { |path| File.binread(path) }
+    %w[--frozen --locked].each do |flag|
+      _stdout, stderr, status = run_pray("install", flag)
+      expect(status).to be_success, stderr
+      expect(paths.map { |path| File.binread(path) }).to eq(before)
+    end
+  end
+
+  it "rejects a missing provisioned file under frozen install without repairing it" do
+    write_package("rules", "Rule body")
+    spec = File.join(workspace, "packages/rules/sample-rules.prayspec")
+    File.write(spec, File.read(spec).sub('type: "fragment"', 'type: "file"'))
+    File.write(File.join(workspace, "Prayfile"), <<~PRAYFILE)
+      prayfile "1"
+      pray "sample/rules", path: "packages/rules", file: "RULES.md"
+    PRAYFILE
+    _stdout, stderr, status = run_pray("install")
+    expect(status).to be_success, stderr
+    destination = File.join(workspace, "RULES.md")
+    File.delete(destination)
+    expect(run_pray("install", "--frozen")[2]).not_to be_success
+    expect(File.exist?(destination)).to be false
+  end
+
   it "refuses to overwrite an edited active managed span" do
     write_two_package_project
     _stdout, stderr, status = run_pray("install")
@@ -80,7 +115,8 @@ RSpec.describe "render reconciliation" do
     _stdout, stderr, status = run_pray("render")
     expect(status).not_to be_success
     expect(stderr).to include("differs from lock and from fresh render")
-    expect(stderr).to include("Move the destination aside and rerun `pray install`")
+    expect(stderr).to include("Restore the managed block")
+    expect(stderr).not_to include("rerun `pray install`")
     expect(stderr).not_to include("--force")
     expect(File.read(destination)).to eq(edited)
   end

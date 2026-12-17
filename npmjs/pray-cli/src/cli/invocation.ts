@@ -149,6 +149,7 @@ function isTopLevelCommand(token: string): boolean {
     "add",
     "remove",
     "update",
+    "upstream",
     "unlock",
     "render",
     "plan",

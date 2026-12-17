@@ -6,9 +6,7 @@ use crate::render_file::{
     read_regular_bytes, symlink_error, DestinationKind,
 };
 use crate::render_path_guard::ensure_safe_destination_ancestors;
-use crate::render_provisioned::{
-    expected_provisioned_bytes, planned_provisioned_files, PlannedProvisionedFile,
-};
+use crate::render_provisioned::{planned_provisioned_files, PlannedProvisionedFile};
 use crate::resolve::ResolvedProject;
 use crate::{PrayError, PrayResult};
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,7 +26,7 @@ pub fn provisioned_lock_records(
 ) -> PrayResult<Vec<ProvisionedFileRecord>> {
     let mut records = Vec::new();
     for file in planned_provisioned_files(project)? {
-        let expected = expected_provisioned_bytes(&file.source, &project.manifest.symbols)?;
+        let expected = file.expected_bytes(project)?;
         records.push(ProvisionedFileRecord {
             path: file.path.to_string_lossy().replace('\\', "/"),
             content_hash: sha256_prefixed(&expected),
@@ -83,7 +81,7 @@ fn destination_status_with_record(
         relative.as_str(),
     )?;
     let destination = relative.join_root(&project.project_root);
-    let expected = expected_provisioned_bytes(&file.source, &project.manifest.symbols)?;
+    let expected = file.expected_bytes(project)?;
     classify_destination(
         &destination,
         &lock_path(relative.as_path()),
@@ -154,7 +152,7 @@ fn write_provisioned_leaf(
     )?;
     let destination = relative.join_root(&project.project_root);
     let path_text = lock_path(relative.as_path());
-    let expected = expected_provisioned_bytes(&file.source, &project.manifest.symbols)?;
+    let expected = file.expected_bytes(project)?;
     let record = previous.get(&path_text);
     match classify_destination(&destination, &path_text, &expected, record)? {
         ProvisionedDestinationStatus::Missing => {

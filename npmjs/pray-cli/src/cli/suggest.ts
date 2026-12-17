@@ -14,6 +14,7 @@ export const TOP_LEVEL_COMMANDS = [
   "login",
   "manifest",
   "outdated",
+  "upstream",
   "package",
   "plan",
   "prayer",
