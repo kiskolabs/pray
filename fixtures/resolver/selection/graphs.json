@@ -1,0 +1,11 @@
+[
+  {"name":"chain", "roots":["a"], "required":[["a","b","~> 1.0"],["b","c","1.0.0"]]},
+  {"name":"diamond", "roots":["a"], "required":[["a","b","*"],["a","c","*"],["b","d","~> 1.0"],["c","d","1.0.0"]]},
+  {"name":"late-conflict", "roots":["a"], "required":[["a","b","*"],["a","c","*"],["c","b","~> 2.0"]]},
+  {"name":"reachable-cycle", "roots":["a"], "required":[["a","b","*"],["b","c","*"],["c","b","*"]]},
+  {"name":"unreachable-cycle", "roots":["a"], "required":[["b","c","*"],["c","b","*"]], "optional":[["a","b","~> 2.0"]]},
+  {"name":"optional-return", "roots":["a"], "required":[["a","b","*"]], "optional":[["b","a","~> 1.0"]]},
+  {"name":"optional-conflict", "roots":["a"], "required":[["a","b","*"],["b","c","*"]], "optional":[["a","c","~> 2.0"]]},
+  {"name":"missing-required", "roots":["a"], "required":[["a","missing","*"]]},
+  {"name":"legacy", "roots":["a"], "required":[["a","b","*"]], "legacy":true}
+]

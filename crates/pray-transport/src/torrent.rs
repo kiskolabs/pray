@@ -228,8 +228,7 @@ impl TransportAdapterFactory for TorrentTransportFactory {
     }
 
     fn create(&self, config: &PeerConfig) -> Result<Box<dyn TransportAdapter>> {
-        let torrent_config: TorrentConfig =
-            serde_json::from_value(config.config.clone()).unwrap_or_default();
+        let torrent_config: TorrentConfig = config.settings()?;
         let transport = TorrentTransport::new(torrent_config)?;
         Ok(Box::new(transport))
     }

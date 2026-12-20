@@ -181,7 +181,7 @@ fn beta_flow_rejects_corrupted_lockfile_after_clean_install() {
 }
 
 #[test]
-fn install_repairs_corrupted_rendered_output_and_lockfile() {
+fn install_requires_ownership_before_repairing_corrupted_output() {
     let repo = temporary_directory("pray-install-repair");
     create_fixture(&repo);
 
@@ -198,6 +198,18 @@ fn install_repairs_corrupted_rendered_output_and_lockfile() {
     fs::write(repo.join("Prayfile.lock"), "this is not a valid lockfile\n")
         .expect("corrupt lockfile");
     fs::write(repo.join("INSTRUCTIONS.md"), "broken rendered output\n").expect("corrupt rendered");
+
+    let refused = run_pray(&repo, &["install"]);
+    assert!(!refused.status.success());
+    assert_eq!(
+        fs::read(repo.join("INSTRUCTIONS.md")).unwrap(),
+        b"broken rendered output\n"
+    );
+    assert_eq!(
+        fs::read(repo.join("Prayfile.lock")).unwrap(),
+        b"this is not a valid lockfile\n"
+    );
+    fs::write(repo.join("Prayfile.lock"), &original_lockfile).expect("restore ownership");
 
     let reinstall = run_pray(&repo, &["install"]);
     assert!(

@@ -63,3 +63,25 @@ export function validateOptionalReferrals(packages: ResolvedPackage[]): void {
     }
   }
 }
+
+export function parentOrder(
+  packages: ReadonlyMap<string, ResolvedPackage>,
+): string[] {
+  const incoming = new Map<string, number>();
+  for (const entry of packages.values()) {
+    for (const edge of entry.spec.dependencies) {
+      if (!edge.optional)
+        incoming.set(edge.name, (incoming.get(edge.name) ?? 0) + 1);
+    }
+  }
+  const order = [...packages.keys()].filter((name) => !incoming.has(name));
+  for (const name of order) {
+    for (const edge of packages.get(name)?.spec.dependencies ?? []) {
+      if (edge.optional) continue;
+      const count = incoming.get(edge.name)! - 1;
+      incoming.set(edge.name, count);
+      if (!count) order.push(edge.name);
+    }
+  }
+  return order;
+}

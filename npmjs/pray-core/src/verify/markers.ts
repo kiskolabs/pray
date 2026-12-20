@@ -2,7 +2,9 @@ import { checksumManagedBodyLineRefs } from "../hashing.js";
 
 export function markerPositions(
   lines: string[],
-): Map<string, { openLine: number; closeLine: number; checksum: string }> {
+):
+  | Map<string, { openLine: number; closeLine: number; checksum: string }>
+  | undefined {
   const markers = new Map<
     string,
     { openLine: number; closeLine: number; checksum: string }
@@ -16,37 +18,47 @@ export function markerPositions(
       active?.body.push(line);
       continue;
     }
-    if (parsed === "ignore") {
+    if (parsed === true) {
       continue;
     }
     if (!active) {
+      if (markers.has(parsed)) return undefined;
       active = { id: parsed, openLine: index + 1, body: [] };
       continue;
     }
-    if (active.id === parsed) {
-      markers.set(active.id, {
-        openLine: active.openLine,
-        closeLine: index + 1,
-        checksum: checksumManagedBodyLineRefs(active.body),
-      });
-      active = undefined;
-    }
+    if (active.id !== parsed) return undefined;
+    markers.set(active.id, {
+      openLine: active.openLine,
+      closeLine: index + 1,
+      checksum: checksumManagedBodyLineRefs(active.body),
+    });
+    active = undefined;
   }
 
-  return markers;
+  return active ? undefined : markers;
 }
 
-function parseMarker(line: string): string | "ignore" | undefined {
+function parseMarker(line: string): string | true | undefined {
   const trimmed = line.trim();
   if (!trimmed.startsWith("<!-- pray:") || !trimmed.endsWith(" -->")) {
     return undefined;
   }
   const id = trimmed.slice("<!-- pray:".length, -" -->".length);
   if (id === "0 ignore-comments") {
-    return "ignore";
+    return true;
   }
   if (/^[a-z0-9]+$/.test(id)) {
     return id;
   }
   return undefined;
+}
+
+export function markerError(target: string) {
+  return {
+    kind: "verify_error",
+    message:
+      "Repair duplicate, nested or unmatched managed markers in " +
+      target +
+      " before retrying.",
+  };
 }

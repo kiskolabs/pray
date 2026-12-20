@@ -8,7 +8,6 @@ module Pray
 
     def write_rendered_targets(project, rendered, previous_lockfile = nil)
       validate_destinations!(project, previous_lockfile)
-      RenderReconcile.reject_managed_span_conflicts!(project, rendered, previous_lockfile) if previous_lockfile
       rendered.each do |target|
         PathSafety.validate_destination_path!(target.path)
         ensure_safe_destination_ancestors!(project.project_root, target.path, target.path)
@@ -16,7 +15,7 @@ module Pray
         FileUtils.mkdir_p(File.dirname(path))
         ensure_safe_destination_ancestors!(project.project_root, target.path, target.path)
         retired = RenderReconcile.retired_span_checksums(previous_lockfile, target)
-        write_rendered_content(path, target.path, target.content, retired)
+        write_rendered_content(path, target.path, target.content, retired, previous_lockfile)
       end
       materialize(project, previous_lockfile)
     end
@@ -27,6 +26,12 @@ module Pray
       planned_paths = planned.map(&:path).to_h { |path| [path, true] }
       planned.each { |file| write_leaf(project, file, previous) }
       prune_dropped(project, previous_lockfile, planned_paths) if previous_lockfile
+    end
+
+    def prune_dropped(project, previous, planned_paths)
+      each_dropped(project, previous, planned_paths) do |_path, destination, on_disk|
+        File.delete(destination) unless Transaction.replace(destination, on_disk, nil)
+      end
     end
 
     def provisioned_records(project)
@@ -131,7 +136,7 @@ module Pray
       )
     end
 
-    def prune_dropped(project, previous, planned_paths)
+    def each_dropped(project, previous, planned_paths)
       Array(previous.provisioned).each do |record|
         PathSafety.validate_destination_path!(record.path)
         next if planned_paths[record.path]
@@ -143,12 +148,12 @@ module Pray
         on_disk = read_regular_bytes(destination, record.path)
         if Hashing.sha256_prefixed(on_disk) == record.content_hash
           ensure_safe_destination_ancestors!(project.project_root, record.path, record.path)
-          File.delete(destination) unless Transaction.replace(destination, on_disk, nil)
+          yield record.path, destination, on_disk
         end
       end
     end
 
-    def layout_rendered_content(path, display, fresh, retired = {})
+    def layout_rendered_content(path, display, fresh, retired, lock)
       kind = destination_kind(path)
       return fresh if kind == :missing
 
@@ -156,15 +161,16 @@ module Pray
       unless kind == :regular
         raise Error.render("refusing to write `#{display}`; destination is not a regular file")
       end
-      RenderReconcile.reconcile_content(decode_utf8(read_regular_bytes(path, display), display), fresh, retired)
+      RenderReconcile.checked_content(decode_utf8(read_regular_bytes(path, display), display), fresh, retired, display, lock)
     end
 
-    def write_rendered_content(path, display, fresh, retired = {})
+    def write_rendered_content(path, display, fresh, retired, lock)
       return create_bytes(path, display, fresh) if destination_kind(path) == :missing
 
       open_regular(path, display, File::RDWR) do |file|
         existing = decode_utf8(read_destination_bytes(file, display), display)
-        content = RenderReconcile.reconcile_content(existing, fresh, retired)
+        content = RenderReconcile.checked_content(existing, fresh, retired, display, lock)
+        return if content == existing
         return if Transaction.replace(path, existing.b, content.b)
 
         file.rewind
@@ -266,8 +272,7 @@ module Pray
     end
 
     def open_path(path, display, flags)
-      no_follow = File.const_defined?(:NOFOLLOW) ? File::NOFOLLOW : 0
-      File.open(path, flags | no_follow) { |file| yield file }
+      File.open(path, flags | SourcePath::SAFE_OPEN) { |file| yield file }
     rescue Errno::ELOOP
       raise Error.render("refusing to write `#{display}` because it is a symbolic link")
     end

@@ -50,7 +50,17 @@ pub fn materialize_provisioned_exports(
         write_provisioned_leaf(project, file, &previous)?;
     }
     if let Some(lockfile) = previous_lockfile {
-        prune_dropped_leaves(project, lockfile, &planned_paths)?;
+        visit_dropped_leaves(
+            project,
+            lockfile,
+            &planned_paths,
+            |_, destination, on_disk| {
+                if !crate::transaction::replace(destination, Some(on_disk), None)? {
+                    fs::remove_file(destination)?;
+                }
+                Ok(())
+            },
+        )?;
     }
     Ok(())
 }
@@ -215,41 +225,10 @@ fn classify_destination(
     }
 }
 
-fn prune_dropped_leaves(
-    project: &ResolvedProject,
-    previous: &Lockfile,
-    planned_paths: &BTreeSet<String>,
-) -> PrayResult<()> {
-    for record in &previous.provisioned {
-        if planned_paths.contains(&record.path) {
-            continue;
-        }
-        let relative = validate_destination_path(&record.path)?;
-        ensure_safe_destination_ancestors(
-            &project.project_root,
-            relative.as_path(),
-            relative.as_str(),
-        )?;
-        let destination = relative.join_root(&project.project_root);
-        match destination_kind(&destination)? {
-            DestinationKind::Regular => {
-                let on_disk = read_regular_bytes(&destination, &record.path)?;
-                if sha256_prefixed(&on_disk) == record.content_hash {
-                    ensure_safe_destination_ancestors(
-                        &project.project_root,
-                        relative.as_path(),
-                        relative.as_str(),
-                    )?;
-                    if !crate::transaction::replace(&destination, Some(&on_disk), None)? {
-                        fs::remove_file(&destination)?;
-                    }
-                }
-            }
-            DestinationKind::Missing | DestinationKind::Symlink | DestinationKind::Other => {}
-        }
-    }
-    Ok(())
-}
+#[path = "render_prune.rs"]
+mod prune;
+pub use prune::dropped_provisioned_paths;
+use prune::visit_dropped_leaves;
 
 fn lock_path(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")

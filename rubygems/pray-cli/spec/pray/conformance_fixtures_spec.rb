@@ -55,7 +55,14 @@ RSpec.describe "RFC 0100 conformance fixtures" do
     expect(rendered.first.content).to eq(dest)
   end
 
-  %w[span-matching span-edited span-missing-dest span-removed span-orphan].each do |pack|
+  it "rejects a locked destination outside the project" do
+    dir = File.join(FIXTURES, "lockfile", "span-matching")
+    lockfile = Pray.read_lockfile(File.join(dir, "Prayfile.lock"))
+    lockfile.managed_span.first.target = "../other.md"
+    expect { Pray.inspect_locked_destinations(dir, lockfile) }.to raise_error(Pray::Error)
+  end
+
+  %w[span-matching span-edited span-missing-dest span-removed span-orphan span-ambiguous].each do |pack|
     it "inspects locked destinations for #{pack}" do
       dir = File.join(FIXTURES, "lockfile", pack)
       expected = JSON.parse(File.read(File.join(dir, "expected.json")))

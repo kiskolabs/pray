@@ -71,6 +71,19 @@ RSpec.describe Pray::RenderPatch do
     expect(patched).to include("unknown body")
   end
 
+  it "reorders surviving blocks and inserts between them without losing local text" do
+    a = managed_pair("alpha", "A")
+    b = managed_pair("beta", "B")
+    c = managed_pair("gamma", "C")
+    note = "Local note\r\n" + managed_pair("unknown", "Keep this")
+    existing = a + note + c + "Footer"
+    fresh = c + "\n" + b + a
+    patched = described_class.patch_rendered_content(existing, fresh)
+
+    expect(patched).to eq(c + note + b + a + "Footer")
+    expect(described_class.patch_rendered_content(patched, fresh)).to eq(patched)
+  end
+
   def managed_pair(identifier, body)
     "<!-- pray:#{identifier} -->\n#{body}\n<!-- pray:#{identifier} -->\n"
   end

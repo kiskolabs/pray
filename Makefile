@@ -1,4 +1,4 @@
-.PHONY: build clean install test test-rs test-rb test-ts test-release ruby-test \
+.PHONY: build clean install test test-rs test-rb test-ts test-release ruby-test model-check \
 	bench bench-compat bench-scaling pressure-bench size-check loc-check rfc-ids \
 	audit audit-rust audit-ruby audit-npm \
 	libyears libyears-rust libyears-ruby libyears-npm bump-homebrew bump-aur \
@@ -25,6 +25,17 @@ install:
 	cargo install --path crates/pray-cli --locked --force
 
 test: test-rs test-rb test-ts test-release
+
+model-check:
+	ruby scripts/pressure-bench.rb --self-test
+	cargo build --locked -p pray-cli
+	npm --prefix npmjs/pray-cli run build
+	PROPTEST_RNG_SEED=$${PROPTEST_RNG_SEED:-1} cargo test --locked -p pray-core --test selection_properties
+	cargo test --locked -p pray-core --lib shared_dependency_
+	ruby rubygems/pray-cli/benchmarks/choice_search_bench.rb
+	ruby scripts/check-write-recovery.rb
+	ruby usr/scripts/selection-check.rb
+	ruby usr/scripts/lock-matrix.rb
 
 test-rs:
 	cargo test --workspace --locked

@@ -18,12 +18,13 @@ pub use github::{
     select_github_release_asset, GitHubReleaseAsset, GitHubReleaseDocument,
 };
 pub use origin::{
-    latest_index_version, origin_archive_url, origin_index_url, origin_manifest_url,
-    parse_release_index, parse_release_manifest, select_manifest_asset, ReleaseAsset, ReleaseIndex,
-    ReleaseManifest,
+    check_upgrade_version, latest_index_version, origin_archive_url, origin_index_url,
+    origin_manifest_url, parse_release_index, parse_release_manifest, select_manifest_asset,
+    verified_manifest, ReleaseAsset, ReleaseIndex, ReleaseManifest,
 };
 pub use platform::{
     archive_extension, host_executable_name, host_release_platform, release_archive_kind,
+    verify_staged_release,
 };
 pub use replace::replace_executable;
 

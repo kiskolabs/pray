@@ -80,27 +80,37 @@ module Pray
         original.packages.find { |entry| entry.name == declaration.name }&.constraint || declaration.constraint
     end
 
-    def project_id(project, updated, selected, before, after, lock)
+    def package_index(lockfile)
+      return {} unless lockfile
+
+      lockfile.package.to_h { |entry| [[entry.name, entry.source], entry] }
+    end
+
+    def project_plan(project, updated, selected, before, after, lock)
       original = Pray.parse_manifest(before)
+      old_entries = package_index(project.previous_lockfile)
+      new_entries = package_index(updated)
       packages = project.packages.filter_map do |package|
         declaration = package.declaration
         name = declaration.name
         changes = package.git_fork_changes
-        next if selected && name != selected && !changes
 
-        match = ->(entry) { entry.name == name && entry.source == declaration.source }
-        previous = project.previous_lockfile&.package&.find(&match)
+        key = [name, declaration.source]
+        previous = old_entries[key]
+        current = new_entries[key]
+        next if selected && name != selected && !changes && previous&.version == current&.version
+
         old_constraint = previous_constraint(package, original)
         {
           "name" => name, "source" => package.upstream&.source || declaration.source,
           "from" => pin(previous, old_constraint),
-          "to" => pin(updated.package.find(&match), package.spec.upstream&.constraint || declaration.constraint),
+          "to" => pin(current, package.spec.upstream&.constraint || declaration.constraint),
           "spec_before" => hash_bytes(package.spec_before), "spec_after" => hash_bytes(changes&.spec_after || package.spec_before),
           "paths" => actions(changes)
         }
       end
-      id("version" => 1, "manifest_before" => hash_bytes(before), "manifest_after" => hash_bytes(after),
-        "lock_before" => hash_bytes(lock), "packages" => packages)
+      {"version" => 1, "manifest_before" => hash_bytes(before), "manifest_after" => hash_bytes(after),
+       "lock_before" => hash_bytes(lock), "packages" => packages}
     end
 
     def verify_local(project, applied: false)
@@ -118,7 +128,7 @@ module Pray
         end
         expected = (applied && changes) ? changes.spec_after : package.spec_before.b
         unless current && spec.b == expected
-          raise Error.integrity("#{package.declaration.name} changed during update. Run the preview again.")
+          raise Error.integrity("#{package.declaration.name} changed. Run `pray plan` again.")
         end
       end
     end

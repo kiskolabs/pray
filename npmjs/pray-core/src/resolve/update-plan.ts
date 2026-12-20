@@ -8,11 +8,11 @@ import { parsePackageSpecText } from "../package-spec/parser.js";
 import { renderPackageSpec } from "../package-spec/render.js";
 import { treeHashForRoot } from "../package-spec/tree-hash.js";
 import { readSourceFile } from "../source-path.js";
-import {
-  type PathAction,
-  type Pin,
-  type PlanPackage,
-  planId,
+import type {
+  PathAction,
+  Pin,
+  PlanPackage,
+  UpdatePlan,
 } from "../update-preview.js";
 import { type GitForkChanges, localFiles } from "./git-fork.js";
 import type { ResolvedProject } from "./types.js";
@@ -85,7 +85,7 @@ export function actions(changes: GitForkChanges): PathAction[] {
   });
 }
 
-export function projectPlanId(
+export function projectPlan(
   project: ResolvedProject,
   previous: Lockfile | undefined,
   updated: Lockfile,
@@ -93,16 +93,26 @@ export function projectPlanId(
   before: string,
   after: string,
   lock?: Buffer,
-) {
+): UpdatePlan {
   const original = parseManifest(before);
   const packages: PlanPackage[] = [];
+  const oldEntries = new Map(previous?.package.map((row) => [row.name, row]));
+  const newEntries = new Map(updated.package.map((row) => [row.name, row]));
   for (const entry of project.packages) {
     const { declaration, gitForkChanges: changes, specBefore } = entry;
     const { name, source } = declaration;
-    if (selected && name !== selected && !changes) continue;
     if (!specBefore) throw PrayError.integrity("missing prayspec for update");
-    const match = (row: LockedPackage) =>
-      row.name === name && row.source === source;
+    const match = (row: LockedPackage | undefined) =>
+      row?.source === source ? row : undefined;
+    const old = match(oldEntries.get(name));
+    const current = match(newEntries.get(name));
+    if (
+      selected &&
+      name !== selected &&
+      !changes &&
+      old?.version === current?.version
+    )
+      continue;
     const oldConstraint =
       parsePackageSpecText(specBefore.toString("utf8")).upstream?.constraint ??
       original.packages.find((pkg) => pkg.name === name)?.constraint ??
@@ -113,9 +123,9 @@ export function projectPlanId(
     packages.push({
       name,
       source: entry.upstream?.source ?? source ?? null,
-      from: pin(previous?.package.find(match), oldConstraint),
+      from: pin(old, oldConstraint),
       to: pin(
-        updated.package.find(match),
+        current,
         entry.spec.upstream?.constraint ?? declaration.constraint,
       ),
       spec_before: sha256Hex(specBefore),
@@ -123,13 +133,13 @@ export function projectPlanId(
       paths: changes ? actions(changes) : [],
     });
   }
-  return planId({
+  return {
     version: 1,
     manifest_before: sha256Hex(before),
     manifest_after: sha256Hex(after),
     lock_before: lock ? sha256Hex(lock) : null,
     packages,
-  });
+  };
 }
 
 export function verifyUpdateInputs(
@@ -146,7 +156,7 @@ export function verifyUpdateInputs(
     );
     const stale = () =>
       PrayError.integrity(
-        `${entry.declaration.name} changed during update. Run the preview again.`,
+        `${entry.declaration.name} changed. Run \`pray plan\` again.`,
       );
     const expected =
       phase === "after" && changes

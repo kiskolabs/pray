@@ -132,6 +132,8 @@ Parsers MUST reject any `render mode` other than `managed` (RFC 0034).
 
 ### 45. Conflict policy
 
+Before first adoption of a compose path, plan and write MUST refuse a different nonempty destination. An existing lock MUST list that exact path in a target's outputs to establish previous ownership. A marker or another target's lock alone cannot establish ownership. Missing, empty or byte-identical destinations may be adopted. On refusal, name the destination and tell the operator how to retain their text. Leave the destination and lock intact. Check again against the bytes being replaced.
+
 Default and only supported value:
 
 ```manifest
@@ -328,7 +330,7 @@ Group membership filters which spans are rendered for a selected environment; lo
 
 ## Security considerations
 
-A rewritten span is an integrity failure. Silence flags on spans are explicit; they MUST appear in the lock.
+A rewritten span is an integrity failure. The `silenced` flag MUST appear on each locked span. It does not suppress drift checks. Current writers emit `false`. An absent span alone provides no evidence of an intentional omission.
 
 ## Drawbacks
 

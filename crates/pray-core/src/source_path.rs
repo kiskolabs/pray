@@ -31,7 +31,7 @@ pub(crate) fn declared_directory(
         };
         current.push(part);
         match fs::symlink_metadata(&current) {
-            Ok(metadata) if metadata.file_type().is_symlink() => {
+            Ok(metadata) if crate::render_path_guard::redirected(&metadata) => {
                 return Err(PrayError::Integrity(format!(
                     "{label} is a symbolic link: {relative}"
                 )));
@@ -86,7 +86,7 @@ pub(crate) fn read_declared_file_bounded(
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(DeclaredRead::Missing),
             Err(error) => return Err(error.into()),
         };
-        if metadata.file_type().is_symlink() {
+        if crate::render_path_guard::redirected(&metadata) {
             return Err(PrayError::Integrity(format!(
                 "{label} is a symbolic link: {relative}"
             )));
@@ -123,7 +123,7 @@ fn read_without_following(
             "{label} is a directory: {relative}"
         )));
     }
-    if !metadata.is_file() {
+    if crate::render_path_guard::redirected(&metadata) || !metadata.is_file() {
         return Err(PrayError::Integrity(format!(
             "{label} is not a regular file: {relative}"
         )));
@@ -151,13 +151,20 @@ fn read_rest(file: &mut impl Read) -> PrayResult<Vec<u8>> {
 }
 
 #[cfg(unix)]
-fn add_no_follow(options: &mut OpenOptions) {
+pub(crate) fn add_no_follow(options: &mut OpenOptions) {
     use std::os::unix::fs::OpenOptionsExt;
-    options.custom_flags(libc::O_NOFOLLOW);
+    options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
 }
 
-#[cfg(not(unix))]
-fn add_no_follow(_options: &mut OpenOptions) {}
+#[cfg(windows)]
+pub(crate) fn add_no_follow(options: &mut OpenOptions) {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+}
+
+#[cfg(not(any(windows, unix)))]
+pub(crate) fn add_no_follow(_options: &mut OpenOptions) {}
 
 fn is_symlink_open_error(error: &std::io::Error) -> bool {
     #[cfg(unix)]

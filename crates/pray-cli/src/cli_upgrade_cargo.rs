@@ -36,7 +36,7 @@ pub(crate) fn staging_directory(label: &str) -> PrayResult<PathBuf> {
         .map_err(|error| PrayError::Unsupported(format!("system clock error: {error}")))?
         .as_nanos();
     let root = env::temp_dir().join(format!("pray-upgrade-{label}-{nanos}"));
-    fs::create_dir_all(&root)?;
+    fs::create_dir(&root)?;
     Ok(root)
 }
 

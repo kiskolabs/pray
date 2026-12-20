@@ -482,6 +482,8 @@ end
     )
     .expect("rewrite prayspec");
 
+    let destination = repo.join("INSTRUCTIONS.md");
+    let before = fs::read(&destination).unwrap();
     let update = run_pray(&repo, &["update", "sample/base"]);
     assert!(
         update.status.success(),
@@ -494,7 +496,8 @@ end
     assert!(stdout.contains("source: path:packages/base"));
     assert!(stdout.contains("exports affected: testing-basics"));
     assert!(stdout.contains("targets affected: tool_a"));
-    assert!(stdout.contains("rendered files affected: INSTRUCTIONS.md"));
+    assert_eq!(fs::read(destination).unwrap(), before);
+    assert!(stdout.contains("rendered files affected: none"));
     assert!(stdout.contains("warnings: none"));
     assert!(!stdout.contains("\"updated_packages\""));
     let lockfile = fs::read_to_string(repo.join("Prayfile.lock")).expect("lockfile exists");

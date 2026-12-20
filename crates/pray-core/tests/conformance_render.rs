@@ -79,6 +79,11 @@ fn lockfile_span_removed_fixture() {
 }
 
 #[test]
+fn lockfile_span_ambiguous_fixture() {
+    assert_span_kinds("lockfile/span-ambiguous");
+}
+
+#[test]
 fn lockfile_span_orphan_fixture() {
     assert_span_kinds("lockfile/span-orphan");
 }

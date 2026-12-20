@@ -43,6 +43,17 @@ new local body
     assert.equal(patchRenderedContent(existing, fresh), fresh);
   });
 
+  it("keeps local bytes between reordered blocks and before a new middle block", () => {
+    const span = (id: string) =>
+      `<!-- pray:${id} -->\n${id}\n<!-- pray:${id} -->\n`;
+    const [a, b, c] = [span("alpha"), span("beta"), span("gamma")];
+    const note = `Local note\r\n${span("unknown")}`;
+    const fresh = `${c}\n${b}${a}`;
+    const patched = patchRenderedContent(`${a}${note}${c}Footer`, fresh);
+    assert.equal(patched, `${c}${note}${b}${a}Footer`);
+    assert.equal(patchRenderedContent(patched, fresh), patched);
+  });
+
   it("drops unchanged retired and preserves edited and unknown spans", () => {
     const existing = `\
 <!-- pray:retired1 -->

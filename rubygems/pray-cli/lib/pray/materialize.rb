@@ -5,12 +5,16 @@ module Pray
     module_function
 
     def materialize_project(**options)
-      Transaction.run(Invocation.invocation_context.project_root) { materialize_in_transaction(**options) }
+      root = Invocation.invocation_context.project_root
+      return Transaction.check(root) { materialize_in_transaction(**options) } if options[:frozen]
+
+      Transaction.run(root) { materialize_in_transaction(**options) }
     end
 
     def materialize_in_transaction(
       manifest_path: nil,
       frozen: false,
+      strict: false,
       locked: false,
       offline: false,
       refresh: false,
@@ -28,8 +32,12 @@ module Pray
       end
 
       project_root = context.project_root
+      manifest = Pray.read_manifest_text(manifest_path)
+      lockfile_path = default_lockfile_path(project_root)
+      lock = TransactionJournal.snapshot(lockfile_path)
       options = ResolveOptions.new(
         offline: offline,
+        strict: strict,
         refresh: refresh,
         refresh_source_revisions: refresh,
         refresh_git_upstreams: refresh_git_upstreams,
@@ -67,7 +75,6 @@ module Pray
         end
       end
       rendered = Render.render_project(project)
-      lockfile_path = default_lockfile_path(project.project_root)
       next_lockfile = LockfileIO.build_lockfile(
         project.manifest_hash,
         project.environment,
@@ -89,9 +96,6 @@ module Pray
         unless Pray.lockfiles_equivalent?(existing, next_lockfile)
           raise Error.verify("lockfile needs update; rerun install to refresh Prayfile.lock")
         end
-        unless frozen
-          Render.write_rendered_targets(project, rendered, existing)
-        end
         if frozen
           rendered.each do |target|
             path = File.join(project.project_root, target.path)
@@ -107,13 +111,19 @@ module Pray
 
             raise Error.render("Provisioned file `#{file.path}` is missing or stale. Run `pray plan` to inspect the change.")
           end
+          return
         end
-        return
       end
 
-      GitFork.apply(project, line_merges: line_merges)
+      GitFork.apply(project, line_merges: line_merges) unless locked
       Render.write_rendered_targets(project, rendered, previous_lockfile)
-      Pray.write_lockfile_if_changed(lockfile_path, next_lockfile)
+      UpdatePreview.verify_local(project, applied: !locked)
+      unless Pray.read_manifest_text(manifest_path) == manifest && TransactionJournal.snapshot(lockfile_path) == lock
+        raise Error.integrity("project changed during install. Run `pray plan` again.")
+      end
+      return if locked || (previous_lockfile && Pray.lockfiles_equivalent?(previous_lockfile, next_lockfile))
+
+      Transaction.replace(lockfile_path, lock, LockfileIO.serialize_lockfile(next_lockfile).b)
     end
 
     def default_manifest_path(working_directory = Dir.pwd)

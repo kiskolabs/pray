@@ -76,3 +76,27 @@ fn upgrade_notice_uses_changelog_link() {
     assert!(stderr.contains("Run: pray upgrade"));
     assert!(stderr.contains("Changelog: https://github.com/kiskolabs/pray/blob/main/CHANGELOG.md"));
 }
+
+#[test]
+fn configured_origin_key_disallows_fallback() {
+    let root = empty_project_root();
+    let installed = root.join(pray_core::cli_upgrade::host_executable_name());
+    let original = env!("CARGO_BIN_EXE_pray");
+    fs::copy(original, &installed).unwrap();
+    for (mode, offline) in [("binary", "1"), ("auto", "0")] {
+        let output = Command::new(&installed)
+            .current_dir(&root)
+            .arg("upgrade")
+            .env("PATH", &root)
+            .env("PRAY_UPGRADE_SOURCE", mode)
+            .env("PRAY_OFFLINE", offline)
+            .env("PRAY_RELEASE_ORIGIN", "http://unused.invalid")
+            .env("PRAY_RELEASE_GITHUB", "")
+            .env("PRAY_RELEASE_PUBLIC_KEY", "invalid")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(4));
+        assert_eq!(fs::read(&installed).unwrap(), fs::read(original).unwrap());
+    }
+    fs::remove_dir_all(root).unwrap();
+}

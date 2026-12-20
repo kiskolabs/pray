@@ -22,9 +22,10 @@ pub fn extract_release_archive(
 }
 
 pub fn find_staged_executable(root: &Path, executable_name: &str) -> PrayResult<PathBuf> {
-    let direct = root.join(executable_name);
-    if direct.is_file() {
-        return Ok(direct);
+    if !matches!(executable_name, "pray" | "pray.exe") {
+        return Err(PrayError::Integrity(
+            "invalid release executable name".into(),
+        ));
     }
     let mut matches = Vec::new();
     collect_named_files(root, executable_name, &mut matches)?;
@@ -43,11 +44,12 @@ fn collect_named_files(root: &Path, name: &str, matches: &mut Vec<PathBuf>) -> P
     for entry in fs::read_dir(root)? {
         let entry = entry?;
         let path = entry.path();
-        if path.is_dir() {
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
             collect_named_files(&path, name, matches)?;
             continue;
         }
-        if entry.file_name().to_string_lossy() == name {
+        if kind.is_file() && entry.file_name().to_string_lossy() == name {
             matches.push(path);
         }
     }

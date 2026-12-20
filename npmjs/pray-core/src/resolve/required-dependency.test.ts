@@ -6,6 +6,7 @@ import { it } from "node:test";
 import { readLockfile } from "../lockfile/index.js";
 import { materializeProject } from "../materialize.js";
 import { resolveProject } from "./project.js";
+import { resolveRequiredPackages } from "./required-dependencies.js";
 
 function packageAt(
   root: string,
@@ -76,6 +77,61 @@ pray "sample/beta", path: "packages/beta"
       resolveProject(manifest),
       /sample\/beta.*sample\/alpha.*~> 2\.0/,
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("keeps the selected pin when a later package adds a satisfied edge", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pray-late-edge-"));
+  try {
+    packageAt(root, "alpha");
+    packageAt(root, "beta", "alpha");
+    const manifest = join(root, "Prayfile");
+    writeFileSync(
+      manifest,
+      `prayfile "1"
+pray "sample/alpha", "1.0.0", path: "packages/alpha"
+pray "sample/beta", path: "packages/beta"
+`,
+    );
+    const project = await resolveProject(manifest);
+    assert.equal(project.packages[0]?.declaration.constraint, "=1.0.0");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("reports one failed lookup when a later parent also needs the missing root", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pray-missing-root-"));
+  try {
+    packageAt(root, "first");
+    packageAt(root, "second", "first");
+    const manifest = join(root, "Prayfile");
+    writeFileSync(
+      manifest,
+      `prayfile "1"
+pray "sample/first", path: "packages/first"
+pray "sample/second", path: "packages/second"
+`,
+    );
+    const project = await resolveProject(manifest);
+    let attempts = 0;
+    await assert.rejects(
+      resolveRequiredPackages(
+        project.manifest.packages,
+        new Map(),
+        async (entry) => {
+          if (entry.name === "sample/first") {
+            attempts++;
+            throw new Error("unavailable");
+          }
+          return project.packages[1]!;
+        },
+      ),
+      /unavailable/,
+    );
+    assert.equal(attempts, 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -38,9 +38,11 @@ A version manifest has a `format` field with value `1`, the `version`, the sourc
 
 ### Publishing and verification
 
+The operator provisions a trusted Ed25519 public key out of band in `PRAY_RELEASE_PUBLIC_KEY` as standard Base64 of 32 bytes. Rotate by distributing the replacement key independently before switching the origin. A configured key requires the signed origin and disables automatic fallback to unsigned channels. The detached signature is standard Base64 of 64 bytes over the exact manifest bytes. Reject missing or invalid keys or signatures for any selected origin manifest. Refuse downgrades and mismatched versions. Without a configured key, only an unavailable origin index may lead to the separate GitHub or Cargo paths. Explicit source installation remains an operator choice.
+
 The publisher MUST upload and verify every archive, sidecar, manifest, and manifest signature before listing the version in the index. The index MUST withdraw a version before its objects are removed. Keep at least the ten latest direct-download releases once that many exist. A failed stage MUST leave the previously published index usable.
 
-The upgrader MUST verify the manifest against its configured release publisher identity, check that its version matches the selected version, and verify archive length and SHA-256 before extraction. It MUST reject paths that escape the staging directory and MUST validate the staged executable for the selected platform before replacing the active executable. A failed verification MUST preserve the installed binary and report a failure. The upgrader MAY override the default origin with an operator-configured HTTPS release origin that serves this path contract. When the configured or default origin is unavailable or has no archive for the platform, the upgrader MAY try a configured GitHub Releases repository for the same platform archive names and sha256 sidecars, then MAY use the documented Cargo workflow. A failed signature or digest MUST stop that upgrade attempt and MUST NOT fall through to a weaker source for the same attempt.
+The upgrader MUST verify the manifest against its configured release publisher identity, check that its version matches the selected version, and verify archive length and SHA-256 before extraction. It MUST reject paths that escape the staging directory and MUST validate the staged executable for the selected platform before replacing the active executable. For the initial platforms, the executable is named `pray` or `pray.exe`. Its sibling files `VERSION` and `SOURCE_COMMIT` MUST match the selected release and signed commit. Check the ELF, PE or universal Mach-O header for the expected platform. These checks do not establish native platform signing status. A failed verification MUST preserve the installed binary and report a failure. The upgrader MAY override the default origin with an operator-configured HTTPS release origin that serves this path contract. When no publisher key is configured and the index is unavailable, the upgrader MAY try a configured GitHub Releases repository for the same platform archive names and sha256 sidecars, then MAY use the documented Cargo workflow. A failed signature or digest MUST stop that upgrade attempt and MUST NOT fall through to a weaker source for the same attempt.
 
 GitHub Actions may produce unsigned archives. Only operator-signed release objects may be listed on the install origin. The operator MUST keep signing credentials local.
 
@@ -64,6 +66,6 @@ RFC 0060 binds a version to artifact hashes at the distribution boundary. The re
 
 ## Unresolved questions
 
-- Choose publisher signing keys, detached signature encoding, verifier key distribution and rotation, and the platform identity checks before enabling direct upgrades.
+- Choose production publisher keys, distribution procedures and platform identity checks.
 - Decide which operator tool signs Windows artifacts from non-Windows hosts and verify it on a tagged build.
 - Choose storage and routing for the fixed origin paths. The current deployment candidate is an R2 bucket behind the existing hostname.

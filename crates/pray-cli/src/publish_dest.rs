@@ -34,6 +34,7 @@ pub(crate) fn required_path_remote_root(
     }
 }
 
+#[cfg(feature = "auth")]
 pub(crate) fn optional_path_remote_root(to: Option<&str>, root: &Path) -> PrayResult<PathBuf> {
     match load_publish_remotes() {
         Ok((project_root, remotes)) if !remotes.is_empty() || to.is_some() => {

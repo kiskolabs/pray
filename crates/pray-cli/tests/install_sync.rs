@@ -123,7 +123,22 @@ fn sync_pulls_packages_from_configured_peers() {
     assert_eq!(synced_peers.as_array().expect("peer array").len(), 1);
     assert_eq!(synced_peers[0]["url"], upstream_url);
 
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let repeat = std::process::Command::new(env!("CARGO_BIN_EXE_pray"))
+        .args(["sync", "--root"])
+        .arg(&downstream_root)
+        .current_dir(&workspace)
+        .env("PRAY_NO_VERSION_CHECK", "1")
+        .stdout(writer)
+        .output()
+        .unwrap();
     let _ = server.kill();
+    assert!(repeat.status.success(), "{repeat:?}");
+    assert_eq!(
+        fs::read(downstream_root.join(artifact_path)).unwrap(),
+        upstream_artifact
+    );
     let _ = server.wait();
 }
 

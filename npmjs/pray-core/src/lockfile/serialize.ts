@@ -57,6 +57,13 @@ function formatSource(source: LockSource): string[] {
   return lines;
 }
 
+export function sameLockedPackage(
+  left: LockedPackage,
+  right: LockedPackage,
+): boolean {
+  return formatPackage(left).join("\n") === formatPackage(right).join("\n");
+}
+
 function formatPackage(packageEntry: LockedPackage): string[] {
   const lines = ["[[package]]"];
   const entries: Array<[string, string | number | boolean]> = [

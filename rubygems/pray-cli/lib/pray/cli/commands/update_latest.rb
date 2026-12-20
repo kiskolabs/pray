@@ -2,7 +2,7 @@
 
 module Pray
   module CLI
-    def latest_manifest(package, options, manifest_text)
+    def latest_manifest(package, options, manifest_text, json: false)
       project = resolve_current_project(options)
       if package && project.manifest.packages.none? { |entry| entry.name == package }
         raise Error.manifest("package #{package} not found")
@@ -39,7 +39,7 @@ module Pray
       upstream_plans = Upstream.plan_path_upstream_latest_constraints(
         project, previous, package, options
       )
-      print_latest_constraint_plans(manifest_updates, upstream_plans)
+      print_latest_constraint_plans(manifest_updates, upstream_plans) unless json
 
       options.upstream_constraints = upstream_plans.to_h { |plan| [plan.package_name, plan.new_constraint] }
       manifest_text

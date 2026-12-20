@@ -1,6 +1,6 @@
 import { parse } from "smol-toml";
 import { PrayError } from "../errors.js";
-import { sha256Prefixed } from "../hashing.js";
+import { sha256Prefixed } from "../sha256.js";
 import { parseLockfileValue } from "./parse.js";
 import { serializeLockfileText } from "./serialize.js";
 import type { Lockfile } from "./types.js";
@@ -18,9 +18,12 @@ export function parseLockfile(text: string): Lockfile {
   }
 }
 
-/** True when two lockfiles serialize to the same canonical TOML. */
+/** True when two lockfiles agree on all canonical fields except the producer. */
 export function lockfilesEquivalent(left: Lockfile, right: Lockfile): boolean {
-  return serializeLockfile(left) === serializeLockfile(right);
+  return (
+    serializeLockfile(left) ===
+    serializeLockfile({ ...right, generated_by: left.generated_by })
+  );
 }
 
 /** Serialize a lockfile to canonical TOML text. */

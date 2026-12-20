@@ -24,6 +24,11 @@ export function normalizeVersionConstraint(constraint: string): string {
 }
 
 export function versionSatisfies(version: string, constraint: string): boolean {
+  if (constraint.includes(",")) {
+    return constraint
+      .split(",")
+      .every((part) => versionSatisfies(version, part));
+  }
   const normalized = normalizeVersionConstraint(constraint);
   if (normalized.length === 0 || normalized === "*") {
     return true;
@@ -91,8 +96,9 @@ function rubyPessimisticToSemver(constraint: string): string {
   }
   const numbers = [0, 0, 0];
   for (let index = 0; index < parts.length; index += 1) {
-    const parsed = Number.parseInt(parts[index]!, 10);
-    if (Number.isNaN(parsed)) {
+    const component = parts[index]!;
+    const parsed = Number(component);
+    if (!/^\d+$/.test(component) || !Number.isSafeInteger(parsed)) {
       throw PrayError.resolution(`invalid constraint segment ${parts[index]}`);
     }
     numbers[index] = parsed;

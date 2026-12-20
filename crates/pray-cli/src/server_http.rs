@@ -22,15 +22,19 @@ pub(crate) fn strip_query(path: &str) -> &str {
     path.split_once('?').map(|(path, _)| path).unwrap_or(path)
 }
 
-pub(crate) fn query_parameter(path: &str, name: &str) -> Option<String> {
-    let query = path.split_once('?')?.1;
-    for pair in query.split('&') {
+fn sync_parameters(path: &str) -> serde_json::Value {
+    use serde_json::json;
+    let query = path.split_once('?').map_or("", |(_, query)| query);
+    let mut values = query.split('&').filter_map(|pair| {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if key == name {
-            return Some(value.to_string());
-        }
+        (key == "since").then_some(value)
+    });
+    // Preserve malformed and repeated cursors for validation by the RPC handler.
+    match (values.next(), values.next()) {
+        (None, _) => json!({}),
+        (Some(value), None) => json!({"since": value.parse::<i64>().ok()}),
+        _ => json!({"since": null}),
     }
-    None
 }
 
 static HTTP_REQUEST_SEQUENCE: AtomicU64 = AtomicU64::new(1);
@@ -58,13 +62,7 @@ pub(crate) fn http_to_rpc_request(
             RpcRequest::new(request_id, "federation.discovery", json!({}))
         }
         ("GET", "/v1/sync/index") => {
-            let mut params = json!({});
-            if let Some(since) =
-                query_parameter(path, "since").and_then(|value| value.parse::<i64>().ok())
-            {
-                params["since"] = json!(since);
-            }
-            RpcRequest::new(request_id, "sync.index", params)
+            RpcRequest::new(request_id, "sync.index", sync_parameters(path))
         }
         ("GET", path) if path.starts_with("/v1/sync/package/") => {
             let package_name = path.trim_start_matches("/v1/sync/package/");

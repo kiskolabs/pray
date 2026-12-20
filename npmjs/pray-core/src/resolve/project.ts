@@ -1,8 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { validateEnvironment } from "../environment.js";
 import { PrayError } from "../errors.js";
-import { prepareGitSources } from "../git/sources.js";
+import type { prepareGitSources } from "../git/sources.js";
 import { readLockfile } from "../lockfile/index.js";
 import { defaultLockfilePath } from "../lockfile/paths.js";
 import type { Lockfile } from "../lockfile/types.js";
@@ -22,12 +22,14 @@ import {
   findPrayspecFile,
   parsePackageSpec,
   satisfyPackageConstraint,
-  treeHashForRoot,
 } from "../package-spec/index.js";
-import { treeHashFromFileBytes } from "../package-spec/tree-hash.js";
+import {
+  readPackageFiles,
+  treeHashFromFileBytes,
+} from "../package-spec/tree-hash.js";
 import { activeInvocationContext } from "../project-context/runtime.js";
-
 import { readSourceFile } from "../source-path.js";
+import { resolveCatalogs } from "./catalogs.js";
 import { defaultResolveOptions, type ResolveOptions } from "./context.js";
 import { rejectDependencyCycles, validateOptionalReferrals } from "./deps.js";
 import {
@@ -47,7 +49,7 @@ import {
   resolvePackageRoot,
   vendoredPackageRoot,
 } from "./package-root.js";
-import { resolveRequiredPackages } from "./required-dependencies.js";
+
 import { sourceMap } from "./source-map.js";
 import type {
   ResolvedLocalFile,
@@ -72,19 +74,15 @@ export async function resolveProject(
   validateEnvironment(manifest, environment);
   const manifestHashValue = manifestHash(manifest);
   const sources = sourceMap(manifest.sources);
-  const gitSources = prepareGitSources(
-    projectRoot,
-    manifest.sources,
-    lockfile,
-    options.refreshSourceRevisions,
-    options.offline,
-  );
   const hostSources = new HostSourceSet(projectRoot, options);
 
-  const packages = await resolveRequiredPackages(
-    manifest.packages,
+  const { packages, gitSources } = await resolveCatalogs(
+    projectRoot,
+    manifest,
     sources,
-    (declaration) =>
+    lockfile,
+    options,
+    (declaration, gitSources) =>
       resolvePackage(
         projectRoot,
         sources,
@@ -213,9 +211,11 @@ export async function resolvePackage(
 
   const root = resolution.root;
   const specPath = findPrayspecFile(root);
-  const specBytes = declaration.path
-    ? readSourceFile(root, basename(specPath), "package specification")
-    : readFileSync(specPath);
+  const specBytes = readSourceFile(
+    root,
+    basename(specPath),
+    "package specification",
+  );
   const spec = parsePackageSpec(specBytes.toString("utf8"));
   if (spec.name !== declaration.name) {
     throw PrayError.resolution(
@@ -250,12 +250,11 @@ export async function resolvePackage(
       ),
     { root, specPath, specBefore: specBytes },
   );
-  const files = upstream?.changes?.after ?? fork?.files;
+  const files =
+    upstream?.changes?.after ?? fork?.files ?? readPackageFiles(root, spec);
   const selectedExports = selectExports(declaration, spec);
-  const treeHash = files
-    ? treeHashFromFileBytes(files)
-    : treeHashForRoot(root, spec);
-  const exportBodies = loadExportBodies(root, spec, selectedExports, files);
+  const treeHash = treeHashFromFileBytes(files);
+  const exportBodies = loadExportBodies(spec, selectedExports, files);
   const skillFiles = buildSkillFileIndex(spec);
   const resolved: ResolvedPackage = {
     declaration,

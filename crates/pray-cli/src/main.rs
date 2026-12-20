@@ -1,3 +1,5 @@
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 mod apply_report;
 mod archive_members;
 mod auth_client;
@@ -108,7 +110,6 @@ use pray_core::client_trust::prepare_ephemeral_home;
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
 use publish::publish_command;
-use std::env;
 use std::fs;
 use sync_command::sync_command;
 #[cfg(feature = "auth")]
@@ -116,17 +117,18 @@ use token_command::run_token_command;
 use yank::yank_command;
 
 fn main() {
-    let code = match run(env::args().skip(1).collect()) {
+    let mut json_preview = false;
+    let code = match invocation::arguments().and_then(|args| run(args, &mut json_preview)) {
         Ok(()) => 0,
         Err(error) => {
-            eprintln!("{error}");
+            update_report::print_command_error(&error, json_preview);
             error.exit_code()
         }
     };
     std::process::exit(code);
 }
 
-fn run(arguments: Vec<String>) -> PrayResult<()> {
+fn run(arguments: Vec<String>, json_preview: &mut bool) -> PrayResult<()> {
     let (flags, filtered) = cli_output::extract_global_flags(arguments);
     if flags.trust_global && !flags.trust_import {
         return Err(PrayError::Unsupported(
@@ -134,6 +136,7 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
         ));
     }
     let filtered = invocation::initialize(filtered)?;
+    *json_preview = update_report::is_json_preview(&filtered);
     if flags.no_input {
         std::env::set_var("PRAY_NO_INPUT", "1");
     }
@@ -153,7 +156,7 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
         None
     };
 
-    let execute = || match parse_command(filtered.clone())? {
+    let execute = |command| match command {
         Command::Manifest => manifest_command(),
         Command::Init { targets } => init_command(targets),
         Command::PrayerInit { name, directory } => prayer_init_command(name, directory),
@@ -279,7 +282,8 @@ fn run(arguments: Vec<String>) -> PrayResult<()> {
         Command::Completion { shell } => completion_command(&shell),
     };
 
-    let result = project_paths::run_project_command(&filtered, execute);
+    let result = parse_command(filtered.clone())
+        .and_then(|command| project_paths::run_project_command(command, execute));
 
     if result.is_ok() {
         cli_release::maybe_print_upgrade_notice(&filtered);

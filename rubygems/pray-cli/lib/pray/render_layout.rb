@@ -10,7 +10,7 @@ module Pray
         RenderDest.ensure_safe_destination_ancestors!(project.project_root, target.path, target.path)
         path = File.join(project.project_root, target.path)
         retired = RenderReconcile.retired_span_checksums(previous_lockfile, target)
-        content = RenderDest.layout_rendered_content(path, target.path, target.content, retired)
+        content = RenderDest.layout_rendered_content(path, target.path, target.content, retired, previous_lockfile)
         RenderedTarget.new(
           path: target.path,
           content: content,

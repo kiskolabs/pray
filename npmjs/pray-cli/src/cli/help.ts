@@ -106,6 +106,7 @@ const COMMAND_HELP: Record<string, string> = {
     "run update --latest, re-apply overlays, then bump the fork version.\n" +
     "Listed local compose files are re-embedded by pray install, not by update.\n\n" +
     "--dry-run prints a plan ID even with --quiet. It does not update project files.\n" +
+    "--dry-run --json prints the plan and ID without file contents. Omit --diff.\n" +
     "--diff requires --dry-run and shows up to 20 fork files and 64 KiB of changes.\n" +
     "--expect ID checks 24 lowercase hex digits before applying or previewing the update.\n" +
     "--major requires a package name.\n" +

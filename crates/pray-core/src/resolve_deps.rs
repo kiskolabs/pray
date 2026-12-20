@@ -1,6 +1,49 @@
 use crate::resolve::ResolvedPackage;
 use crate::{PrayError, PrayResult};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, VecDeque};
+
+/// Visit parents before their dependencies on the repair pass. The original
+/// queue still covers new edges and any nodes blocked by an old cycle.
+pub(crate) fn parent_order(packages: &[ResolvedPackage]) -> VecDeque<String> {
+    let mut incoming = HashMap::new();
+    let mut children = HashMap::new();
+    for package in packages {
+        let name = package.declaration.name.as_str();
+        let edges = children.entry(name).or_insert_with(Vec::new);
+        for edge in package
+            .spec
+            .dependencies
+            .iter()
+            .filter(|edge| !edge.optional)
+        {
+            edges.push(edge.name.as_str());
+            *incoming.entry(edge.name.as_str()).or_insert(0usize) += 1;
+        }
+    }
+    let mut order: VecDeque<_> = packages
+        .iter()
+        .map(|package| &package.declaration.name)
+        .filter(|name| !incoming.contains_key(name.as_str()))
+        .cloned()
+        .collect();
+    let mut cursor = 0;
+    while let Some(name) = order.get(cursor) {
+        // The rejected target has no package yet in a partial selection.
+        let Some(edges) = children.get(name.as_str()) else {
+            cursor += 1;
+            continue;
+        };
+        for &child in edges {
+            let count = incoming.get_mut(child).expect("counted required edge");
+            *count -= 1;
+            if *count == 0 {
+                order.push_back(child.to_owned());
+            }
+        }
+        cursor += 1;
+    }
+    order
+}
 
 pub(crate) fn reject_dependency_cycles(packages: &[ResolvedPackage]) -> PrayResult<()> {
     if packages.iter().all(|package| {

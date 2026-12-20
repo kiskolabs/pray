@@ -16,7 +16,7 @@ module Pray
         "manifest_hash = #{format_string(lockfile.manifest_hash)}"
       ]
       lines << "environment = #{format_string(lockfile.environment)}" if lockfile.environment
-      append_empty_fork_collections(lines, lockfile)
+      append_empty_collections(lines, lockfile)
       lines << ""
 
       lockfile.source.each { |entry| append_section(lines, format_source(entry)) }
@@ -29,10 +29,33 @@ module Pray
       "#{lines.join("\n")}\n"
     end
 
-    def append_empty_fork_collections(lines, lockfile)
-      return unless lockfile.package.any?(&:git_upstream)
+    def validate_header(data)
+      %w[prayfile_lock spec generated_by manifest_hash].each do |field|
+        unless data[field].is_a?(String) && !data[field].empty?
+          raise Error.parse("lockfile", "#{field} must be a nonempty string")
+        end
+      end
+    end
 
-      %i[source target managed_span].each do |field|
+    def validate_records(data, complete)
+      validate_header(data) if complete
+      %w[source package target managed_span provisioned].each do |field|
+        rows = data[field]
+        next if rows.nil? && (!complete || field == "provisioned")
+
+        unless rows.is_a?(Array) && rows.all?(Hash)
+          raise Error.parse("lockfile", "#{field} must be an array of tables")
+        end
+      end
+      %w[upstream git_upstream].each do |field|
+        if data["package"]&.any? { |package| package.key?(field) && !package[field].is_a?(Hash) }
+          raise Error.parse("lockfile", "package.#{field} must be a table")
+        end
+      end
+    end
+
+    def append_empty_collections(lines, lockfile)
+      %i[source package target managed_span].each do |field|
         lines << "#{field} = []" if lockfile.public_send(field).empty?
       end
     end
@@ -40,7 +63,7 @@ module Pray
     def append_section(lines, section_lines)
       return if section_lines.empty?
 
-      lines.concat(section_lines, [""])
+      lines.concat(section_lines) << ""
     end
 
     def format_source(entry)
@@ -157,6 +180,8 @@ module Pray
     end
 
     def format_string(value)
+      return "\"#{value}\"" unless value.match?(/[\x00-\x1f"\\\x7f]/)
+
       escapes = {8 => "\\b", 9 => "\\t", 10 => "\\n", 12 => "\\f", 13 => "\\r", 34 => "\\\"", 92 => "\\\\"}
       escaped = value.each_codepoint.map do |codepoint|
         escapes.fetch(codepoint) do

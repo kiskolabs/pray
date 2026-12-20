@@ -1,8 +1,8 @@
 import { existsSync, lstatSync } from "node:fs";
-import { resolve } from "node:path";
 import { sha256Prefixed } from "../hashing.js";
 import type { Lockfile } from "../lockfile/types.js";
 import { readRegularBytes } from "../render/destination-io.js";
+import { checkedDestination } from "../render/path-guard.js";
 import {
   expectedProvisionedBytes,
   plannedProvisionedFiles,
@@ -24,7 +24,7 @@ export function pushProvisionedFindings(
   );
   for (const file of plannedProvisionedFiles(project)) {
     const pathText = file.path.replaceAll("\\", "/");
-    const absolute = resolve(project.projectRoot, file.path);
+    const absolute = checkedDestination(project.projectRoot, file.path);
     try {
       if (lstatSync(absolute).isSymbolicLink()) {
         report.findings.push({

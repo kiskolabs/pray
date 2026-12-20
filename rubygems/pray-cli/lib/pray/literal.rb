@@ -54,6 +54,7 @@ module Pray
     end
 
     def find_top_level(input, token)
+      return nil unless input.include?(token)
       depth = 0
       quote = nil
       escaped = false

@@ -10,6 +10,7 @@ require_relative "path_safety"
 require_relative "http_body"
 require_relative "registry_paths"
 require_relative "registry_http_cache"
+require_relative "registry_selection"
 require_relative "git_materialize"
 
 module Pray
@@ -44,7 +45,7 @@ module Pray
 
     module_function
 
-    def resolve_registry_package_root(project_root, source_url, declaration, preferred_version: nil, offline: false)
+    def resolve_registry_package_root(project_root, source_url, declaration, preferred_version: nil, offline: false, strict: false)
       if local_source?(source_url)
         return resolve_local_registry_package_root(
           project_root,
@@ -52,13 +53,14 @@ module Pray
           RegistryPaths.local_registry_root(project_root, source_url),
           declaration,
           preferred_version: preferred_version,
+          strict: strict,
           offline: offline
         )
       end
 
-      metadata = fetch_package_metadata(source_url, declaration.name)
+      metadata = fetch_package_metadata(source_url, declaration.name, offline: offline)
       registry_latest_version = registry_latest_version_label(metadata)
-      selected = select_package_version(metadata, declaration.constraint, preferred_version)
+      selected = select_package_version(metadata, declaration.constraint, preferred_version, strict: strict)
       require_integrity_fields!(declaration.name, selected)
       cache_directory = registry_cache_directory(
         project_root,
@@ -89,7 +91,7 @@ module Pray
       )
     end
 
-    def resolve_local_registry_package_root(project_root, source_key, source_root, declaration, preferred_version: nil, offline: false)
+    def resolve_local_registry_package_root(project_root, source_key, source_root, declaration, preferred_version: nil, offline: false, strict: false)
       metadata_path = registry_metadata_path(source_root, declaration.name)
       unless File.exist?(metadata_path)
         raise Error.resolution(
@@ -101,7 +103,7 @@ module Pray
 
       metadata = parse_metadata(File.read(metadata_path, encoding: "UTF-8"))
       registry_latest_version = registry_latest_version_label(metadata)
-      selected = select_package_version(metadata, declaration.constraint, preferred_version)
+      selected = select_package_version(metadata, declaration.constraint, preferred_version, strict: strict)
       require_integrity_fields!(declaration.name, selected)
       cache_directory = registry_cache_directory(
         project_root,
@@ -132,13 +134,13 @@ module Pray
       )
     end
 
-    def fetch_package_metadata(source_url, package_name)
+    def fetch_package_metadata(source_url, package_name, offline: false)
       if local_source?(source_url)
         metadata_path = registry_metadata_path(source_url, package_name)
         return parse_metadata(File.read(metadata_path, encoding: "UTF-8"))
       end
 
-      RegistryHttpCache.fetch_package_metadata(source_url, package_name)
+      RegistryHttpCache.fetch_package_metadata(source_url, package_name, offline: offline)
     end
 
     def parse_metadata(text)
@@ -179,34 +181,6 @@ module Pray
       timestamp
     rescue ArgumentError
       raise Error.integrity("registry published_at must be whole UTC Unix seconds")
-    end
-
-    def select_package_version(metadata, constraint, preferred_version)
-      if preferred_version
-        version = metadata.versions.find { |entry| entry.version == preferred_version && !entry.yanked }
-        return version if version && Constraint.version_satisfies(version.version, constraint)
-      end
-
-      selected = nil
-      metadata.versions.each do |version|
-        next if version.yanked
-        next unless Constraint.version_satisfies(version.version, constraint)
-
-        selected = version if selected.nil? || compare_versions(version.version, selected.version).positive?
-      end
-
-      raise Error.resolution("no registry version for #{metadata.name} satisfies #{constraint}") unless selected
-
-      selected
-    end
-
-    def registry_latest_version_label(metadata)
-      highest = metadata.versions.reject(&:yanked).max_by { |entry| Gem::Version.new(entry.version) }
-      highest&.version
-    end
-
-    def compare_versions(left, right)
-      Gem::Version.new(left) <=> Gem::Version.new(right)
     end
 
     def read_local_artifact_bytes(source_root, artifact, offline: false)

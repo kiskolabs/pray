@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require "perfect_toml"
-
 require_relative "lockfile_serialize"
+require_relative "lockfile_cache"
 
 module Pray
   LOCAL_EMBED_PACKAGE = "local"
@@ -60,7 +60,7 @@ module Pray
     end
 
     def equivalent_to?(other)
-      canonicalized == other.canonicalized
+      generated_by && other.generated_by && canonicalized == other.canonicalized.tap { |copy| copy.generated_by = generated_by }
     end
   end
 
@@ -133,19 +133,20 @@ module Pray
       }
     end
 
-    def parse_lockfile(text)
+    def parse_lockfile(text, complete: false)
       data = PerfectTOML.parse(text)
+      LockfileSerialize.validate_records(data, complete || data.key?("generated_by"))
       from_hash(data)
     rescue PerfectTOML::ParseError => error
       raise Error.parse("lockfile", error.message)
     end
 
     def read_lockfile(path)
-      parse_lockfile(File.read(path))
+      parse_lockfile(File.read(path), complete: true)
     end
 
     def serialize_lockfile(lockfile)
-      lockfile_to_toml(lockfile.canonicalized)
+      lockfile_to_toml(lockfile)
     end
 
     def lockfile_hash(lockfile)
@@ -203,6 +204,7 @@ module Pray
         managed_span: rendered.flat_map(&:managed_spans)
       )
       if project
+        LockfileCache.retain_locations(lockfile, project.previous_lockfile)
         lockfile.provisioned = RenderDest.provisioned_records(project)
       end
       lockfile.canonicalized

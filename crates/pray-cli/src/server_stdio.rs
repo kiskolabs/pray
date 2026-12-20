@@ -1,7 +1,7 @@
 use crate::server::{handle_rpc, ServeAuth};
 use pray_core::ssh_rpc::{read_frame, write_frame, RpcRequest, RpcResponse};
 use pray_core::{PrayError, PrayResult};
-use std::io::{self, BufReader, Write};
+use std::io::{self, BufRead, BufReader};
 use std::path::PathBuf;
 
 pub fn run_stdio_server(root: PathBuf) -> PrayResult<()> {
@@ -9,12 +9,8 @@ pub fn run_stdio_server(root: PathBuf) -> PrayResult<()> {
     let stdin = io::stdin();
     let mut stdout = io::stdout();
     let mut reader = BufReader::new(stdin.lock());
-    loop {
-        let frame = match read_frame(&mut reader) {
-            Ok(frame) => frame,
-            Err(PrayError::Resolution(message)) if message == "rpc stream closed" => return Ok(()),
-            Err(error) => return Err(error),
-        };
+    while !reader.fill_buf()?.is_empty() {
+        let frame = read_frame(&mut reader)?;
         let request: RpcRequest =
             serde_json::from_slice(&frame).map_err(|error| PrayError::Parse {
                 kind: "ssh rpc request",
@@ -28,6 +24,6 @@ pub fn run_stdio_server(root: PathBuf) -> PrayResult<()> {
         let payload = serde_json::to_vec(&response)
             .map_err(|error| PrayError::Manifest(error.to_string()))?;
         write_frame(&mut stdout, &payload)?;
-        stdout.flush()?;
     }
+    Ok(())
 }

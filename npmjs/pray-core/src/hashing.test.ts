@@ -5,8 +5,21 @@ import {
   checksumManagedSpanContent,
   sha256Hex,
 } from "./hashing.js";
+import { sha256HexBytes } from "./sha256.js";
 
 describe("hashing", () => {
+  it("keeps the host and portable parser digests identical for text and byte views", () => {
+    const bytes = Uint8Array.from({ length: 1027 }, (_, index) => index % 256);
+    for (const input of [
+      "käyttö\r\n🌿",
+      bytes.subarray(2, 2),
+      bytes.subarray(1, 65),
+      bytes.subarray(3, 1026),
+    ]) {
+      assert.equal(sha256Hex(input), sha256HexBytes(input));
+    }
+  });
+
   it("checksum body line refs matches joined content", () => {
     const joined = checksumManagedSpanContent("alpha\nbeta\n\n");
     const refs = checksumManagedBodyLineRefs(["alpha", "beta", "", ""]);

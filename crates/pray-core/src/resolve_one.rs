@@ -41,20 +41,7 @@ pub(in crate::resolve) fn resolve_package(
         options,
     )?;
     let spec_path = find_prayspec_file(&root)?;
-    let spec_name = spec_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| PrayError::Resolution(format!("no prayspec file found in {:?}", root)))?;
-    let spec_text = match read_declared_file(&root, spec_name, "prayspec")? {
-        DeclaredRead::Bytes(bytes) => String::from_utf8(bytes)
-            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?,
-        DeclaredRead::Missing => {
-            return Err(PrayError::Resolution(format!(
-                "no prayspec file found in {:?}",
-                root
-            )));
-        }
-    };
+    let spec_text = read_spec(&root, &spec_path)?;
     let mut spec = parse_package_spec(&spec_text)?;
     if spec.name != declaration.name {
         return Err(PrayError::Resolution(format!(
@@ -141,4 +128,22 @@ pub(in crate::resolve) fn resolve_package(
         spec_before: spec_text,
         fork_changes,
     })
+}
+
+pub(super) fn read_spec(root: &Path, spec_path: &Path) -> PrayResult<String> {
+    let spec_name = spec_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| PrayError::Resolution(format!("no prayspec file found in {:?}", root)))?;
+    let spec_text = match read_declared_file(root, spec_name, "prayspec")? {
+        DeclaredRead::Bytes(bytes) => String::from_utf8(bytes)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?,
+        DeclaredRead::Missing => {
+            return Err(PrayError::Resolution(format!(
+                "no prayspec file found in {:?}",
+                root
+            )));
+        }
+    };
+    Ok(spec_text)
 }

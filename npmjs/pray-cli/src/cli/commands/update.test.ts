@@ -52,21 +52,21 @@ describe("update flags", () => {
     );
   });
 
-  it("rejects dry-run with json", async () => {
+  it("rejects dry-run diff with json", async () => {
     await assert.rejects(
-      () => runUpdateCommand(["--dry-run", "--json"]),
+      () => runUpdateCommand(["--dry-run", "--diff", "--json"]),
       (error: unknown) =>
         error instanceof PrayError &&
-        error.message.includes("--json is not supported with --dry-run"),
+        error.message.includes("update preview failed"),
     );
   });
 
-  it("rejects latest dry-run with json", async () => {
+  it("rejects latest dry-run diff with json", async () => {
     await assert.rejects(
-      () => runUpdateCommand(["--latest", "--dry-run", "--json"]),
+      () => runUpdateCommand(["--latest", "--dry-run", "--diff", "--json"]),
       (error: unknown) =>
         error instanceof PrayError &&
-        error.message.includes("--json is not supported with --dry-run"),
+        error.message.includes("update preview failed"),
     );
   });
 });

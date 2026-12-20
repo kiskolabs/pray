@@ -17,7 +17,7 @@ module Pray
             raise Error.unsupported("--expect requires one ID of 24 lowercase hexadecimal digits")
           end
           flags[:expect] = value
-        when "--dry-run", "--diff", "--latest", "--offline"
+        when "--dry-run", "--diff", "--latest", "--offline", "--json"
           flags[argument] = true
         else
           raise Error.unsupported("unknown update flag: #{argument}") if argument.start_with?("--")
@@ -27,6 +27,9 @@ module Pray
         end
       end
       raise Error.unsupported("--diff requires --dry-run") if flags["--diff"] && !flags["--dry-run"]
+
+      raise Error.unsupported("--json requires --dry-run") if flags["--json"] && !flags["--dry-run"]
+      raise Error.unsupported("--json is not supported with --diff") if flags["--json"] && flags["--diff"]
 
       flags
     end
@@ -39,6 +42,21 @@ module Pray
 
     def update_command(arguments)
       flags = update_arguments(arguments)
+      root = Invocation.invocation_context.project_root
+      return Transaction.check(root) { execute_update(flags) } if flags["--dry-run"]
+
+      Transaction.run(root) { execute_update(flags) }
+    rescue Error, SystemCallError => error
+      raise unless arguments.include?("--json") && arguments.include?("--dry-run")
+
+      category = error.is_a?(Error) ? error.category : :io
+      failure = Error.new(category, "update preview failed")
+      conflict = category == :resolution && error.message.include?("upstream merge conflict")
+      puts JSON.generate(version: 1, plan_id: nil, plan: nil, conflicts: conflict, error: failure.exit_code)
+      raise failure
+    end
+
+    def execute_update(flags)
       package = flags[:package]
       before = Pray.read_manifest_text(manifest_path)
       lock = TransactionJournal.snapshot(lockfile_path)
@@ -49,40 +67,63 @@ module Pray
         offline: !!flags["--offline"], refresh: true, refresh_source_revisions: true, refresh_git_upstreams: true,
         ignore_locked_versions: package.nil?, unlocked_packages: package ? Set[package] : Set.new
       )
-      options.update_manifest = flags["--latest"] ? latest_manifest(package, options, before) : before
+      options.update_manifest = flags["--latest"] ? latest_manifest(package, options, before, json: flags["--json"]) : before
       project = resolve_current_project(options)
       rendered = Render.render_project(project)
       updated = build_lockfile(project, rendered)
       previous = project.previous_lockfile
-      updated = merge_selected_package_update(previous, updated, package) if previous && package
+      updated = merge_selected_package_update(previous, updated, package, project) if previous && package
       preview = Plan.build_materialization_preview(project, rendered, updated, lockfile_path, previous)
-      id = UpdatePreview.project_id(project, updated, package, before, options.update_manifest, lock)
+      if previous
+        planned = preview.provisioned.to_h
+        RenderDest.each_dropped(project, previous, planned) { |path| preview.provisioned << [path, "remove"] }
+      end
+      plan = UpdatePreview.project_plan(project, updated, package, before, options.update_manifest, lock)
+      canonical = UpdatePreview.canonical_json(plan)
+      id = Digest::SHA256.hexdigest(canonical)[0, 24]
       if flags[:expect] && flags[:expect] != id
         raise Error.integrity("update plan mismatch: expected #{flags[:expect]}, computed #{id}")
       end
       verify_update_files(before, lock)
       UpdatePreview.verify_local(project)
-      if flags["--dry-run"]
-        Plan.print_materialization_report(preview, :plan) unless Terminal.quiet?
-        print UpdateDiff.display(project) if flags["--diff"] && !Terminal.quiet?
-        puts "plan: #{id}"
-        return
-      end
+      return print_update_preview(flags, project, preview, canonical, id) if flags["--dry-run"]
 
       lines = {}
       GitFork.apply(project, line_merges: lines)
       Render.write_rendered_targets(project, rendered, previous)
       Transaction.replace(manifest_path, before.b, options.update_manifest.b)
-      serialized = LockfileIO.serialize_lockfile(updated).b
+      serialized = if previous && Pray.lockfiles_equivalent?(updated, previous)
+        lock
+      else
+        LockfileIO.serialize_lockfile(updated).b
+      end
       unless Transaction.replace(lockfile_path, lock, serialized)
         raise Error.render("update requires a project write transaction")
       end
       UpdatePreview.verify_local(project, applied: true)
       verify_update_files(options.update_manifest, serialized)
-      ApplyReport.local_summary_lines(previous, project).each { |line| Terminal.println_stdout(line) }
+      print_update_destinations(preview, :install)
       lines.each do |name, paths|
         Terminal.println_stdout("#{name} line-merged: #{Upstream.format_fork_paths(paths, "paths")}")
       end
+    end
+
+    def print_update_destinations(preview, mode)
+      return if Terminal.quiet?
+
+      Plan.print_materialization_report(preview, mode)
+      paths = (preview.targets + preview.provisioned).filter_map { |path, status| path unless status == "unchanged" }
+      Terminal.println_stdout("rendered files affected: #{paths.empty? ? "none" : paths.uniq.sort.join(", ")}")
+    end
+
+    def print_update_preview(flags, project, preview, canonical, id)
+      if flags["--json"]
+        puts JSON.generate(version: 1, plan_id: id, plan: JSON.parse(canonical), omitted_paths: 0, conflicts: false)
+        return
+      end
+      print_update_destinations(preview, :plan)
+      print UpdateDiff.display(project) if flags["--diff"] && !Terminal.quiet?
+      puts "plan: #{id}"
     end
   end
 end

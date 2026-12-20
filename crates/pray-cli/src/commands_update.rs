@@ -1,7 +1,7 @@
 use crate::apply_report::{
     build_materialization_preview, print_materialization_report, MaterializationMode,
 };
-use crate::lockfile_ops::build_lockfile;
+use crate::lockfile_ops::{build_lockfile, read_lock};
 use crate::project_paths::{
     lockfile_path, manifest_path, resolve_project, resolve_project_with_options,
 };
@@ -17,6 +17,7 @@ use pray_core::render::{
 };
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
+use std::io::Write;
 
 struct Update {
     package: Option<String>,
@@ -28,14 +29,6 @@ struct Update {
     before: String,
     after: String,
     lock: Option<String>,
-}
-
-fn read_lock() -> PrayResult<Option<String>> {
-    match std::fs::read_to_string(lockfile_path()) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.into()),
-    }
 }
 
 pub(crate) fn update_command(
@@ -64,9 +57,9 @@ pub(crate) fn update_command(
             ));
         }
     }
-    if dry_run && json {
+    if diff && json {
         return Err(PrayError::Unsupported(
-            "--json is not supported with --dry-run".into(),
+            "--json is not supported with --diff".into(),
         ));
     }
     let before = read_manifest_text(&manifest_path())?;
@@ -130,7 +123,7 @@ fn write_update(
         before,
         after,
         lock,
-        latest,
+        latest: _,
     } = request;
     let previous_lockfile = lock
         .as_deref()
@@ -142,10 +135,10 @@ fn write_update(
         &rendered,
         previous_lockfile.as_ref(),
     )?;
-    let updated_lockfile = build_lockfile(&project, &laid_out)?;
+    let updated_lockfile = build_lockfile(&project, &laid_out, previous_lockfile.as_ref())?;
     let merged_lockfile = match (previous_lockfile.as_ref(), package.as_deref()) {
         (Some(previous), Some(name)) => {
-            merge_selected_package_update(previous, &updated_lockfile, name)
+            merge_selected_package_update(previous, &updated_lockfile, name, &project)?
         }
         _ => updated_lockfile,
     };
@@ -156,7 +149,7 @@ fn write_update(
         &lockfile_path(),
         previous_lockfile.as_ref(),
     )?;
-    let id = project
+    let canonical = project
         .update_plan(
             &before,
             &after,
@@ -164,8 +157,10 @@ fn write_update(
             &merged_lockfile,
             package.as_deref(),
         )?
-        .id();
-    if let Some(expected) = expect.filter(|value| value != &id) {
+        .canonical_json();
+    let digest = pray_core::hashing::sha256_hex(canonical.as_bytes());
+    let id = &digest[..24];
+    if let Some(expected) = expect.filter(|value| value != id) {
         return Err(PrayError::Integrity(format!(
             "update plan mismatch: expected {expected}, computed {id}"
         )));
@@ -180,24 +175,33 @@ fn write_update(
     }
     project.verify_update_inputs()?;
     if dry_run {
-        if latest {
-            print_materialization_report(&preview, MaterializationMode::Plan);
-        } else {
-            print_remote_summary(
-                previous_lockfile.as_ref(),
-                &merged_lockfile,
-                package.as_deref(),
-                &project,
+        if json {
+            writeln!(
+                std::io::stdout(),
+                r#"{{"version":1,"plan_id":"{id}","plan":{canonical},"omitted_paths":0,"conflicts":false}}"#
             )?;
+            return Ok(());
         }
+        print_materialization_report(&preview, MaterializationMode::Plan);
+        print_update_summary(
+            previous_lockfile.as_ref(),
+            &merged_lockfile,
+            package.as_deref(),
+            &project,
+            "Remote update preview",
+            Some(&preview),
+        )?;
+        print_constraint_blocked_packages(&project, "Remote update preview", false)?;
         if diff && !crate::cli_output::quiet() {
-            print!("{}", project.update_diff());
+            write!(std::io::stdout(), "{}", project.update_diff())?;
         }
-        println!("plan: {id}");
+        writeln!(std::io::stdout(), "plan: {id}")?;
         return Ok(());
     }
     pray_core::resolve::apply_git_fork_changes(&project)?;
     write_rendered_targets_with_previous_lockfile(&project, &rendered, previous_lockfile.as_ref())?;
+    #[cfg(test)]
+    crate::commands_materialize::tests::after_write();
     if before != after {
         pray_core::transaction::replace_checked(
             &project.manifest_path,
@@ -205,7 +209,10 @@ fn write_update(
             after.as_bytes(),
         )?;
     }
-    let serialized = merged_lockfile.serialized()?;
+    let serialized = match (&previous_lockfile, &lock) {
+        (Some(previous), Some(raw)) if merged_lockfile.equivalent_to(previous) => raw.clone(),
+        _ => merged_lockfile.serialized()?,
+    };
     pray_core::transaction::replace_checked(
         &lockfile_path(),
         lock.as_deref().map(str::as_bytes),
@@ -237,6 +244,7 @@ fn write_update(
             package.as_deref(),
             &project,
             "Update summary",
+            Some(&preview),
         )?;
         print_constraint_blocked_packages(&project, "Update summary", !reported)?;
         for (name, paths) in pray_core::resolve::git_fork_line_merges(&project) {
@@ -267,9 +275,9 @@ pub(crate) fn unlock_command(package: String) -> PrayResult<()> {
         &rendered,
         Some(&previous_lockfile),
     )?;
-    let updated_lockfile = build_lockfile(&project, &laid_out)?;
+    let updated_lockfile = build_lockfile(&project, &laid_out, Some(&previous_lockfile))?;
     let merged_lockfile =
-        merge_selected_package_update(&previous_lockfile, &updated_lockfile, &package);
+        merge_selected_package_update(&previous_lockfile, &updated_lockfile, &package, &project)?;
     write_rendered_targets_with_previous_lockfile(&project, &rendered, Some(&previous_lockfile))?;
     write_lockfile(&lockfile_path(), &merged_lockfile)?;
     crate::cli_output::println_stdout(format!("Unlocked {package}"));
@@ -278,7 +286,7 @@ pub(crate) fn unlock_command(package: String) -> PrayResult<()> {
 
 #[path = "commands_update_remote.rs"]
 mod remote;
-use remote::print_remote_summary;
+
 pub(crate) use remote::{
     constraint_preview_options, preview_remote_updates, remote_preview_options,
 };

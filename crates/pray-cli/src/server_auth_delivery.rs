@@ -25,6 +25,6 @@ pub(crate) fn deliver_verification_code(root: &Path, email: &str, code: &str) ->
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
     }
-    eprintln!("verification delivered for {email}");
+    let _ = writeln!(std::io::stderr(), "verification delivered for {email}");
     Ok(())
 }

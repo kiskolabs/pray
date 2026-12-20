@@ -63,10 +63,27 @@ def benchmark_reconciliation
     body = (line * (body_size / line.bytesize)) + ("x" * (body_size % line.bytesize))
     fresh = prefix + body + suffix
     existing = "#{fresh}\n"
-    comparison = measure { Pray::RenderPatch.patch_rendered_content(existing, fresh) == existing }
+    comparison = measure do
+      raise "reconciliation changed local bytes" unless Pray::RenderPatch.patch_rendered_content(existing, fresh) == existing
+    end
     report("render_reconcile", comparison, "bytes=#{existing.bytesize} scans=1")
   end
 end
 
-benchmark_search
-benchmark_reconciliation
+def benchmark_adjacent_spans
+  [10, 100, 1_000].each do |count|
+    spans = Array.new(count) { |i| "<!-- pray:bench#{i} -->\nText\n<!-- pray:bench#{i} -->\n" }
+    existing = spans.join
+    fresh = spans.join("\n")
+    comparison = measure do
+      raise "incorrect separator restoration" unless Pray::RenderPatch.patch_rendered_content(existing, fresh) == fresh
+    end
+    report("adjacent_spans", comparison, "spans=#{count} input_bytes=#{existing.bytesize} output_bytes=#{fresh.bytesize}")
+  end
+end
+
+unless ARGV == ["--adjacent"]
+  benchmark_search
+  benchmark_reconciliation
+end
+benchmark_adjacent_spans

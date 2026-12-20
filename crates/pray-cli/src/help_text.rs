@@ -136,6 +136,7 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
              run update --latest, re-apply overlays, then bump the fork version.\n\
              Listed local compose files are re-embedded by pray install, not by update.\n\n\
              --dry-run prints a plan ID even with --quiet. It does not update project files.\n\
+             --dry-run --json prints the plan and ID without file contents. Omit --diff.\n\
              --diff requires --dry-run and shows up to 20 fork files and 64 KiB of changes.\n\
              --expect ID checks 24 lowercase hex digits before applying or previewing the update.\n\
              --major requires a package name.\n\
@@ -249,11 +250,10 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
         "upgrade" => Some(
             "install the latest pray CLI release\n\n\
              Usage: pray upgrade\n\n\
-             Prefers a platform binary from PRAY_RELEASE_ORIGIN \
-             (default https://pray.kisko.dev), then GitHub Releases \
-             (PRAY_RELEASE_GITHUB, default kiskolabs/pray), then \
-             `cargo install pray-cli --locked --force` with a temporary \
-             CARGO_TARGET_DIR removed afterward.\n\
+             Set PRAY_RELEASE_PUBLIC_KEY to require a verified publisher at PRAY_RELEASE_ORIGIN \
+             (default https://pray.kisko.dev). A selected manifest requires this key.\n\
+             Without a key, an unavailable index permits GitHub Releases (PRAY_RELEASE_GITHUB, \
+             default kiskolabs/pray), then cargo install pray-cli --locked --force.\n\
              PRAY_UPGRADE_SOURCE=auto|binary|source selects the chain.",
         ),
         "version" => Some("print the pray CLI version\n\nUsage: pray version\n       pray -V | --version"),

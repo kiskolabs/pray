@@ -119,7 +119,9 @@ impl Lockfile {
     }
 
     pub fn equivalent_to(&self, other: &Self) -> bool {
-        self == &other.canonicalized()
+        let mut other = other.canonicalized();
+        other.generated_by.clone_from(&self.generated_by);
+        self == &other
     }
 }
 
@@ -151,6 +153,12 @@ pub fn parse_lockfile(text: &str) -> PrayResult<Lockfile> {
         kind: "lockfile",
         message: error.to_string(),
     })?;
+    if lockfile.generated_by.is_empty() {
+        return Err(PrayError::Parse {
+            kind: "lockfile",
+            message: "generated_by must be nonempty".into(),
+        });
+    }
     if lockfile
         .package
         .iter()

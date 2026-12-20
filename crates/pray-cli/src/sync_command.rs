@@ -43,13 +43,13 @@ pub(crate) fn sync_command(root: PathBuf, peers: Vec<String>) -> PrayResult<()> 
             PrayError::Unsupported(format!("failed to start sync runtime: {error}"))
         })?;
 
-    let summary = runtime.block_on(async { synchronize_registry(&root, peer_sources).await })?;
+    let summary = synchronize_registry(&runtime, &root, peer_sources)?;
     record_root_revision(&root, RevisionAction::Sync)?;
 
-    println!(
+    crate::cli_output::println_stdout(format!(
         "Synchronized {} package(s) from {} peer(s); learned {} peer(s)",
         summary.packages, summary.peers, summary.known_peers
-    );
+    ));
     Ok(())
 }
 
@@ -59,7 +59,8 @@ pub(crate) struct SyncSummary {
     known_peers: usize,
 }
 
-pub(crate) async fn synchronize_registry(
+fn synchronize_registry(
+    runtime: &tokio::runtime::Runtime,
     root: &Path,
     peer_sources: Vec<String>,
 ) -> PrayResult<SyncSummary> {
@@ -95,9 +96,8 @@ pub(crate) async fn synchronize_registry(
         peer_count += 1;
         let peer = federation_peer_config(&peer_source);
         let transport = registry.create(&peer).map_err(map_transport_error)?;
-        let discovery = transport
-            .fetch_discovery(&peer)
-            .await
+        let discovery = runtime
+            .block_on(transport.fetch_discovery(&peer))
             .map_err(map_transport_error)?;
         if discovery.spec != "pray-federation-v1" {
             return Err(PrayError::Resolution(format!(
@@ -120,9 +120,8 @@ pub(crate) async fn synchronize_registry(
             }
         }
 
-        let index = transport
-            .fetch_index(&peer, None)
-            .await
+        let index = runtime
+            .block_on(transport.fetch_index(&peer, None))
             .map_err(map_transport_error)?;
         if index.spec != "prayfile-distribution-1" {
             return Err(PrayError::Resolution(format!(
@@ -132,9 +131,8 @@ pub(crate) async fn synchronize_registry(
         }
 
         for package_summary in index.packages {
-            let metadata = transport
-                .fetch_package(&peer, &package_summary.name)
-                .await
+            let metadata = runtime
+                .block_on(transport.fetch_package(&peer, &package_summary.name))
                 .map_err(map_transport_error)?;
             if metadata.name != package_summary.name {
                 return Err(PrayError::Resolution(format!(
@@ -143,13 +141,13 @@ pub(crate) async fn synchronize_registry(
                 )));
             }
             sync_package_from_peer(
+                runtime,
                 root,
                 &peer,
                 transport.as_ref(),
                 metadata,
                 &mut package_versions_by_name,
-            )
-            .await?;
+            )?;
         }
     }
 
@@ -171,20 +169,19 @@ pub(crate) async fn synchronize_registry(
     })
 }
 
-pub(crate) async fn sync_package_from_peer(
+fn sync_package_from_peer(
+    runtime: &tokio::runtime::Runtime,
     root: &Path,
     peer: &PeerConfig,
     transport: &dyn TransportAdapter,
     metadata: pray_transport::PackageMetadata,
     package_versions_by_name: &mut BTreeMap<String, BTreeMap<String, RegistryPackageVersion>>,
 ) -> PrayResult<()> {
-    if !package_versions_by_name.contains_key(&metadata.name) {
-        let existing_versions = load_local_package_versions(root, &metadata.name)?;
-        package_versions_by_name.insert(metadata.name.clone(), existing_versions);
-    }
-    let package_versions = package_versions_by_name
-        .get_mut(&metadata.name)
-        .expect("package versions should be initialized");
+    use std::collections::btree_map::Entry;
+    let package_versions = match package_versions_by_name.entry(metadata.name.clone()) {
+        Entry::Occupied(entry) => entry.into_mut(),
+        Entry::Vacant(entry) => entry.insert(load_local_package_versions(root, &metadata.name)?),
+    };
 
     for version in metadata.versions {
         let mut local_version = sync_package_version_from_transport(&version)?;
@@ -213,9 +210,8 @@ pub(crate) async fn sync_package_from_peer(
             url: local_version.artifact.clone(),
             hash: artifact_hash.clone(),
         };
-        let bytes = transport
-            .fetch_artifact(peer, &artifact)
-            .await
+        let bytes = runtime
+            .block_on(transport.fetch_artifact(peer, &artifact))
             .map_err(map_transport_error)?;
         let computed_hash = sha256_prefixed(&bytes);
         if &computed_hash != artifact_hash {

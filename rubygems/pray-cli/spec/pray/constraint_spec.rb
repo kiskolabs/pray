@@ -41,4 +41,16 @@ RSpec.describe Pray::Constraint do
       expect(described_class.latest_constraint_for_package("^1.0", "2.1.0")).to eq("^2.1")
     end
   end
+
+  it "excludes prereleases unless explicitly requested" do
+    expect(Pray::Constraint.version_satisfies("1.3.0-beta.1", "~> 1.2")).to be(false)
+    expect(Pray::Constraint.version_satisfies("1.3.0-beta.1", "^1.2")).to be(false)
+    expect(Pray::Constraint.version_satisfies("1.3.0-beta.1", "1.3.0-beta.1")).to be(true)
+  end
+
+  it "rejects malformed range components" do
+    ["~> 1.2oops", "^1..2", "^1.2."].each do |range|
+      expect { Pray::Constraint.version_satisfies("1.2.0", range) }.to raise_error(Pray::Error)
+    end
+  end
 end

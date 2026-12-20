@@ -20,6 +20,12 @@ pub(crate) fn resolve_ssh_registry_package_root(
     use crate::ssh_client::with_pray_ssh_session;
     use serde_json::json;
 
+    if context.offline {
+        return Err(PrayError::Resolution(format!(
+            "offline install has no cached SSH registry metadata for {}",
+            declaration.name
+        )));
+    }
     with_pray_ssh_session(source_url, |session| {
         let metadata = fetch_ssh_registry_package_metadata(session, &declaration.name)?;
         let registry_latest_version = registry_latest_version_label(&metadata);
@@ -65,12 +71,6 @@ pub(crate) fn resolve_ssh_registry_package_root(
         )? {
             cached.registry_latest_version = registry_latest_version.clone();
             return Ok(cached);
-        }
-        if context.offline {
-            return Err(crate::registry_cache::offline_package_error(
-                &declaration.name,
-                &selected.version,
-            ));
         }
 
         if cache_directory.exists() {

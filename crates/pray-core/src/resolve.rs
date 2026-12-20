@@ -1,7 +1,7 @@
 use crate::manifest::{Manifest, ManifestPackage, ManifestSource};
 use crate::package_spec::PackageSpec;
 use crate::resolve_context::ResolveOptions;
-use crate::resolve_git_sources::{prepare_git_sources, prepare_pray_ssh_host_keys};
+use crate::resolve_git_sources::prepare_pray_ssh_host_keys;
 
 pub use crate::resolve_git::{
     discover_distribution_root, git_source_cache_directory, global_git_cache_ready,
@@ -177,3 +177,7 @@ fn source_map(sources: &[ManifestSource]) -> BTreeMap<String, ManifestSource> {
 #[cfg(test)]
 #[path = "resolve_unit.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "resolve_branches.rs"]
+mod branches;

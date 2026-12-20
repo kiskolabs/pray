@@ -16,7 +16,7 @@ module Pray
       end
 
       def append_empty_line
-        @content << "\n"
+        append_line("")
       end
 
       def append_body(body)

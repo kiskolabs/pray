@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { PrayError } from "../errors.js";
 import { normalizeLineEndings, sha256Prefixed } from "../hashing.js";
 import type { ManifestLocal } from "../manifest/types.js";
-import { rejectSourceSymlinks } from "../source-path.js";
+import { readRegularSource, rejectSourceSymlinks } from "../source-path.js";
 import type { ResolvedLocalFile } from "./types.js";
 
 export function resolveLocalFile(
@@ -25,7 +25,9 @@ export function resolveLocalFile(
     }
     throw PrayError.resolution(missingLocalEmbedGuidance(declaration.path));
   }
-  const content = normalizeLineEndings(readFileSync(path, "utf8"));
+  const content = normalizeLineEndings(
+    readRegularSource(path, "local source").toString("utf8"),
+  );
   return {
     path,
     manifestPath: declaration.path,

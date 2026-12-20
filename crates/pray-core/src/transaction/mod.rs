@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod destination_tests;
 mod journal;
 mod owner;
 #[cfg(unix)]
@@ -8,6 +10,29 @@ use journal::Journal;
 use std::{cell::RefCell, fs, path::Path};
 
 thread_local! { static ACTIVE: RefCell<Option<Journal>> = const { RefCell::new(None) }; }
+
+/// Exclude writers in an initialized project without replaying pending changes.
+pub fn check<T>(root: &Path, operation: impl FnOnce() -> PrayResult<T>) -> PrayResult<T> {
+    crate::render_path_guard::ensure_safe_destination_ancestors(
+        root,
+        Path::new(".pray/write-state/owner"),
+        "project write state",
+    )?;
+    let directory = root.join(".pray/write-state");
+    if !directory.try_exists()? {
+        return operation();
+    }
+    let _owner = owner::acquire(&directory)?;
+    if !matches!(
+        crate::render_file::destination_kind(&directory.join("journal"))?,
+        crate::render_file::DestinationKind::Missing
+    ) {
+        return Err(owner::failure(
+            "An interrupted write needs recovery. Back up local edits and run `pray plan` before retrying.",
+        ));
+    }
+    operation()
+}
 
 pub fn run<T>(root: &Path, operation: impl FnOnce() -> PrayResult<T>) -> PrayResult<T> {
     let root = if root.is_absolute() {
@@ -123,6 +148,8 @@ pub(crate) fn replace(
         let Some(journal) = active.as_mut() else {
             return Ok(false);
         };
+        #[cfg(test)]
+        destination_tests::edit_after_ownership_check(path);
         journal.replace(path, before, after)?;
         Ok(true)
     })

@@ -169,8 +169,7 @@ impl TransportAdapterFactory for FederationTransportFactory {
     }
 
     fn create(&self, config: &PeerConfig) -> Result<Box<dyn TransportAdapter>> {
-        let federation_config: FederationConfig =
-            serde_json::from_value(config.config.clone()).unwrap_or_default();
+        let federation_config: FederationConfig = config.settings()?;
         let transport = FederationTransport::new(self.label, federation_config)?;
         Ok(Box::new(transport))
     }

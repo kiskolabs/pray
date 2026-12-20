@@ -62,6 +62,33 @@ module PressureBench
     end
   end
 
+  def compare(before, after)
+    %w[implementations loads samples_per_load benchmark_iterations benchmark_warmup network output_sha256_by_load].each do |field|
+      raise ArgumentError, "different #{field}" unless before.fetch(field) == after.fetch(field)
+    end
+    count = before.fetch("samples_per_load")
+    raise ArgumentError, "need at least three samples" if count < 3
+
+    before.fetch("implementations").to_h do |implementation|
+      loads = before.fetch("loads").map(&:to_s).to_h do |load|
+        before.fetch("output_sha256_by_load").fetch(load)
+        differences = SAMPLE_KEYS.to_h do |key|
+          samples = [before, after].map do |report|
+            values = report.fetch("summaries").fetch(implementation).fetch(load).fetch(key).fetch("raw")
+            raise ArgumentError, "incomplete #{implementation} #{load} #{key}" unless values.size == count
+            values
+          end
+          if %w[input_bytes output_bytes].include?(key) && samples.flatten.uniq.size != 1
+            raise ArgumentError, "different #{key} for #{implementation} #{load}"
+          end
+          [key, (median(samples.last) - median(samples.first)).round(6)]
+        end
+        [load, differences]
+      end
+      [implementation, loads]
+    end
+  end
+
   def propose_ceilings(summaries, headroom:, previous: nil)
     loads = summaries.to_h do |load, summary|
       ceilings = SAMPLE_KEYS.to_h do |key|
@@ -77,18 +104,28 @@ module PressureBench
         end
         [key, proposed]
       end
-      [load.to_s, ceilings]
+      [load.to_s, (previous&.dig("loads", load.to_s) || {}).merge(ceilings)]
     end
-    {"version" => 1, "headroom" => headroom, "loads" => loads}
+    {"version" => 1, "headroom" => headroom, "loads" => (previous&.dig("loads") || {}).merge(loads)}
   end
 
   def propose_multi(impl_summaries, headroom:, previous: nil)
-    implementations = impl_summaries.to_h do |impl, summaries|
-      prior = previous&.dig("implementations", impl) ||
-        (impl == "rust" && previous&.key?("loads") ? previous : nil)
-      [impl, propose_ceilings(summaries, headroom: headroom, previous: prior)]
+    implementations = if previous&.key?("loads")
+      {"rust" => previous}
+    else
+      (previous&.fetch("implementations") || {}).dup
+    end
+    impl_summaries.each do |impl, summaries|
+      implementations[impl] = propose_ceilings(summaries, headroom: headroom, previous: implementations[impl])
     end
     {"version" => 2, "headroom" => headroom, "implementations" => implementations}
+  end
+
+  def write_ceilings(path, proposed, failures)
+    return false unless failures.empty?
+
+    File.write(path, JSON.pretty_generate(proposed) + "\n")
+    true
   end
 
   def gate_failures(summaries, ceilings)

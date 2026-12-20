@@ -1,7 +1,7 @@
 #[cfg(not(feature = "auth"))]
 use crate::hashing::sha256_prefixed;
 #[cfg(not(feature = "auth"))]
-use crate::{PrayError, PrayResult};
+use crate::PrayResult;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,20 +146,6 @@ pub use crate::auth_store::{
 
 #[cfg(not(feature = "auth"))]
 pub fn ssh_public_key_fingerprint_text(public_key: &str) -> PrayResult<String> {
-    let mut fields = public_key.split_whitespace();
-    let algorithm = fields.next().ok_or_else(|| PrayError::Parse {
-        kind: "public key",
-        message: "public key must include an algorithm".to_string(),
-    })?;
-    let encoded_key = fields.next().ok_or_else(|| PrayError::Parse {
-        kind: "public key",
-        message: "public key must include key bytes".to_string(),
-    })?;
-    if algorithm != "ssh-ed25519" {
-        return Err(PrayError::Unsupported(format!(
-            "unsupported public key algorithm: {algorithm}"
-        )));
-    }
-
-    Ok(sha256_prefixed(format!("{algorithm} {encoded_key}").as_bytes()).to_ascii_uppercase())
+    let (encoded, _) = crate::package_integrity::parse_ssh_ed25519_public_key(public_key)?;
+    Ok(sha256_prefixed(format!("ssh-ed25519 {encoded}").as_bytes()).to_ascii_uppercase())
 }

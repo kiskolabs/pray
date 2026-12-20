@@ -26,6 +26,14 @@ pub fn render_project(project: &ResolvedProject) -> PrayResult<Vec<RenderedTarge
                     )));
                 }
             }
+            if !crate::verify::valid_render(
+                &rendered_target.content,
+                &rendered_target.managed_spans,
+            ) {
+                return Err(PrayError::Render(
+                    crate::verify::marker_error(output).message,
+                ));
+            }
             rendered.push(rendered_target);
         }
     }
@@ -38,7 +46,7 @@ pub use crate::render_write::{
 };
 
 pub use crate::render_dest::{
-    materialize_provisioned_exports, provisioned_destination_status,
+    dropped_provisioned_paths, materialize_provisioned_exports, provisioned_destination_status,
     provisioned_destination_statuses, provisioned_lock_records, ProvisionedDestinationStatus,
 };
 pub use crate::render_provisioned::{
@@ -51,6 +59,29 @@ pub use crate::render_file::read_destination_text;
 mod patch_tests {
     use crate::render_patch::{patch_rendered_content, patch_rendered_content_with_retired};
     use std::collections::BTreeMap;
+
+    #[test]
+    fn managed_order_matches_fresh_across_permutations_and_insertions() {
+        let span = |id| format!("<!-- pray:{id} -->\n{id}\n<!-- pray:{id} -->\n");
+        let body = |order: &str| order.chars().map(span).collect::<Vec<_>>().join("\n");
+        let orders = [
+            "a", "b", "c", "ab", "ba", "bc", "cb", "ac", "ca", "abc", "acb", "bac", "bca", "cab",
+            "cba",
+        ];
+        for old in orders {
+            for new in orders {
+                if !old.chars().all(|id| new.contains(id)) {
+                    continue;
+                }
+                let surround = |body: String| format!("Local heading\r\n{body}Local footer");
+                let fresh = body(new);
+                let patch = |existing: &str| patch_rendered_content(existing, &fresh);
+                let installed = patch(&surround(body(old)));
+                assert_eq!(installed, surround(fresh.clone()), "{old} -> {new}");
+                assert_eq!(patch(&installed), installed, "{old} -> {new} replay");
+            }
+        }
+    }
 
     #[test]
     fn preserves_unmarked_text_and_updates_managed_body() {
@@ -88,7 +119,7 @@ new body
     }
 
     #[test]
-    fn inserts_leading_managed_span_from_fresh_and_drops_stale_unmarked_embed() {
+    fn inserts_leading_managed_span_without_discarding_unmarked_text() {
         let existing = "\
 header
 
@@ -111,7 +142,8 @@ package body
 ";
         let patched = patch_rendered_content(existing, fresh);
         assert!(patched.contains("new local body"));
-        assert!(!patched.contains("old local body"));
+        assert!(patched.contains("old local body"));
+        assert_eq!(patched.matches("header").count(), 1);
         assert!(patched.contains("<!-- pray:local001 -->"));
         assert!(patched.contains("package body"));
     }

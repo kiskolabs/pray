@@ -1,18 +1,20 @@
-use crate::hashing::{checksum_managed_body_line_refs, checksum_managed_span_content};
+use crate::hashing::checksum_managed_span_content;
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Segment {
     Text(String),
-    Managed { id: String, body: String },
+    Managed {
+        id: String,
+        body: String,
+        raw: String,
+    },
 }
 
 /// Preserve unmarked text from `existing` while replacing managed spans from `fresh`.
 ///
-/// When `existing` has no managed spans that overlap `fresh`, use `fresh` as the
-/// new layout and retain unmatched spans whose ownership cannot be retired safely.
-/// When `fresh` introduces managed spans before the first shared id, take that
-/// leading region from `fresh` so local compose sources can gain markers and update.
+/// Only an unchanged, retired span is safe to remove. A lock records no
+/// checksum for text outside markers.
 #[cfg(test)]
 pub fn patch_rendered_content(existing: &str, fresh: &str) -> String {
     patch_rendered_content_with_retired(existing, fresh, &BTreeMap::new())
@@ -24,17 +26,21 @@ pub fn patch_rendered_content_with_retired(
     retired: &BTreeMap<String, String>,
 ) -> String {
     let fresh_segments = split_segments(fresh);
-    let fresh_managed: BTreeMap<String, String> = fresh_segments
+    let fresh_managed: std::collections::BTreeSet<_> = fresh_segments
         .iter()
         .filter_map(|segment| match segment {
-            Segment::Managed { id, body } => Some((id.clone(), body.clone())),
+            Segment::Managed { id, .. } => Some(id.as_str()),
             Segment::Text(_) => None,
         })
         .collect();
-    let existing_segments: Vec<Segment> = split_segments(existing)
+    let original = split_segments(existing);
+    let first = original
+        .iter()
+        .position(|segment| matches!(segment, Segment::Managed { .. }));
+    let existing_segments: Vec<Segment> = original
         .into_iter()
         .filter(|segment| match segment {
-            Segment::Managed { id, body } if !fresh_managed.contains_key(id) => retired
+            Segment::Managed { id, body, .. } if !fresh_managed.contains(id.as_str()) => retired
                 .get(id)
                 .is_none_or(|expected| checksum_managed_span_content(body) != *expected),
             _ => true,
@@ -47,157 +53,90 @@ pub fn patch_rendered_content_with_retired(
             Segment::Text(_) => None,
         })
         .collect();
-    let existing_overlap = existing_segments.iter().any(|segment| match segment {
-        Segment::Managed { id, .. } => fresh_managed.contains_key(id),
-        Segment::Text(_) => false,
-    });
-    if !existing_overlap {
-        return preserve_unmatched_managed(fresh, &existing_segments, &fresh_managed);
-    }
-    let mut used = std::collections::BTreeSet::new();
-    let mut output = String::new();
-    let remaining_existing = if fresh_managed
-        .keys()
-        .any(|id| !existing_ids.contains(id.as_str()))
-    {
-        let Some(shared_id) = fresh_segments.iter().find_map(|segment| match segment {
-            Segment::Managed { id, .. } if existing_ids.contains(id.as_str()) => Some(id.as_str()),
-            _ => None,
-        }) else {
-            return fresh.to_string();
-        };
-        for segment in &fresh_segments {
-            match segment {
-                Segment::Managed { id, .. } if id == shared_id => break,
-                Segment::Text(text) => output.push_str(text),
-                Segment::Managed { id, body } => {
-                    used.insert(id.clone());
-                    push_managed_span(&mut output, id, body);
-                }
-            }
-        }
-        skip_until_managed(&existing_segments, shared_id)
-    } else {
-        existing_segments.as_slice()
-    };
-    for (index, segment) in remaining_existing.iter().enumerate() {
-        match segment {
-            Segment::Text(text) => output.push_str(text),
-            Segment::Managed { id, body } => {
-                let replacement = fresh_managed
-                    .get(id)
-                    .cloned()
-                    .unwrap_or_else(|| body.clone());
-                used.insert(id.clone());
-                push_managed_span(&mut output, id, &replacement);
-                if let Some(Segment::Managed { id: next_id, .. }) =
-                    remaining_existing.get(index + 1)
-                {
-                    output.push_str(&text_between(&fresh_segments, id, next_id));
-                }
-            }
-        }
-    }
-    append_unused_fresh_spans(&fresh_segments, &used, &mut output);
-    if !output.ends_with('\n') {
-        output.push('\n');
-    }
-    output
-}
-
-fn preserve_unmatched_managed(
-    fresh: &str,
-    existing_segments: &[Segment],
-    fresh_managed: &BTreeMap<String, String>,
-) -> String {
-    let unmatched: Vec<_> = existing_segments
+    let mut shared = fresh_segments
         .iter()
-        .filter_map(|segment| match segment {
-            Segment::Managed { id, body } if !fresh_managed.contains_key(id) => Some((id, body)),
+        .enumerate()
+        .filter_map(|(index, segment)| match segment {
+            Segment::Managed { id, .. } if existing_ids.contains(id.as_str()) => Some(index),
             _ => None,
         })
-        .collect();
-    if unmatched.is_empty() {
-        return fresh.to_string();
+        .peekable();
+    if shared.peek().is_none() {
+        let fresh = match fresh_segments.first() {
+            Some(Segment::Text(header)) if first.is_some() && existing.starts_with(header) => {
+                fresh.strip_prefix(header).unwrap_or(fresh)
+            }
+            _ => fresh,
+        };
+        return replace_layout(fresh, &existing_segments, first);
     }
-    let mut output = fresh.to_string();
-    if !output.is_empty() && !output.ends_with('\n') {
-        output.push('\n');
-    }
-    for (id, body) in unmatched {
-        push_managed_span(&mut output, id, body);
+    // Existing managed slots anchor local bytes. Fill them in declaration
+    // order, including new blocks before the next shared block or footer.
+    let last = fresh_segments
+        .iter()
+        .rposition(|s| matches!(s, Segment::Managed { .. }))
+        .unwrap();
+    let added = !fresh_managed.is_subset(&existing_ids);
+    let mut cursor = 0;
+    let mut output = String::new();
+    for (index, segment) in existing_segments.iter().enumerate() {
+        match segment {
+            Segment::Text(text) => output.push_str(text),
+            Segment::Managed { id, raw, .. } => {
+                if !fresh_managed.contains(id.as_str()) {
+                    output.push_str(raw);
+                    continue;
+                }
+                let Some(slot) = shared.next() else {
+                    return existing.to_owned();
+                };
+                let end = if shared.peek().is_none() { last } else { slot };
+                if let Segment::Text(text) = &fresh_segments[cursor] {
+                    let keep_gap = if cursor == 0 {
+                        !added || existing.starts_with(text)
+                    } else {
+                        !matches!(&existing_segments[index - 1],
+                            Segment::Managed { id, .. } if fresh_managed.contains(id.as_str()))
+                    };
+                    if keep_gap {
+                        cursor += 1;
+                    }
+                }
+                for part in &fresh_segments[cursor..=end] {
+                    output.push_str(match part {
+                        Segment::Text(text) => text,
+                        Segment::Managed { raw, .. } => raw,
+                    });
+                }
+                cursor = end + 1;
+            }
+        }
     }
     output
 }
 
-fn text_between(segments: &[Segment], left: &str, right: &str) -> String {
-    let mut copying = false;
-    let mut text = String::new();
-    for segment in segments {
+fn replace_layout(fresh: &str, segments: &[Segment], first: Option<usize>) -> String {
+    let Some(index) = first else {
+        return fresh.to_owned();
+    };
+    let mut output = String::new();
+    for (position, segment) in segments.iter().enumerate() {
+        if position == index {
+            output.push_str(fresh);
+        }
         match segment {
-            Segment::Managed { id, .. } if id == left => {
-                copying = true;
-                text.clear();
-            }
-            Segment::Managed { id, .. } if copying => {
-                return if id == right { text } else { String::new() };
-            }
-            Segment::Text(body) if copying => text.push_str(body),
-            _ => {}
+            Segment::Text(text) => output.push_str(text),
+            Segment::Managed { raw, .. } => output.push_str(raw),
         }
     }
-    String::new()
-}
-
-fn append_unused_fresh_spans(
-    fresh_segments: &[Segment],
-    used: &std::collections::BTreeSet<String>,
-    output: &mut String,
-) {
-    let mut pending_text = String::new();
-    let mut seen_used = false;
-    for segment in fresh_segments {
-        match segment {
-            Segment::Managed { id, body } => {
-                if used.contains(id) {
-                    seen_used = true;
-                    pending_text.clear();
-                    continue;
-                }
-                output.push_str(&pending_text);
-                pending_text.clear();
-                push_managed_span(output, id, body);
-            }
-            Segment::Text(text) => {
-                if seen_used {
-                    pending_text.push_str(text);
-                }
-            }
-        }
+    if index == segments.len() {
+        output.push_str(fresh);
     }
-}
-
-fn skip_until_managed<'a>(segments: &'a [Segment], id: &str) -> &'a [Segment] {
-    match segments.iter().position(|segment| match segment {
-        Segment::Managed { id: found, .. } => found == id,
-        Segment::Text(_) => false,
-    }) {
-        Some(index) => &segments[index..],
-        None => segments,
-    }
-}
-
-fn push_managed_span(output: &mut String, id: &str, body: &str) {
-    output.push_str(&format!("<!-- pray:{id} -->\n"));
-    if !body.is_empty() {
-        output.push_str(body.trim_end_matches('\n'));
-        output.push('\n');
-    }
-    output.push_str(&format!("<!-- pray:{id} -->\n"));
+    output
 }
 
 fn split_segments(content: &str) -> Vec<Segment> {
-    let lines: Vec<&str> = content.lines().collect();
+    let lines: Vec<&str> = content.split_inclusive('\n').collect();
     let mut segments = Vec::new();
     let mut text = String::new();
     let mut index = 0usize;
@@ -207,22 +146,16 @@ fn split_segments(content: &str) -> Vec<Segment> {
                 if !text.is_empty() {
                     segments.push(Segment::Text(std::mem::take(&mut text)));
                 }
-                let body_lines = &lines[index + 1..close];
-                let body = if body_lines.is_empty() {
-                    String::new()
-                } else {
-                    let mut body = body_lines.join("\n");
-                    body.push('\n');
-                    body
-                };
-                let _ = checksum_managed_body_line_refs(body_lines);
-                segments.push(Segment::Managed { id, body });
+                segments.push(Segment::Managed {
+                    id,
+                    body: lines[index + 1..close].concat(),
+                    raw: lines[index..=close].concat(),
+                });
                 index = close + 1;
                 continue;
             }
         }
         text.push_str(lines[index]);
-        text.push('\n');
         index += 1;
     }
     if !text.is_empty() {

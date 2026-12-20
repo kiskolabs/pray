@@ -3,10 +3,23 @@ use pray_core::resolve::{resolve_project_in_context, ResolvedProject};
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
 use std::cell::RefCell;
+use std::io::Write;
 use std::path::PathBuf;
 
 thread_local! {
     static INVOCATION: RefCell<Option<ProjectInvocationContext>> = const { RefCell::new(None) };
+}
+
+pub fn arguments() -> PrayResult<Vec<String>> {
+    std::env::args_os()
+        .skip(1)
+        .enumerate()
+        .map(|(index, argument)| {
+            argument.into_string().map_err(|_| {
+                PrayError::Usage(format!("argument {} must be valid Unicode", index + 1))
+            })
+        })
+        .collect()
 }
 
 pub fn initialize(arguments: Vec<String>) -> PrayResult<Vec<String>> {
@@ -44,13 +57,13 @@ pub fn resolve_current_project(options: &ResolveOptions) -> PrayResult<ResolvedP
 
 fn emit_deprecation_warnings(project: &ResolvedProject) {
     for warning in project.manifest.deprecation_warnings() {
-        eprintln!("{warning}");
+        let _ = writeln!(std::io::stderr(), "{warning}");
     }
     let mut seen = std::collections::BTreeSet::new();
     for package in &project.packages {
         for warning in pray_core::deprecation::package_spec_deprecation_warnings(&package.spec) {
             if seen.insert(warning.clone()) {
-                eprintln!("{warning}");
+                let _ = writeln!(std::io::stderr(), "{warning}");
             }
         }
     }

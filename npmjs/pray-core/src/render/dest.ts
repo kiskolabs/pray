@@ -58,7 +58,14 @@ export function materializeProvisionedExports(
     writeLeaf(project, file, previous);
   }
   if (previousLockfile) {
-    pruneDropped(project, previousLockfile, plannedPaths);
+    for (const { destination, onDisk } of droppedProvisionedFiles(
+      project,
+      previousLockfile,
+      plannedPaths,
+    )) {
+      if (!replaceProjectFile(destination, onDisk, undefined))
+        unlinkSync(destination);
+    }
   }
 }
 
@@ -192,11 +199,11 @@ function classifyDestination(
   );
 }
 
-function pruneDropped(
+export function* droppedProvisionedFiles(
   project: ResolvedProject,
   previous: Lockfile,
   plannedPaths: Set<string>,
-): void {
+) {
   for (const record of previous.provisioned ?? []) {
     validateDestinationPath(record.path);
     if (plannedPaths.has(record.path)) {
@@ -218,8 +225,7 @@ function pruneDropped(
         record.path,
         record.path,
       );
-      if (!replaceProjectFile(destination, onDisk, undefined))
-        unlinkSync(destination);
+      yield { path: record.path, destination, onDisk };
     }
   }
 }

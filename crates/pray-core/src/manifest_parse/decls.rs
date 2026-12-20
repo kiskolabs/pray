@@ -89,16 +89,24 @@ pub(super) fn parse_target_header(rest: &str) -> PrayResult<(ManifestTarget, boo
         skills: folders,
         commands: keyword_array(&keywords, "commands"),
         rules: keyword_array(&keywords, "rules"),
-        max_bytes: keywords
-            .get("max_bytes")
-            .and_then(|value| value.as_integer())
-            .map(|value| value as u64),
+        max_bytes: keywords.get("max_bytes").map(parse_max_bytes).transpose()?,
         mode: DestinationMode::Legacy,
         scoped: false,
         entries: Vec::new(),
         header: None,
     };
     Ok((target, is_block))
+}
+
+fn parse_max_bytes(value: &crate::literal::LiteralValue) -> PrayResult<u64> {
+    value
+        .as_integer()
+        .and_then(|number| u64::try_from(number).ok())
+        .filter(|&bytes| bytes > 0)
+        .ok_or_else(|| PrayError::Parse {
+            kind: "manifest",
+            message: "max_bytes must be a positive integer".into(),
+        })
 }
 
 pub(super) fn parse_group_header(rest: &str) -> PrayResult<(Vec<String>, bool)> {
@@ -259,7 +267,7 @@ pub(super) fn apply_target_statement(
     }
     if let Some(rest) = statement.strip_prefix("max_bytes ") {
         let value = parse_literal(rest.trim())?;
-        target.max_bytes = value.as_integer().map(|number| number as u64);
+        target.max_bytes = Some(parse_max_bytes(&value)?);
         return Ok(());
     }
     Err(PrayError::Parse {

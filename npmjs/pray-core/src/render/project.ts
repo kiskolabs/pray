@@ -8,8 +8,8 @@ import type { ManifestTarget } from "../manifest/types.js";
 import { validateDestinationPath } from "../manifest/validate.js";
 import type { ResolvedProject } from "../resolve/types.js";
 import { runTransaction } from "../transaction/index.js";
+import { markerError } from "../verify/markers.js";
 import { ensureHtmlCommentComposeDest } from "./compose-dest.js";
-import { rejectManagedSpanConflicts } from "./conflict.js";
 import {
   materializeProvisionedExports,
   provisionedDestinationStatuses,
@@ -37,6 +37,13 @@ export function renderProject(project: ResolvedProject): RenderedTarget[] {
           `target \`${target.name}\` output \`${output}\` is ${size} bytes; max_bytes is ${target.maxBytes}`,
         );
       }
+      const ids = renderedTarget.managedSpans.map((span) => span.id);
+      const count =
+        renderedTarget.content.match(
+          /^[ \t]*<!-- pray:[a-z0-9]+ -->[ \t]*\r?$/gm,
+        )?.length ?? 0;
+      if (new Set(ids).size !== ids.length || count !== ids.length * 2)
+        throw PrayError.render(markerError(output).message);
       rendered.push(renderedTarget);
     }
   }
@@ -59,9 +66,6 @@ function writeProjectFiles(
   previousLockfile?: Lockfile,
 ): void {
   provisionedDestinationStatuses(project, previousLockfile);
-  if (previousLockfile !== undefined) {
-    rejectManagedSpanConflicts(project, rendered, previousLockfile);
-  }
   for (const target of rendered) {
     validateDestinationPath(target.path);
     ensureSafeDestinationAncestors(
@@ -81,6 +85,7 @@ function writeProjectFiles(
       target.path,
       target.content,
       retiredSpanChecksums(previousLockfile, target),
+      previousLockfile,
     );
   }
   materializeProvisionedExports(project, previousLockfile);
@@ -103,6 +108,7 @@ export function layoutRenderedTargets(
       target.path,
       target.content,
       retiredSpanChecksums(previousLockfile, target),
+      previousLockfile,
     );
     return {
       ...target,

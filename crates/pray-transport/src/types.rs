@@ -155,6 +155,13 @@ pub struct PeerConfig {
     pub config: serde_json::Value,
 }
 
+impl PeerConfig {
+    pub(crate) fn settings<'a, T: Deserialize<'a>>(&'a self) -> Result<T> {
+        T::deserialize(&self.config)
+            .map_err(|_| TransportError::Other("Invalid transport settings".to_string()))
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TrustLevel {

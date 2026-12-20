@@ -100,19 +100,14 @@ fn exclusive_file_refuses_to_clobber_unmanaged_bytes() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn exclusive_file_refuses_symlink_destination() {
     let root = unique_temp_dir("pray-provisioned-symlink");
     write_file_package(&root, "alias ll=ls\n");
     let target = root.join("real-zshrc");
     fs::write(&target, "keep link target\n").expect("target");
-    #[cfg(unix)]
     std::os::unix::fs::symlink(&target, root.join(".zshrc")).expect("symlink");
-    #[cfg(not(unix))]
-    {
-        let _ = (root, target);
-        return;
-    }
     let project = resolve_root(&root);
     let error = write_rendered_targets(&project, &[]).expect_err("symlink");
     assert!(error.to_string().contains("symbolic link"));
@@ -122,6 +117,7 @@ fn exclusive_file_refuses_symlink_destination() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn exclusive_file_refuses_symlinked_parent_directory() {
     let base = unique_temp_dir("pray-provisioned-parent-symlink");
@@ -138,10 +134,7 @@ pray "sample/shell", "~> 1.0", path: "packages/shell", file: "linked/zshrc"
 "#,
     )
     .expect("prayfile");
-    #[cfg(unix)]
     std::os::unix::fs::symlink(&outside, root.join("linked")).expect("parent symlink");
-    #[cfg(not(unix))]
-    return;
 
     let project = resolve_root(&root);
     let error = write_rendered_targets(&project, &[]).expect_err("parent symlink");
@@ -291,3 +284,7 @@ fn lockfile_with_provisioned(
     lockfile.provisioned = provisioned;
     lockfile
 }
+
+#[cfg(windows)]
+#[path = "support/provisioned_windows.rs"]
+mod windows;

@@ -77,14 +77,12 @@ RSpec.describe "destination render" do
           end
         PRAYFILE
       )
-      project = Pray::Resolve.resolve_project(File.join(root, "Prayfile"))
-      Pray::Render.write_rendered_targets(project, Pray::Render.render_project(project))
+      Pray::CLI.run(["--path", root, "install"])
       destination = File.join(root, "AGENTS.md")
       File.write(destination, "#{File.read(destination)}\nLocal text must survive.\n")
       File.write(File.join(root, "packages/rules/exports/rules.md"), "New managed text\n")
 
-      project = Pray::Resolve.resolve_project(File.join(root, "Prayfile"))
-      Pray::Render.write_rendered_targets(project, Pray::Render.render_project(project))
+      Pray::CLI.run(["--path", root, "install"])
       content = File.read(destination)
       expect(content).to include("Local text must survive.")
       expect(content).to include("New managed text")

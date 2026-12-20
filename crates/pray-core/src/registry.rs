@@ -137,7 +137,11 @@ pub fn resolve_registry_package_root(
         return Ok(resolved);
     }
 
-    let metadata = fetch_registry_package_metadata(source_url, &declaration.name)?;
+    let metadata = crate::registry_http_cache::fetch_package_metadata(
+        source_url,
+        &declaration.name,
+        context.offline,
+    )?;
     let registry_latest_version = registry_latest_version_label(&metadata);
     let selected = select_package_version(
         &metadata,
@@ -326,13 +330,6 @@ pub fn submit_confession(source_url: &str, confession: &ConfessionSubmission) ->
         )));
     }
     Ok(())
-}
-
-fn fetch_registry_package_metadata(
-    source_url: &str,
-    package_name: &str,
-) -> PrayResult<RegistryPackageMetadata> {
-    crate::registry_http_cache::fetch_package_metadata(source_url, package_name)
 }
 
 pub fn registry_latest_version_label(metadata: &RegistryPackageMetadata) -> Option<String> {

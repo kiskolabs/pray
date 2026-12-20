@@ -112,6 +112,12 @@ pub fn package_signature_for_publish(
 }
 
 pub fn verifying_key_bytes_from_ssh_public_key(public_key: &str) -> PrayResult<[u8; 32]> {
+    parse_ssh_ed25519_public_key(public_key).map(|(_, bytes)| bytes)
+}
+
+const SSH_ED25519_PREFIX: &[u8] = b"\0\0\0\x0bssh-ed25519\0\0\0\x20";
+
+pub(crate) fn parse_ssh_ed25519_public_key(public_key: &str) -> PrayResult<(&str, [u8; 32])> {
     let mut fields = public_key.split_whitespace();
     let algorithm = fields.next().ok_or_else(|| {
         PrayError::Unsupported("public key must include an algorithm".to_string())
@@ -130,28 +136,19 @@ pub fn verifying_key_bytes_from_ssh_public_key(public_key: &str) -> PrayResult<[
             kind: "public key",
             message: error.to_string(),
         })?;
-    let mut cursor = blob.as_slice();
-    let blob_algorithm = read_ssh_string(&mut cursor)?;
-    if blob_algorithm != b"ssh-ed25519" {
-        return Err(PrayError::Parse {
+    let bytes = blob
+        .strip_prefix(SSH_ED25519_PREFIX)
+        .and_then(|bytes| bytes.try_into().ok())
+        .ok_or_else(|| PrayError::Parse {
             kind: "public key",
-            message: "ed25519 public key blob must start with ssh-ed25519".to_string(),
-        });
-    }
-    let key_bytes = read_ssh_string(&mut cursor)?;
-    key_bytes
-        .as_slice()
-        .try_into()
-        .map_err(|_| PrayError::Parse {
-            kind: "public key",
-            message: "ed25519 public key must be 32 bytes".to_string(),
-        })
+            message: "expected a 32-byte ssh-ed25519 public key".to_string(),
+        })?;
+    Ok((key_value, bytes))
 }
 
 pub fn ssh_public_key_from_verifying_key(verifying_key: &VerifyingKey) -> String {
-    let mut blob = Vec::new();
-    write_ssh_string(&mut blob, b"ssh-ed25519");
-    write_ssh_string(&mut blob, verifying_key.as_bytes());
+    let mut blob = SSH_ED25519_PREFIX.to_vec();
+    blob.extend_from_slice(verifying_key.as_bytes());
     format!("ssh-ed25519 {}", STANDARD.encode(blob))
 }
 
@@ -226,27 +223,4 @@ pub fn verify_package_signature(
         )));
     }
     Ok(())
-}
-
-fn read_ssh_string(cursor: &mut &[u8]) -> PrayResult<Vec<u8>> {
-    if cursor.len() < 4 {
-        return Err(PrayError::Resolution(
-            "truncated ssh public key blob".to_string(),
-        ));
-    }
-    let length = u32::from_be_bytes([cursor[0], cursor[1], cursor[2], cursor[3]]) as usize;
-    *cursor = &cursor[4..];
-    if cursor.len() < length {
-        return Err(PrayError::Resolution(
-            "truncated ssh public key blob".to_string(),
-        ));
-    }
-    let (value, rest) = cursor.split_at(length);
-    *cursor = rest;
-    Ok(value.to_vec())
-}
-
-fn write_ssh_string(buffer: &mut Vec<u8>, bytes: &[u8]) {
-    buffer.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
-    buffer.extend_from_slice(bytes);
 }

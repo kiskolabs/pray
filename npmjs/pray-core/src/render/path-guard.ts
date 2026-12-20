@@ -1,6 +1,13 @@
 import { lstatSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { PrayError } from "../errors.js";
+import { validateDestinationPath } from "../manifest/validate.js";
+
+export function checkedDestination(root: string, target: string): string {
+  validateDestinationPath(target);
+  ensureSafeDestinationAncestors(root, target, target);
+  return resolve(root, target);
+}
 
 export function ensureSafeDestinationAncestors(
   projectRoot: string,

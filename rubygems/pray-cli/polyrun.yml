@@ -1,5 +1,11 @@
 version: 1
 
+workers: 5
+source_roots: [lib]
+staging:
+  exclude: [vendor, tmp, pkg, coverage]
+  include_hidden: [.rspec, .ruby-version]
+
 coverage:
   output_path: coverage
   formats:
@@ -10,3 +16,54 @@ coverage:
 partition:
   paths_build:
     all_glob: spec/**/*_spec.rb
+
+mutation:
+  enabled: false
+
+suites:
+  properties:
+    command:
+      - bundle
+      - exec
+      - polyrun
+      - --suite
+      - properties
+      - property
+      - run
+      - --seed
+      - "1"
+      - --cases
+      - "20"
+      - --no-shrink
+    mutation:
+      enabled: true
+      operators: [operator]
+      workers: 2
+      timeout: 60
+      max_mutations: 200
+      output: tmp/mutation-properties.json
+      subjects:
+        - Pray::Constraint#version_satisfies
+        - Pray::Constraint#version_satisfies_one
+        - Pray::Constraint#release_range
+        - Pray::Hashing#checksum_managed_span_content
+        - Pray::Hashing#checksum_managed_body_line_refs
+        - Pray::Hashing#normalize_line_endings
+        - Pray::PathSafety#validate_project_relative_path!
+        - Pray::DependencyGraph#find_dependency_cycle
+        - Pray::LockfileSerialize#serialize_lockfile_text
+        - Pray#manifest_hash
+    quality:
+      property:
+        enabled: true
+        files: [spec/property_constraint_checks.rb, spec/property_checks.rb]
+        cases: 40
+        timeout: 60
+        shrink: {enabled: true, max_attempts: 80, timeout_ms: 3000}
+  invariants:
+    quality:
+      property:
+        enabled: true
+        files: [spec/property_invariants.rb]
+        cases: 8
+        timeout: 60

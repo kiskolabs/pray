@@ -1,12 +1,12 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { localSummaryLines } from "./apply-report.js";
 import { PrayError } from "./errors.js";
 import {
   buildLockfile,
   lockfilesEquivalent,
-  readLockfile,
-  writeLockfileIfChanged,
+  parseLockfile,
+  serializeLockfile,
 } from "./lockfile/index.js";
 import {
   defaultLockfilePath,
@@ -33,8 +33,11 @@ import {
   resolveProject,
   resolveProjectWithGitRefreshFallback,
 } from "./resolve/project.js";
+import { verifyUpdateInputs } from "./resolve/update-plan.js";
 import { applyPathUpstreamRefreshes } from "./resolve/upstream-refresh.js";
-import { runTransaction } from "./transaction/index.js";
+import { replaceProjectFile } from "./transaction/hooks.js";
+import { checkProject, runTransaction } from "./transaction/index.js";
+import { snapshot } from "./transaction/journal.js";
 import { verifyProject } from "./verify/project.js";
 
 /** Options for {@link materializeProject}: resolve, render, and write lockfile. */
@@ -78,7 +81,17 @@ export async function materializeProject(
       `Prayfile.lock is required under ${options.frozen ? "--frozen" : "--locked"}. Run pray install to create it.`,
     );
   }
-  if (options.frozen) return materializeWithOptions(options);
+  if (options.frozen) {
+    try {
+      return await checkProject(transactionRoot, () =>
+        materializeWithOptions(options),
+      );
+    } catch (error) {
+      if (error instanceof PrayError && error.detail === "managed_conflict")
+        throw PrayError.verify(error.message);
+      throw error;
+    }
+  }
   return runTransaction(transactionRoot, () => materializeWithOptions(options));
 }
 
@@ -93,6 +106,11 @@ async function materializeWithOptions(
     );
   }
 
+  const manifest = readFileSync(manifestPath);
+  const lockfilePath = defaultLockfilePath(
+    projectRootFromManifest(manifestPath),
+  );
+  const lock = snapshot(lockfilePath);
   const resolveOptions: ResolveOptions = {
     ...defaultResolveOptions(),
     offline: options.offline ?? false,
@@ -106,9 +124,8 @@ async function materializeWithOptions(
     !options.locked && !options.frozen,
   );
   if (options.requireImportedGitForks) ensureGitForksImported(project);
-  const lockfilePath = defaultLockfilePath(project.projectRoot);
-  const previousLockfile = existsSync(lockfilePath)
-    ? readLockfile(lockfilePath)
+  const previousLockfile = lock
+    ? parseLockfile(lock.toString("utf8"))
     : undefined;
   if (!options.locked && !options.frozen) {
     if (
@@ -141,18 +158,17 @@ async function materializeWithOptions(
     previousLockfile,
   });
 
+  const unchanged =
+    previousLockfile && lockfilesEquivalent(previousLockfile, nextLockfile);
   if (options.locked || options.frozen) {
     const flag = options.frozen ? "--frozen" : "--locked";
-    if (
-      !previousLockfile ||
-      !lockfilesEquivalent(previousLockfile, nextLockfile)
-    ) {
+    if (!unchanged || !previousLockfile) {
       throw PrayError.resolution(
         `Prayfile.lock would change under ${flag}. Run pray install to update it.`,
       );
     }
     if (options.frozen) {
-      verifyProject(project, previousLockfile, true);
+      verifyProject(project, previousLockfile, options.strict);
       ensureRenderedTargetsCurrent(project, rendered, previousLockfile);
       return;
     }
@@ -160,8 +176,25 @@ async function materializeWithOptions(
 
   if (!options.locked) applyGitForkChanges(project);
   writeRenderedTargets(project, rendered, previousLockfile);
-  writeLockfileIfChanged(lockfilePath, nextLockfile);
-  if (!options.frozen && !options.locked) {
+  verifyUpdateInputs(project, options.locked ? "before" : "after");
+  const current = snapshot(lockfilePath);
+  if (
+    !readFileSync(manifestPath).equals(manifest) ||
+    (lock ? !current?.equals(lock) : current !== undefined)
+  )
+    throw PrayError.integrity(
+      "project changed during install. Run `pray plan` again.",
+    );
+  if (!options.locked) {
+    if (
+      !unchanged &&
+      !replaceProjectFile(
+        lockfilePath,
+        lock,
+        Buffer.from(serializeLockfile(nextLockfile)),
+      )
+    )
+      throw PrayError.render("install requires a project write transaction");
     for (const line of localSummaryLines(previousLockfile, project)) {
       process.stdout.write(`${line}\n`);
     }

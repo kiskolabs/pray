@@ -7,6 +7,7 @@ use pray_core::render::{
 };
 use pray_core::verify::{drift_project, format_verification_report, verify_project};
 use pray_core::{PrayError, PrayResult};
+use std::io::Write;
 
 pub(crate) fn render_command(check_only: bool) -> PrayResult<()> {
     let project = resolve_project(&manifest_path())?;
@@ -23,9 +24,14 @@ pub(crate) fn render_command(check_only: bool) -> PrayResult<()> {
     if check_only {
         return ensure_rendered_outputs_current(&project, &laid_out);
     }
-    let lockfile = build_lockfile(&project, &laid_out)?;
+    let lockfile = build_lockfile(&project, &laid_out, previous_lockfile.as_ref())?;
     write_rendered_targets_with_previous_lockfile(&project, &rendered, previous_lockfile.as_ref())?;
-    write_lockfile(&lockfile_path(), &lockfile)?;
+    if !previous_lockfile
+        .as_ref()
+        .is_some_and(|prior| lockfile.equivalent_to(prior))
+    {
+        write_lockfile(&lockfile_path(), &lockfile)?;
+    }
     Ok(())
 }
 
@@ -34,7 +40,7 @@ pub(crate) fn verify_command(strict: bool) -> PrayResult<()> {
     let lockfile = read_lockfile(&lockfile_path())?;
     let report = verify_project(&project, &lockfile, strict)?;
     if !report.is_clean() {
-        eprintln!("{}", format_verification_report(&report));
+        let _ = writeln!(std::io::stderr(), "{}", format_verification_report(&report));
     }
     Ok(())
 }

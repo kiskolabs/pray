@@ -8,6 +8,23 @@ module Pray
   module Transaction
     module_function
 
+    def check(root)
+      RenderDest.ensure_safe_destination_ancestors!(root, ".pray/write-state/owner", "project write state")
+      directory = File.join(root, ".pray/write-state")
+      return yield unless File.exist?(directory)
+
+      release = TransactionOwner.acquire(directory)
+      begin
+        journal = File.join(directory, "journal")
+        if File.exist?(journal) || File.symlink?(journal)
+          raise Error.render("An interrupted write needs recovery. Back up local edits and run `pray plan` before retrying.")
+        end
+        yield
+      ensure
+        release.call
+      end
+    end
+
     def run(root)
       root = File.expand_path(root)
       current = Thread.current[:pray_write_transaction]

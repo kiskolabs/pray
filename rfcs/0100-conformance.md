@@ -46,6 +46,8 @@ The reference implementation should target Level 3 first.
 
 ### 73. Test fixtures
 
+Every implementation MUST accept each writer's valid lock on the same project in frozen, locked and ordinary installs without rewriting it. Exercise local compose, provisioned files, registry, Git distribution and archive inputs. Reject malformed locks and changed material hashes in frozen mode.
+
 The open specification should include conformance fixtures:
 
 ```

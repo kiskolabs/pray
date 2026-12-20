@@ -1,5 +1,5 @@
-import { sha256Prefixed } from "../hashing.js";
 import { validatePublishRemotes } from "../publish/remote-validate.js";
+import { sha256Prefixed } from "../sha256.js";
 import { parseManifestText } from "./parser.js";
 import { type Manifest, manifestToJson } from "./types.js";
 import { validateManifestPaths } from "./validate.js";
@@ -12,10 +12,10 @@ export function parseManifest(text: string): Manifest {
   return manifest;
 }
 
-/** Canonical hash of a manifest used for lockfile and resolve identity. */
+export function manifestHashInput(manifest: Manifest): string {
+  return JSON.stringify(manifestToJson(manifest));
+}
+
 export function manifestHash(manifest: Manifest): string {
-  const bytes = new TextEncoder().encode(
-    JSON.stringify(manifestToJson(manifest)),
-  );
-  return sha256Prefixed(bytes);
+  return sha256Prefixed(manifestHashInput(manifest));
 }

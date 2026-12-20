@@ -17,3 +17,15 @@ describe("constraint", () => {
     assert.equal(latestConstraintForPackage("*", "9.0.0"), "*");
   });
 });
+
+it("intersects pins and dependency ranges in either order", () => {
+  for (const range of ["1.0.0,~> 1.0", "~> 1.0,1.0.0"]) {
+    assert.equal(versionSatisfies("1.0.0", range), true);
+    assert.equal(versionSatisfies("1.1.0", range), false);
+  }
+  assert.equal(versionSatisfies("1.0.0", "~> 1.0,>= 2.0"), false);
+});
+
+it("rejects a malformed pessimistic range instead of truncating it", () => {
+  assert.throws(() => versionSatisfies("1.2.0", "~> 1.2oops"));
+});

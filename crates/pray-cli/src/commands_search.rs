@@ -3,6 +3,7 @@ use pray_core::manifest::parse_manifest;
 use pray_core::registry_search::{search_http_registry, search_local_registry, RegistrySearchHit};
 use pray_core::{PrayError, PrayResult};
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 
 pub(crate) fn search_command(
@@ -18,8 +19,7 @@ pub(crate) fn search_command(
     } else {
         search_from_prayfile(&query, source.as_deref())?
     };
-    print_hits(&hits);
-    Ok(())
+    print_hits(&hits)
 }
 
 fn search_from_prayfile(
@@ -66,15 +66,16 @@ fn search_from_prayfile(
     )))
 }
 
-fn print_hits(hits: &[RegistrySearchHit]) {
+fn print_hits(hits: &[RegistrySearchHit]) -> PrayResult<()> {
+    let mut output = std::io::stdout().lock();
     if hits.is_empty() {
-        println!("no packages matched");
-        return;
+        writeln!(output, "no packages matched")?;
     }
     for hit in hits {
         match &hit.summary {
-            Some(summary) => println!("{} — {summary}", hit.name),
-            None => println!("{}", hit.name),
+            Some(summary) => writeln!(output, "{} — {summary}", hit.name)?,
+            None => writeln!(output, "{}", hit.name)?,
         }
     }
+    Ok(())
 }

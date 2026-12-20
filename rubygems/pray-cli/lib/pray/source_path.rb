@@ -4,6 +4,9 @@ require "pathname"
 
 module Pray
   module SourcePath
+    SAFE_OPEN = (File.const_defined?(:NOFOLLOW) ? File::NOFOLLOW : 0) |
+      (File.const_defined?(:NONBLOCK) ? File::NONBLOCK : 0)
+
     module_function
 
     def declared_directory(root, relative, label)
@@ -29,7 +32,15 @@ module Pray
       raise Error.integrity("#{label} missing: #{relative}") unless status
       raise Error.integrity("#{label} is a directory: #{relative}") if status.directory?
 
-      File.binread(File.join(root, relative))
+      read_regular(File.join(root, relative), label)
+    end
+
+    def read_regular(path, label)
+      File.open(path, File::RDONLY | SAFE_OPEN) do |file|
+        raise Error.integrity("#{label} is not a regular file") unless file.stat.file?
+
+        file.binmode.read
+      end
     end
   end
 end

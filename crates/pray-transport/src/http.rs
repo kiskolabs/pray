@@ -62,12 +62,13 @@ impl HttpTransport {
         // Add default headers
         let mut headers = reqwest::header::HeaderMap::new();
         for (key, value) in config.headers {
-            if let (Ok(k), Ok(v)) = (
-                reqwest::header::HeaderName::try_from(key.as_str()),
-                reqwest::header::HeaderValue::from_str(&value),
-            ) {
-                headers.insert(k, v);
-            }
+            let name = reqwest::header::HeaderName::try_from(key.as_str())
+                .map_err(|_| TransportError::Other("Invalid HTTP header name".to_string()))?;
+            let value = reqwest::header::HeaderValue::from_str(&value)
+                .map_err(|_| TransportError::Other("Invalid HTTP header value".to_string()))?;
+            headers
+                .try_insert(name, value)
+                .map_err(|_| TransportError::Other("Too many HTTP headers".to_string()))?;
         }
         builder = builder.default_headers(headers);
 
@@ -255,8 +256,7 @@ impl TransportAdapterFactory for HttpTransportFactory {
     }
 
     fn create(&self, config: &PeerConfig) -> Result<Box<dyn TransportAdapter>> {
-        let http_config: HttpConfig =
-            serde_json::from_value(config.config.clone()).unwrap_or_default();
+        let http_config: HttpConfig = config.settings()?;
 
         let transport = HttpTransport::new(http_config)?;
         Ok(Box::new(transport))

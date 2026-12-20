@@ -1,4 +1,8 @@
-/** Sync SHA-256 hex digest for strings or byte arrays (no node:crypto). */
+/** The portable parse entry must work without Node builtins. */
+export function sha256Prefixed(bytes: Uint8Array | string): string {
+  return `sha256:${sha256HexBytes(bytes)}`;
+}
+
 export function sha256HexBytes(input: Uint8Array | string): string {
   const bytes =
     typeof input === "string" ? new TextEncoder().encode(input) : input;

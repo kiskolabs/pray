@@ -2,6 +2,7 @@ import {
   closeSync,
   constants,
   fchmodSync,
+  lstatSync,
   mkdirSync,
   openSync,
   unlinkSync,
@@ -13,6 +14,29 @@ import { ensureSafeDestinationAncestors } from "../render/path-guard.js";
 import { activeTransaction as active } from "./hooks.js";
 import { Journal, snapshot } from "./journal.js";
 import { acquire, syncDirectory } from "./owner.js";
+
+export async function checkProject<T>(
+  root: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  ensureSafeDestinationAncestors(
+    root,
+    ".pray/write-state/owner",
+    "project write state",
+  );
+  const directory = join(root, ".pray/write-state");
+  if (!lstatSync(directory, { throwIfNoEntry: false })) return operation();
+  const release = acquire(directory);
+  try {
+    if (lstatSync(join(directory, "journal"), { throwIfNoEntry: false }))
+      throw PrayError.render(
+        "An interrupted write needs recovery. Back up local edits and run `pray plan` before retrying.",
+      );
+    return await operation();
+  } finally {
+    release();
+  }
+}
 
 export function runTransaction<T>(root: string, operation: () => T): T {
   root = resolve(root);

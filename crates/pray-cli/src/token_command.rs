@@ -1,6 +1,7 @@
 use crate::publish_dest::required_path_remote_root;
 use pray_core::auth::{RegistryAuthStore, PUBLISH_SCOPE};
 use pray_core::{PrayError, PrayResult};
+use std::io::Write;
 use std::path::PathBuf;
 
 pub(crate) fn run_token_command(arguments: Vec<String>) -> PrayResult<()> {
@@ -59,13 +60,17 @@ fn token_create_command(mut arguments: std::vec::IntoIter<String>) -> PrayResult
     }
     let store = RegistryAuthStore::open(&root)?;
     let record = store.issue_publish_token(&email, &scopes)?;
-    println!("{}", record.token);
-    eprintln!(
+    crate::cli_output::data_line(&record.token)?;
+    let _ = writeln!(
+        std::io::stderr(),
         "created publish token for {} with scopes {}",
         record.email,
         record.scopes.join(",")
     );
-    eprintln!("set PRAY_PUBLISH_TOKEN to this value for pray publish --server");
+    let _ = writeln!(
+        std::io::stderr(),
+        "set PRAY_PUBLISH_TOKEN to this value for pray publish --server"
+    );
     Ok(())
 }
 
@@ -98,6 +103,6 @@ fn token_revoke_command(mut arguments: std::vec::IntoIter<String>) -> PrayResult
         token.ok_or_else(|| PrayError::Unsupported("token revoke requires TOKEN".to_string()))?;
     let store = RegistryAuthStore::open(&root)?;
     store.revoke_publish_token(&token)?;
-    println!("revoked publish token");
+    crate::cli_output::status_line("revoked publish token");
     Ok(())
 }

@@ -141,3 +141,27 @@ fn unique_temp_dir(prefix: &str) -> PathBuf {
     fs::create_dir_all(&path).expect("create temp test directory");
     path
 }
+
+#[test]
+#[cfg(unix)]
+fn archive_extraction_does_not_create_a_missing_temp_root() {
+    const CHILD: &str = "PRAY_TEST_MISSING_TEMP_ROOT";
+    if std::env::var_os(CHILD).is_some() {
+        let artifact = pack_praypkg(&[("README.md", b"fixture")]);
+        assert!(derive_registry_derived_metadata_from_archive_bytes(&artifact).is_err());
+        return;
+    }
+    let root = unique_temp_dir("pray-missing-temp");
+    let missing = root.join("missing");
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "archive_extraction_does_not_create_a_missing_temp_root",
+        ])
+        .env("TMPDIR", &missing)
+        .env(CHILD, "1")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert!(!missing.exists());
+}

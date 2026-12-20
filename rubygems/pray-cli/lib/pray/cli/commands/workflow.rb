@@ -5,10 +5,11 @@ require "fileutils"
 module Pray
   module CLI
     def install_command(flags, line_merges: nil)
-      previous_lockfile = File.exist?(lockfile_path) ? Pray.read_lockfile(lockfile_path) : nil
+      previous_lockfile = Pray.read_lockfile(lockfile_path) if !flags[:frozen] && File.exist?(lockfile_path)
       Pray.materialize_project(
         manifest_path: manifest_path,
         frozen: flags[:frozen],
+        strict: flags[:strict],
         locked: flags[:locked],
         offline: flags[:offline],
         refresh: flags[:refresh],
@@ -113,21 +114,39 @@ module Pray
       previous_lockfile = Pray.read_lockfile(lockfile_path)
       rendered = Render.render_project(project)
       updated_lockfile = build_lockfile(project, rendered)
-      merged_lockfile = merge_selected_package_update(previous_lockfile, updated_lockfile, name)
+      merged_lockfile = merge_selected_package_update(previous_lockfile, updated_lockfile, name, project)
       Render.write_rendered_targets(project, rendered, previous_lockfile)
       Pray.write_lockfile(lockfile_path, merged_lockfile)
       Terminal.println_stdout("Unlocked #{name}")
     end
 
-    def merge_selected_package_update(previous, updated, selected_package)
-      merged = updated.dup
-      merged.package = updated.package.map do |package|
-        next package if package.name == selected_package
+    def merge_selected_package_update(previous, updated, selected_package, project)
+      by_name = project.packages.to_h { |entry| [entry.declaration.name, entry] }
+      prior = previous.package.to_h { |entry| [entry.name, entry] }
+      required = Set.new
+      pending = [selected_package]
+      pending.each do |name|
+        next unless required.add?(name)
 
-        previous_package = previous.package.find { |entry| entry.name == package.name }
-        previous_package ? package.dup.tap { |copy| copy.version = previous_package.version } : package
+        by_name.fetch(name).spec.dependencies.each do |edge|
+          next if edge.optional
+          locked = prior[edge.name]
+          pending << edge.name unless locked && Constraint.version_satisfies(locked.version, edge.constraint)
+        end
       end
-      merged
+      updated.package = updated.package.map do |package|
+        locked = prior[package.name]
+        next package unless locked && package.name != selected_package
+        next package if required.include?(package.name) && package.version != locked.version
+        package.version = locked.version if by_name.fetch(package.name).declaration.path
+        unless locked == package
+          raise Error.integrity("cannot update #{selected_package} without changing locked package #{package.name}. " \
+                                "Review the changes with `pray update --dry-run`.")
+        end
+
+        locked
+      end
+      updated
     end
   end
 end

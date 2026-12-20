@@ -68,6 +68,8 @@ export function readJournal(path: string): {
     } catch {
       throw PrayError.render("invalid project recovery journal");
     }
+    if (!record || typeof record !== "object")
+      throw PrayError.render("invalid project recovery journal");
     if (record.type === "start" && record.version === 1 && index === 0)
       continue;
     if (record.type === "write" && index > 0 && !committed && !undone.size) {
@@ -94,7 +96,7 @@ export function readJournal(path: string): {
       !committed &&
       Number.isInteger(record.index) &&
       record.index >= 0 &&
-      record.index < entries.length
+      record.index === entries.length - 1 - undone.size
     ) {
       undone.add(record.index);
       continue;

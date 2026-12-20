@@ -153,3 +153,28 @@ fn content_digest_signature_rejects_tampered_artifact() {
         .expect_err("tampered");
     assert!(error.to_string().contains("signature mismatch"));
 }
+
+#[test]
+fn ssh_key_readers_require_exact_fields_and_allow_external_comments() {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    use pray_core::auth::ssh_public_key_fingerprint_text;
+    use pray_core::package_integrity::verifying_key_bytes_from_ssh_public_key;
+    let key = SigningKey::from_bytes(&[7; 32]).verifying_key();
+    let text = ssh_public_key_from_verifying_key(&key);
+    let commented = format!("{text} key comment");
+    assert_eq!(
+        verifying_key_bytes_from_ssh_public_key(&commented).unwrap(),
+        key.to_bytes()
+    );
+    assert_eq!(
+        ssh_public_key_fingerprint_text(&commented).unwrap(),
+        ssh_public_key_fingerprint_text(&text).unwrap()
+    );
+    let mut blob = STANDARD.decode(text.split_once(' ').unwrap().1).unwrap();
+    blob.push(0);
+    for bytes in [&blob[..], &blob[..50], &[0xff; 4], &[0; 3]] {
+        let invalid = format!("ssh-ed25519 {}", STANDARD.encode(bytes));
+        assert!(verifying_key_bytes_from_ssh_public_key(&invalid).is_err());
+        assert!(ssh_public_key_fingerprint_text(&invalid).is_err());
+    }
+}

@@ -39,7 +39,7 @@ pub(crate) fn preview_remote_updates(selected_package: Option<&str>, json: bool)
         &rendered,
         previous_lockfile.as_ref(),
     )?;
-    let updated_lockfile = build_lockfile(&project, &laid_out)?;
+    let updated_lockfile = build_lockfile(&project, &laid_out, previous_lockfile.as_ref())?;
     print_remote_summary(
         previous_lockfile.as_ref(),
         &updated_lockfile,
@@ -60,6 +60,7 @@ pub(super) fn print_remote_summary(
         selected_package,
         project,
         "Remote update preview",
+        None,
     )? {
         print_constraint_blocked_packages(project, "Remote update preview", false)?;
         return Ok(());

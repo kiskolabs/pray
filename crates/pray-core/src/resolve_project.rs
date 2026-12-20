@@ -30,27 +30,81 @@ pub fn resolve_manifest_in_context(
     crate::environment::validate_environment(&manifest, options.environment.as_deref())?;
     let manifest_hash = manifest.manifest_hash()?;
     let sources = source_map(&manifest.sources);
-    let git_sources = prepare_git_sources(
-        project_root,
-        &manifest.sources,
-        lockfile_hints.as_ref(),
-        options,
-    )?;
+    let mut selected = std::collections::BTreeSet::new();
+    let scoped = options.refresh_source_revisions && !options.unlocked_packages.is_empty();
+    if scoped {
+        for entry in &manifest.packages {
+            if !options.unlocked_packages.contains(&entry.name) {
+                continue;
+            }
+            if entry.path.is_some() {
+                selected.extend(
+                    lockfile_hints
+                        .iter()
+                        .flat_map(|lock| &lock.package)
+                        .filter(|p| p.name == entry.name)
+                        .filter_map(|p| p.upstream.as_ref()?.source.clone()),
+                );
+            } else if entry.tarball.is_none() {
+                selected.extend(implied_source_name(entry, &sources)?);
+            }
+        }
+    }
     let host_sources = crate::resolve_host_sources::HostSourceSet::new(project_root, options);
-    let source_host_keys = prepare_pray_ssh_host_keys(&manifest.sources)?;
-    let mut queue = crate::resolve_queue::ResolveQueue::seed(&manifest.packages)?;
-    let outcome = queue.resolve_all(&manifest.packages, &sources, |declaration| {
-        super::one::resolve_package(
+    // Host-key discovery opens a connection. Selected SSH registries refuse
+    // offline resolution before opening a session.
+    let source_host_keys = if options.offline {
+        BTreeMap::new()
+    } else {
+        prepare_pray_ssh_host_keys(&manifest.sources)?
+    };
+    // A required version may exist only in a newer revision of a second
+    // catalog. Restart the whole graph once per newly admitted source so
+    // siblings never resolve against different revisions of the same catalog.
+    let (git_sources, outcome) = loop {
+        let git_sources = crate::resolve_git_sources::GitSourceSet::new(
             project_root,
-            &sources,
-            &git_sources,
-            &host_sources,
-            &user_config,
-            declaration,
+            &manifest.sources,
             lockfile_hints.as_ref(),
             options,
-        )
-    });
+            scoped.then_some(&selected),
+        );
+        let mut additional = std::collections::BTreeSet::new();
+        let mut queue = crate::resolve_queue::ResolveQueue::seed(&manifest.packages);
+        let outcome = queue.resolve_all(&manifest.packages, &sources, |declaration| {
+            let result = super::one::resolve_package(
+                project_root,
+                &sources,
+                &git_sources,
+                &host_sources,
+                &user_config,
+                declaration,
+                lockfile_hints.as_ref(),
+                options,
+            );
+            if scoped
+                && result
+                    .as_ref()
+                    .is_err_and(|e| matches!(e, PrayError::Resolution(message) if resolution_may_benefit_from_git_source_refresh(message)))
+                && !manifest.packages.iter().any(|root| {
+                    root.name == declaration.name && root.constraint == declaration.constraint
+                })
+            {
+                if let Some(name) = implied_source_name(declaration, &sources)? {
+                    if sources.get(&name).is_some_and(|s| s.kind == "git") {
+                        additional.insert(name);
+                    }
+                }
+            }
+            result
+        });
+        let count = selected.len();
+        selected.extend(additional);
+        if selected.len() == count {
+            break (git_sources, outcome);
+        }
+    };
+
     if !outcome.errors.is_empty() {
         let message = outcome.errors.join("\n");
         return Err(if outcome.saw_network_error {

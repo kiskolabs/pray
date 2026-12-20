@@ -4,7 +4,7 @@ use pray_core::render::{
     provisioned_destination_statuses, ProvisionedDestinationStatus, RenderedTarget,
 };
 use pray_core::resolve::ResolvedProject;
-use pray_core::verify::{inspect_project, VerificationFinding};
+
 use pray_core::PrayResult;
 use std::path::{Path, PathBuf};
 
@@ -31,6 +31,7 @@ pub enum TargetChange {
     Unchanged,
     Updated,
     Written,
+    Removed,
 }
 
 #[derive(Debug, Clone)]
@@ -59,7 +60,7 @@ pub fn build_materialization_preview(
             Ok((target.path.clone(), change))
         })
         .collect::<PrayResult<Vec<_>>>()?;
-    let provisioned = provisioned_destination_statuses(project, previous_lockfile)?
+    let mut provisioned = provisioned_destination_statuses(project, previous_lockfile)?
         .into_iter()
         .map(|(file, status)| {
             let change = match status {
@@ -70,6 +71,11 @@ pub fn build_materialization_preview(
             Ok((file.path, change))
         })
         .collect::<PrayResult<Vec<_>>>()?;
+    if let Some(previous) = previous_lockfile {
+        for path in pray_core::render::dropped_provisioned_paths(project, previous, lockfile)? {
+            provisioned.push((path.into(), TargetChange::Removed));
+        }
+    }
     let warnings = pre_apply_warnings(project, previous_lockfile, rendered, &targets)?;
 
     Ok(MaterializationPreview {
@@ -125,6 +131,7 @@ fn target_change_label(change: TargetChange) -> &'static str {
     match change {
         TargetChange::Unchanged => "unchanged",
         TargetChange::Updated => "updated",
+        TargetChange::Removed => "removed",
         TargetChange::Written => "written",
     }
 }
@@ -195,88 +202,9 @@ fn target_change_status(path: &Path, content: &str) -> TargetChange {
     }
 }
 
-fn pre_apply_warnings(
-    project: &ResolvedProject,
-    previous_lockfile: Option<&Lockfile>,
-    rendered: &[RenderedTarget],
-    targets: &[(PathBuf, TargetChange)],
-) -> PrayResult<Vec<String>> {
-    let mut warnings = Vec::new();
-    let Some(previous_lockfile) = previous_lockfile else {
-        return Ok(warnings);
-    };
-
-    let report = inspect_project(project, previous_lockfile)?;
-    for finding in report.findings {
-        if warning_applies_to_materialization(&finding, rendered, targets) {
-            warnings.push(warning_message(&finding));
-        }
-    }
-
-    for target in rendered {
-        let path = project.project_root.join(&target.path);
-        let change = target_change_status(&path, &target.content);
-        if change == TargetChange::Unchanged {
-            continue;
-        }
-        if let Ok(existing) = pray_core::render::read_destination_text(&path) {
-            if existing != target.content
-                && !warnings
-                    .iter()
-                    .any(|warning| warning.contains(target.path.to_string_lossy().as_ref()))
-            {
-                warnings.push(format!(
-                    "{} has local edits outside tracked managed spans and will be overwritten",
-                    target.path.display()
-                ));
-            }
-        }
-    }
-
-    Ok(warnings)
-}
-
-fn warning_applies_to_materialization(
-    finding: &VerificationFinding,
-    rendered: &[RenderedTarget],
-    targets: &[(PathBuf, TargetChange)],
-) -> bool {
-    let changes_target = |target_path: &str| {
-        targets.iter().any(|(path, change)| {
-            *change != TargetChange::Unchanged && path.to_string_lossy() == target_path
-        })
-    };
-    let will_render = |target_path: &str| {
-        rendered
-            .iter()
-            .any(|target| target.path.to_string_lossy() == target_path)
-    };
-
-    match finding.kind.as_str() {
-        "custom_implementation" | "removed_prayer" | "position_drift" | "orphan_marker" => finding
-            .message
-            .split('`')
-            .nth(1)
-            .is_some_and(|target_path| changes_target(target_path) || will_render(target_path)),
-        "renderer_drift" => finding
-            .message
-            .split_whitespace()
-            .next()
-            .is_some_and(changes_target),
-        _ => false,
-    }
-}
-
-fn warning_message(finding: &VerificationFinding) -> String {
-    match finding.kind.as_str() {
-        "custom_implementation" => format!("Conflict: {}", finding.message),
-        "removed_prayer" => format!("Conflict: {}", finding.message),
-        "position_drift" => format!("Conflict: {}", finding.message),
-        "orphan_marker" => format!("Warning: {}", finding.message),
-        "renderer_drift" => format!("Warning: {}", finding.message),
-        _ => finding.message.clone(),
-    }
-}
+#[path = "apply_report_warnings.rs"]
+mod warnings;
+use warnings::pre_apply_warnings;
 
 fn lockfile_line(change: LockfileChange, mode: MaterializationMode) -> String {
     let dry_run = mode.dry_run();
@@ -294,68 +222,13 @@ fn target_verb(change: TargetChange, mode: MaterializationMode) -> &'static str 
         (TargetChange::Unchanged, _) => "unchanged",
         (TargetChange::Updated, true) => "would be updated",
         (TargetChange::Updated, false) => "updated",
+        (TargetChange::Removed, true) => "would be removed",
+        (TargetChange::Removed, false) => "removed",
         (TargetChange::Written, true) => "would be written",
         (TargetChange::Written, false) => "written",
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn target_verb_uses_past_tense_for_apply() {
-        assert_eq!(
-            target_verb(TargetChange::Updated, MaterializationMode::Apply),
-            "updated"
-        );
-        assert_eq!(
-            target_verb(TargetChange::Written, MaterializationMode::Apply),
-            "written"
-        );
-    }
-
-    #[test]
-    fn target_verb_uses_plan_tense_for_dry_run() {
-        assert_eq!(
-            target_verb(TargetChange::Updated, MaterializationMode::Plan),
-            "would be updated"
-        );
-        assert_eq!(
-            target_verb(TargetChange::Written, MaterializationMode::Plan),
-            "would be written"
-        );
-    }
-
-    #[test]
-    fn plan_lists_each_provisioned_path() {
-        let preview = MaterializationPreview {
-            package_lines: Vec::new(),
-            lockfile: LockfileChange::Unchanged,
-            targets: Vec::new(),
-            provisioned: vec![
-                (
-                    PathBuf::from(".agents/skills/audit/SKILL.md"),
-                    TargetChange::Written,
-                ),
-                (
-                    PathBuf::from(".agents/skills/audit/details.md"),
-                    TargetChange::Written,
-                ),
-            ],
-            warnings: Vec::new(),
-        };
-        assert_eq!(
-            preview
-                .provisioned
-                .iter()
-                .filter(|(_, change)| *change != TargetChange::Unchanged)
-                .count(),
-            2
-        );
-        assert_eq!(
-            target_verb(TargetChange::Written, MaterializationMode::Plan),
-            "would be written"
-        );
-    }
-}
+#[path = "apply_report_tests.rs"]
+mod tests;

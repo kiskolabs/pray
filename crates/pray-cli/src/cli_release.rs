@@ -45,7 +45,7 @@ pub fn maybe_print_upgrade_notice(arguments: &[String]) {
 }
 
 pub fn version_command() -> PrayResult<()> {
-    println!("pray {}", env!("CARGO_PKG_VERSION"));
+    writeln!(std::io::stdout(), "pray {}", env!("CARGO_PKG_VERSION"))?;
     Ok(())
 }
 

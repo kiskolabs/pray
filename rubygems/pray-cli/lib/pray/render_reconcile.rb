@@ -8,6 +8,16 @@ module Pray
       RenderPatch.patch_rendered_content(existing, fresh, retired)
     end
 
+    def checked_content(existing, fresh, retired, display, lock)
+      return fresh if existing.empty? || existing == fresh
+
+      unless lock&.target&.any? { |target| target.outputs.include?(display) }
+        raise Error.render("Refusing to replace existing `#{display}`. Move it aside and include your notes as a local compose input before retrying.")
+      end
+      check_spans!(existing, fresh, display, lock)
+      reconcile_content(existing, fresh, retired)
+    end
+
     def current?(path, display, fresh, retired = {})
       kind = RenderDest.destination_kind(path)
       return false if kind == :missing
@@ -17,11 +27,16 @@ module Pray
         raise Error.render("refusing to read `#{display}`; destination is not a regular file")
       end
       existing = RenderDest.decode_utf8(RenderDest.read_regular_bytes(path, display), display)
+      return true if existing == fresh
+      unless Verify.marker_positions(existing.lines(chomp: true))
+        raise Error.render(Verify.marker_error(display).message)
+      end
+
       existing == reconcile_content(existing, fresh, retired)
     end
 
     def retired_span_checksums(previous_lockfile, target)
-      current_ids = target.managed_spans.to_h { |span| [span.id, true] }
+      current_ids = target.managed_spans.to_h { |span| [span.id, span.ideal_checksum] }
       Array(previous_lockfile&.managed_span).filter_map do |span|
         next unless span.target == target.path
         next if current_ids[span.id]
@@ -30,38 +45,30 @@ module Pray
       end.to_h
     end
 
-    def reject_managed_span_conflicts!(project, rendered, previous_lockfile)
-      fresh_ideals = rendered.each_with_object({}) do |target, ideals|
-        target.managed_spans.each { |span| ideals[span.id] = span.ideal_checksum }
+    def check_spans!(existing, fresh, display, lock)
+      markers = Verify.marker_positions(existing.lines(chomp: true))
+      expected = Verify.marker_positions(fresh.lines(chomp: true))
+      raise Error.render(Verify.marker_error(display).message) unless markers && expected
+
+      lock.managed_span.each do |span|
+        next unless span.target == display && markers.key?(span.id) && expected.key?(span.id)
+
+        checksum = markers[span.id][2]
+        ideal = expected.delete(span.id)[2]
+        next if checksum == span.ideal_checksum || checksum == ideal
+
+        raise Error.render(
+          "conflict: managed span `#{span.id}` in `#{display}` differs from lock and from " \
+          "fresh render (`#{span.package}::#{span.export}`).\n" \
+          "Restore the managed block, or move the file aside to preserve your changes before regenerating it."
+        )
       end
-      active_by_target = rendered.to_h do |target|
-        [target.path, target.managed_spans.to_h { |span| [span.id, true] }]
-      end
-      Array(previous_lockfile.managed_span).group_by(&:target).each do |target_path, spans|
-        active = active_by_target[target_path]
-        next unless active
+      expected.each do |id, (_, _, ideal)|
+        next unless markers.key?(id) && markers[id][2] != ideal
 
-        PathSafety.validate_destination_path!(target_path)
-        RenderDest.ensure_safe_destination_ancestors!(project.project_root, target_path, target_path)
-        path = File.join(project.project_root, target_path)
-        next unless File.file?(path)
-
-        content = RenderDest.decode_utf8(RenderDest.read_regular_bytes(path, target_path), target_path)
-        bodies = RenderPatch.managed_bodies(RenderPatch.split_segments(content))
-        spans.each do |span|
-          next unless active[span.id] && bodies.key?(span.id)
-
-          checksum = Hashing.checksum_managed_span_content(bodies[span.id])
-          next if checksum == span.ideal_checksum
-          next if checksum == fresh_ideals[span.id]
-
-          raise Error.render(
-            "conflict: managed span `#{span.id}` in `#{target_path}` differs from lock and from " \
-            "fresh render (`#{span.package}::#{span.export}`).\n" \
-            "Restore the managed block, or move the file aside to preserve your changes " \
-            "before regenerating it."
-          )
-        end
+        raise Error.render(
+          "Refusing to overwrite untracked block `#{id}` in `#{display}`. Move the block aside to preserve your changes."
+        )
       end
     end
   end

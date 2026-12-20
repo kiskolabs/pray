@@ -111,10 +111,12 @@ function readOwner(path: string): Owner {
     throw PrayError.render("invalid project write owner");
   }
   if (
+    !owner ||
     owner.version !== 1 ||
     !Number.isSafeInteger(owner.pid) ||
     owner.pid <= 0 ||
     typeof owner.host !== "string" ||
+    typeof owner.token !== "string" ||
     !/^[a-f0-9]{32}$/.test(owner.token)
   )
     throw PrayError.render("invalid project write owner");

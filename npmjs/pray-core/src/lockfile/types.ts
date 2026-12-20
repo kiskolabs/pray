@@ -83,7 +83,7 @@ export interface ManagedSpanRecord {
   export: string;
   /** Checksum of the source export body. */
   source_checksum: string;
-  /** True when the user silenced drift for this span. */
+  /** Reserved lock field. Emitted spans use false. Drift checks always apply. */
   silenced: boolean;
 }
 
@@ -148,5 +148,5 @@ export function canonicalLockfile(lockfile: Lockfile): Lockfile {
 }
 
 /** Published package version string for this TypeScript surface. */
-export const PACKAGE_VERSION = "1.29.0";
+export const PACKAGE_VERSION = "1.30.0";
 export const GENERATED_BY = `pray ${PACKAGE_VERSION} (typescript)`;

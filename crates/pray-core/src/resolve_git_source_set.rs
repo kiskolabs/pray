@@ -8,14 +8,14 @@ use crate::resolve_git_sources::{
 };
 use crate::{PrayError, PrayResult};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 pub(crate) struct GitSourceSet {
     project_root: PathBuf,
     sources: BTreeMap<String, ManifestSource>,
     pins: BTreeMap<String, String>,
-    refresh: bool,
+    refresh: BTreeSet<String>,
     offline: bool,
     checkouts: RefCell<BTreeMap<String, GitSourceCheckout>>,
 }
@@ -26,8 +26,9 @@ impl GitSourceSet {
         sources: &[ManifestSource],
         lockfile: Option<&Lockfile>,
         options: &ResolveOptions,
+        selected: Option<&BTreeSet<String>>,
     ) -> Self {
-        let refresh = options.refresh_source_revisions;
+        let mut refresh = BTreeSet::new();
         let offline = options.offline;
         let mut pins = BTreeMap::new();
         let mut git_sources = BTreeMap::new();
@@ -36,10 +37,12 @@ impl GitSourceSet {
                 continue;
             }
             git_sources.insert(source.name.clone(), source.clone());
-            if !refresh {
-                if let Some(revision) = pinned_revision_for_source(lockfile, source) {
-                    pins.insert(source.name.clone(), revision);
-                }
+            if options.refresh_source_revisions
+                && selected.is_none_or(|names| names.contains(&source.name))
+            {
+                refresh.insert(source.name.clone());
+            } else if let Some(revision) = pinned_revision_for_source(lockfile, source) {
+                pins.insert(source.name.clone(), revision);
             }
         }
         Self {
@@ -65,7 +68,7 @@ impl GitSourceSet {
             &self.project_root,
             source,
             self.pins.get(name).map(String::as_str),
-            self.refresh,
+            self.refresh.contains(name),
             self.offline,
         )?
         else {
@@ -100,7 +103,13 @@ pub(crate) fn prepare_git_sources(
     lockfile: Option<&Lockfile>,
     options: &ResolveOptions,
 ) -> PrayResult<GitSourceSet> {
-    Ok(GitSourceSet::new(project_root, sources, lockfile, options))
+    Ok(GitSourceSet::new(
+        project_root,
+        sources,
+        lockfile,
+        options,
+        None,
+    ))
 }
 
 fn prepare_one_git_source(

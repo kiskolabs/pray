@@ -6,9 +6,7 @@ use crate::render_file::{
     DestinationKind,
 };
 use crate::render_path_guard::ensure_safe_destination_ancestors;
-use crate::render_reconcile::{
-    layout_rendered_content, reconcile_rendered_content, retired_span_checksums,
-};
+use crate::render_reconcile::{checked_content, layout_rendered_content, retired_span_checksums};
 use crate::resolve::ResolvedProject;
 use crate::{PrayError, PrayResult};
 use std::fs;
@@ -20,6 +18,7 @@ fn write_rendered_content(
     display: &str,
     rendered: &str,
     retired: &std::collections::BTreeMap<String, String>,
+    lock: Option<&Lockfile>,
 ) -> PrayResult<()> {
     match destination_kind(path)? {
         DestinationKind::Missing => create_regular_bytes(path, display, rendered.as_bytes()),
@@ -27,7 +26,10 @@ fn write_rendered_content(
             let mut file = open_regular(path, display, true)?;
             let existing = String::from_utf8(read_destination_bytes(&mut file, display)?)
                 .map_err(|error| PrayError::Render(error.to_string()))?;
-            let content = reconcile_rendered_content(&existing, rendered, retired);
+            let content = checked_content(&existing, rendered, retired, display, lock)?;
+            if content == existing {
+                return Ok(());
+            }
             if crate::transaction::replace(
                 path,
                 Some(existing.as_bytes()),
@@ -69,7 +71,13 @@ pub fn layout_rendered_targets_with_previous_lockfile(
         )?;
         let path = relative.join_root(&project.project_root);
         let retired = retired_span_checksums(previous_lockfile, target);
-        let content = layout_rendered_content(&path, relative.as_str(), &target.content, &retired)?;
+        let content = layout_rendered_content(
+            &path,
+            relative.as_str(),
+            &target.content,
+            &retired,
+            previous_lockfile,
+        )?;
         let managed_spans =
             crate::render_relocate::relocate_managed_spans(&content, &target.managed_spans);
         laid_out.push(RenderedTarget {
@@ -104,15 +112,6 @@ fn write_project_files(
     previous_lockfile: Option<&Lockfile>,
 ) -> PrayResult<()> {
     crate::render_dest::provisioned_destination_statuses(project, previous_lockfile)?;
-    if project.manifest.render.conflict == "fail" {
-        if let Some(lockfile) = previous_lockfile {
-            crate::render_conflict::reject_managed_span_conflicts(
-                &project.project_root,
-                lockfile,
-                rendered,
-            )?;
-        }
-    }
     for target in rendered {
         let relative = validate_destination_path(&target.path.to_string_lossy())?;
         ensure_safe_destination_ancestors(
@@ -130,7 +129,13 @@ fn write_project_files(
             relative.as_str(),
         )?;
         let retired = retired_span_checksums(previous_lockfile, target);
-        write_rendered_content(&path, relative.as_str(), &target.content, &retired)?;
+        write_rendered_content(
+            &path,
+            relative.as_str(),
+            &target.content,
+            &retired,
+            previous_lockfile,
+        )?;
     }
     crate::render::materialize_provisioned_exports(project, previous_lockfile)?;
     Ok(())

@@ -1,3 +1,4 @@
+use crate::source_path::add_no_follow;
 use crate::{PrayError, PrayResult};
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
@@ -55,22 +56,14 @@ pub(crate) fn open_regular(path: &Path, display: &str, writable: bool) -> PrayRe
     let file = options
         .open(path)
         .map_err(|error| map_open_error(error, display))?;
-    if !file.metadata()?.is_file() {
+    let metadata = file.metadata()?;
+    if crate::render_path_guard::redirected(&metadata) || !metadata.is_file() {
         return Err(PrayError::Render(format!(
             "refusing to write `{display}`; destination is not a regular file"
         )));
     }
     Ok(file)
 }
-
-#[cfg(unix)]
-fn add_no_follow(options: &mut OpenOptions) {
-    use std::os::unix::fs::OpenOptionsExt;
-    options.custom_flags(libc::O_NOFOLLOW);
-}
-
-#[cfg(not(unix))]
-fn add_no_follow(_options: &mut OpenOptions) {}
 
 fn map_open_error(error: std::io::Error, display: &str) -> PrayError {
     #[cfg(unix)]
@@ -95,7 +88,9 @@ pub(crate) enum DestinationKind {
 
 pub(crate) fn destination_kind(path: &Path) -> PrayResult<DestinationKind> {
     match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => Ok(DestinationKind::Symlink),
+        Ok(metadata) if crate::render_path_guard::redirected(&metadata) => {
+            Ok(DestinationKind::Symlink)
+        }
         Ok(metadata) if metadata.is_file() => Ok(DestinationKind::Regular),
         Ok(_) => Ok(DestinationKind::Other),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(DestinationKind::Missing),

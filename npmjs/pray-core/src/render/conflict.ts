@@ -1,59 +1,39 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { PrayError } from "../errors.js";
 import type { Lockfile } from "../lockfile/types.js";
-import { validateDestinationPath } from "../manifest/validate.js";
-import type { ResolvedProject } from "../resolve/types.js";
-import { readRegularBytes } from "./destination-io.js";
-import { managedSpanChecksums } from "./patch.js";
-import { ensureSafeDestinationAncestors } from "./path-guard.js";
-import type { RenderedTarget } from "./types.js";
+import { markerError, markerPositions } from "../verify/markers.js";
 
-export function rejectManagedSpanConflicts(
-  project: ResolvedProject,
-  rendered: RenderedTarget[],
-  previousLockfile: Lockfile,
+export function checkSpans(
+  existing: string,
+  fresh: string,
+  display: string,
+  lock: Lockfile,
 ): void {
-  const freshIdeals = new Map<string, string>();
-  for (const target of rendered) {
-    for (const span of target.managedSpans) {
-      freshIdeals.set(span.id, span.ideal_checksum);
-    }
-  }
-  const activeByTarget = new Map(
-    rendered.map((target) => [
-      target.path,
-      new Set(target.managedSpans.map((span) => span.id)),
-    ]),
-  );
-  const checksumsByTarget = new Map<string, ReadonlyMap<string, string>>();
-  for (const span of previousLockfile.managed_span) {
-    if (!activeByTarget.get(span.target)?.has(span.id)) continue;
-    let checksums = checksumsByTarget.get(span.target);
-    if (checksums === undefined) {
-      validateDestinationPath(span.target);
-      ensureSafeDestinationAncestors(
-        project.projectRoot,
-        span.target,
-        span.target,
-      );
-      const path = resolve(project.projectRoot, span.target);
-      if (!existsSync(path)) continue;
-      checksums = managedSpanChecksums(
-        readRegularBytes(path, span.target).toString("utf8"),
-      );
-      checksumsByTarget.set(span.target, checksums);
-    }
-    const actual = checksums.get(span.id);
-    if (actual === undefined || actual === span.ideal_checksum) {
+  const markers = markerPositions(existing.split(/\r?\n/));
+  const expected = markerPositions(fresh.split(/\r?\n/));
+  if (!markers || !expected)
+    throw PrayError.render(markerError(display).message);
+  for (const span of lock.managed_span) {
+    if (span.target !== display) continue;
+    const actual = markers.get(span.id)?.checksum;
+    const ideal = expected.get(span.id)?.checksum;
+    expected.delete(span.id);
+    if (!actual || !ideal || actual === span.ideal_checksum || actual === ideal)
       continue;
-    }
-    if (actual === freshIdeals.get(span.id)) {
-      continue;
-    }
-    throw PrayError.render(
+    throw new PrayError(
+      "render",
       `conflict: managed span \`${span.id}\` in \`${span.target}\` differs from lock and from fresh render (\`${span.package}::${span.export}\`).\n` +
         "Restore the managed block, or move the file aside to preserve your changes before regenerating it.",
+      "managed_conflict",
     );
+  }
+  for (const [id, freshSpan] of expected) {
+    const current = markers.get(id);
+    if (current && current.checksum !== freshSpan.checksum) {
+      throw new PrayError(
+        "render",
+        `Refusing to overwrite untracked block \`${id}\` in \`${display}\`. Move the block aside to preserve your changes.`,
+        "managed_conflict",
+      );
+    }
   }
 }

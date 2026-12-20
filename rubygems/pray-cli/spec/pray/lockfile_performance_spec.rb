@@ -4,7 +4,17 @@ require "spec_helper"
 
 RSpec.describe "large lockfile parsing" do
   def destination_ledger
-    "prayfile_lock = \"1\"\n" + (0...1000).map do |index|
+    header = <<~TOML
+      prayfile_lock = "1"
+      spec = "0.1"
+      generated_by = "pray test"
+      manifest_hash = "sha256:#{"b" * 64}"
+      source = []
+      package = []
+      target = []
+      managed_span = []
+    TOML
+    header + (0...1000).map do |index|
       <<~TOML
         [[provisioned]]
         path = "out/#{index}"

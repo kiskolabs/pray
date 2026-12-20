@@ -104,6 +104,26 @@ fn replace_executable_swaps_file() {
 }
 
 #[test]
+fn replacement_preserves_interrupted_upgrades_and_non_files() {
+    let root = temporary_directory("interrupted");
+    let installed = root.join("pray");
+    let staged = root.join("staged");
+    let pending = root.join("pray.pray-next");
+    let previous = root.join("pray.pray-previous");
+    fs::write(&staged, b"new").unwrap();
+    fs::write(&pending, b"busy").unwrap();
+    fs::write(&previous, b"recoverable").unwrap();
+    assert!(replace_executable(&installed, &staged).is_err());
+    assert_eq!(fs::read(&previous).unwrap(), b"recoverable");
+    assert_eq!(fs::read(&pending).unwrap(), b"busy");
+    fs::remove_file(pending).unwrap();
+    fs::create_dir(&installed).unwrap();
+    assert!(replace_executable(&installed, &staged).is_err());
+    assert!(installed.is_dir());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn origin_selects_platform_asset() {
     let body = r#"{
       "format": 1,
@@ -165,4 +185,87 @@ fn latest_index_version_reads_first_entry() {
     )
     .expect("index");
     assert_eq!(latest_index_version(&index), Some("1.28.0"));
+}
+
+#[test]
+fn rejects_ambiguous_platforms_and_invalid_asset_paths() {
+    let asset = serde_json::json!({"platform":"universal-apple-darwin","file":"archive.tar.gz",
+        "executable":"pray","sha256":"a".repeat(64),"bytes":10});
+    let mut doc = serde_json::json!({"format":1,"version":"2.0.0","commit":"a".repeat(40),"assets":[asset.clone(),asset]});
+    assert!(parse_release_manifest(&doc.to_string()).is_err());
+    doc["assets"].as_array_mut().unwrap().pop();
+    for field in ["file", "executable"] {
+        let mut bad = doc.clone();
+        bad["assets"][0][field] = "../other".into();
+        assert!(parse_release_manifest(&bad.to_string()).is_err());
+    }
+}
+
+#[test]
+fn signed_origin_binds_bytes_publisher_and_version() {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    use ed25519_dalek::{Signer, SigningKey};
+    let signing = SigningKey::from_bytes(&[7; 32]);
+    let key = STANDARD.encode(signing.verifying_key().as_bytes());
+    let other = STANDARD.encode(SigningKey::from_bytes(&[8; 32]).verifying_key().as_bytes());
+    let body =
+        serde_json::json!({"format":1,"version":"2.0.0","commit":"3".repeat(40),"assets":[]})
+            .to_string();
+    let sig = STANDARD.encode(signing.sign(body.as_bytes()).to_bytes());
+    assert!(verified_manifest(&body, &sig, &key, "2.0.0").is_ok());
+    assert!(verified_manifest(&body, &sig, &other, "2.0.0").is_err());
+    let rotated = SigningKey::from_bytes(&[8; 32]);
+    let replacement = STANDARD.encode(rotated.sign(body.as_bytes()).to_bytes());
+    assert!(verified_manifest(&body, &replacement, &other, "2.0.0").is_ok());
+    assert!(verified_manifest(&body, &replacement, &key, "2.0.0").is_err());
+    assert!(verified_manifest(&format!("{body} "), &sig, &key, "2.0.0").is_err());
+    assert!(verified_manifest(&body, "", &key, "2.0.0").is_err());
+    assert!(verified_manifest(&body, &sig, &key, "2.1.0").is_err());
+    assert!(check_upgrade_version("0.1.0").is_err());
+    assert!(check_upgrade_version("invalid").is_err());
+}
+
+#[test]
+fn staged_executable_must_be_unique_and_inside_archive() {
+    let root = temporary_directory("staged");
+    fs::create_dir(root.join("sub")).unwrap();
+    fs::write(root.join("pray"), b"one").unwrap();
+    fs::write(root.join("sub/pray"), b"two").unwrap();
+    assert!(find_staged_executable(&root, "pray").is_err());
+    assert!(find_staged_executable(&root.join("sub"), "../pray").is_err());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn rejects_staged_release_with_mismatched_metadata_or_platform() {
+    let dir = temporary_directory("identity");
+    let staged = dir.join("pray");
+    let commit = "b".repeat(40);
+    fs::write(&staged, b"not an executable").unwrap();
+    fs::write(dir.join("VERSION"), "2.0.0\n").unwrap();
+    fs::write(dir.join("SOURCE_COMMIT"), &commit).unwrap();
+    let check =
+        |version, sha| verify_staged_release(&staged, "x86_64-unknown-linux-gnu", version, sha);
+    assert!(check("2.0.0", Some(commit.as_str())).is_err());
+    let mut elf = [0u8; 64];
+    elf[..6].copy_from_slice(b"\x7fELF\x02\x01");
+    elf[18] = 62;
+    fs::write(&staged, elf).unwrap();
+    check("2.0.0", Some(commit.as_str())).unwrap();
+    assert!(check("2.1.0", Some(commit.as_str())).is_err());
+    assert!(check("2.0.0", Some("wrong")).is_err());
+    assert!(verify_staged_release(&staged, "x86_64-pc-windows-msvc", "2.0.0", None).is_err());
+    let mut pe = [0; 128];
+    pe[..2].copy_from_slice(b"MZ");
+    pe[60] = 64;
+    pe[64..70].copy_from_slice(b"PE\0\0\x64\x86");
+    fs::write(&staged, pe).unwrap();
+    verify_staged_release(&staged, "x86_64-pc-windows-msvc", "2.0.0", None).unwrap();
+    let mut fat = [0; 64];
+    fat[..8].copy_from_slice(b"\xca\xfe\xba\xbe\0\0\0\x02");
+    fat[8..12].copy_from_slice(b"\x01\0\0\x07");
+    fat[28..32].copy_from_slice(b"\x01\0\0\x0c");
+    fs::write(&staged, fat).unwrap();
+    verify_staged_release(&staged, "universal-apple-darwin", "2.0.0", None).unwrap();
+    fs::remove_dir_all(dir).unwrap();
 }

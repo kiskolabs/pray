@@ -34,7 +34,7 @@ A Python or Elixir caller MAY spawn `pray verify` until it binds these names. It
 
 Key words follow RFC 2119.
 
-An adapter MUST parse `Prayfile.lock` with the same field meaning as RFC 0020. It MUST reject invalid TOML. It MUST NOT fetch packages, write dest files, or change the lock.
+An adapter MUST parse `Prayfile.lock` with the same field meaning as RFC 0020. It MUST reject invalid TOML. It MUST validate each relative destination and reject symbolic link ancestors below the selected project root before reading. It MUST NOT fetch packages, write dest files, or change the lock.
 
 `inspect_locked_destinations(project_root, lockfile)` MUST, for each distinct `managed_span.target`:
 

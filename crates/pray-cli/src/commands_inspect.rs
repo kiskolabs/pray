@@ -24,7 +24,7 @@ pub(crate) fn manifest_command() -> PrayResult<()> {
     let manifest = load_manifest()?;
     let json = serde_json::to_string_pretty(&manifest.canonicalized())
         .map_err(|error| PrayError::Manifest(error.to_string()))?;
-    println!("{json}");
+    crate::cli_output::data_line(&json)?;
     Ok(())
 }
 
@@ -46,7 +46,7 @@ pub(crate) fn plan_command(remote: bool) -> PrayResult<()> {
         &rendered,
         previous_lockfile.as_ref(),
     )?;
-    let lockfile = build_lockfile(&project, &laid_out)?;
+    let lockfile = build_lockfile(&project, &laid_out, previous_lockfile.as_ref())?;
     let preview = build_materialization_preview(
         &project,
         &laid_out,
@@ -82,7 +82,7 @@ pub(crate) fn tree_command() -> PrayResult<()> {
         let mut ancestry = std::collections::BTreeSet::new();
         render_tree_node(package, &package_map, 0, &mut ancestry, &mut lines);
     }
-    println!("{}", lines.join("\n"));
+    crate::cli_output::data_line(&lines.join("\n"))?;
     Ok(())
 }
 
@@ -98,7 +98,7 @@ pub(crate) fn list_command() -> PrayResult<()> {
             format_list(&package.selected_exports)
         ));
     }
-    println!("{}", lines.join("\n"));
+    crate::cli_output::data_line(&lines.join("\n"))?;
     Ok(())
 }
 
@@ -115,13 +115,14 @@ pub(crate) fn outdated_command(remote: bool) -> PrayResult<()> {
         &rendered,
         previous_lockfile.as_ref(),
     )?;
-    let latest_lockfile = build_lockfile(&project, &laid_out)?;
+    let latest_lockfile = build_lockfile(&project, &laid_out, previous_lockfile.as_ref())?;
     let mut reported = print_update_summary(
         previous_lockfile.as_ref(),
         &latest_lockfile,
         None,
         &project,
         "Outdated packages",
+        None,
     )?;
     reported |= print_constraint_blocked_packages(&project, "Outdated packages", !reported)?;
     let local_lines = outdated_local_lines(previous_lockfile.as_ref(), &project);
@@ -204,7 +205,7 @@ pub(crate) fn explain_command(package_name: String) -> PrayResult<()> {
         None => lines.push("lockfile record: missing".to_string()),
     }
 
-    println!("{}", lines.join("\n"));
+    crate::cli_output::data_line(&lines.join("\n"))?;
     Ok(())
 }
 

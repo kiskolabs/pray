@@ -5,6 +5,7 @@ import { normalizeLineEndings } from "../hashing.js";
 import type { Lockfile, ManagedSpanRecord } from "../lockfile/types.js";
 import { recordedPackageVersion } from "../package-spec/index.js";
 import { readRegularBytes } from "../render/destination-io.js";
+import { checkedDestination } from "../render/path-guard.js";
 import { renderProject } from "../render/project.js";
 import {
   reconcileRenderedContent,
@@ -13,7 +14,7 @@ import {
 import type { RenderedTarget } from "../render/types.js";
 import { missingLocalEmbedGuidance } from "../resolve/local.js";
 import type { ResolvedProject } from "../resolve/types.js";
-import { markerPositions } from "./markers.js";
+import { markerError, markerPositions } from "./markers.js";
 import {
   formatPositionDriftMessage,
   summarizePositionDrift,
@@ -182,7 +183,7 @@ function collectVerificationReport(
   }
 
   for (const [targetPath, spans] of targetSpans.entries()) {
-    const absolutePath = resolve(project.projectRoot, targetPath);
+    const absolutePath = checkedDestination(project.projectRoot, targetPath);
     if (!existsSync(absolutePath)) {
       report.findings.push({
         kind: "verify_error",
@@ -194,6 +195,10 @@ function collectVerificationReport(
     renderedTargets.set(targetPath, text);
     const lines = text.split("\n");
     const markers = markerPositions(lines);
+    if (!markers) {
+      report.findings.push(markerError(targetPath));
+      continue;
+    }
     for (const span of spans) {
       const marker = markers.get(span.id);
       if (!marker) {

@@ -1,3 +1,7 @@
+#[path = "cli_output_report.rs"]
+mod report;
+pub(crate) use report::{after_commit, data_line, status_line};
+
 use std::env;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -82,14 +86,14 @@ pub(crate) fn println_stdout(message: impl AsRef<str>) {
     if quiet() {
         return;
     }
-    println!("{}", message.as_ref());
+    status_line(message.as_ref());
 }
 
 pub(crate) fn println_verbose(message: impl AsRef<str>) {
     if quiet() || !verbose() {
         return;
     }
-    println!("{}", message.as_ref());
+    status_line(message.as_ref());
 }
 
 pub(crate) fn redact_destination_target(target: &str) -> String {

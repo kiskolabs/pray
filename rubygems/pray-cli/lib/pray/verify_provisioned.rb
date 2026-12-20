@@ -9,7 +9,7 @@ module Pray
       previous = RenderDest.previous_map(lockfile)
       Render.planned_provisioned_files(project).each do |file|
         path_text = file.path.to_s.tr("\\", "/")
-        absolute = File.join(project.project_root, file.path)
+        absolute = Verify.checked_destination(project.project_root, file.path)
         if File.symlink?(absolute)
           report.findings << VerificationFinding.new(
             kind: "verify_error",

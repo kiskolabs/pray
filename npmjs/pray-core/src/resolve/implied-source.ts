@@ -9,7 +9,7 @@ function packageNamespace(name: string): string | undefined {
 /** Resolve which declared source a package declaration implies. */
 export function impliedSourceName(
   declaration: ManifestPackage,
-  sources: Map<string, ManifestSource>,
+  sources: ReadonlyMap<string, ManifestSource>,
 ): string | undefined {
   if (declaration.source) {
     return declaration.source;

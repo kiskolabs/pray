@@ -1,13 +1,17 @@
+#[path = "resolve_parent.rs"]
+mod parent;
 use crate::manifest::{ManifestPackage, ManifestSource};
 use crate::package_spec::PackageDependency;
 use crate::resolve::ResolvedPackage;
 use crate::{PrayError, PrayResult};
+use parent::{no_candidate, ParentSearch};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 pub(crate) struct ResolveAllOutcome {
     pub packages: Vec<ResolvedPackage>,
     pub errors: Vec<String>,
     pub saw_network_error: bool,
+    unavailable: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -15,54 +19,32 @@ pub(crate) struct ResolveQueue {
     pub order: VecDeque<String>,
     pub declarations: HashMap<String, ManifestPackage>,
     pub explicit: HashSet<String>,
-    pub constraints: HashMap<String, String>,
 }
 
 impl ResolveQueue {
-    pub fn seed(packages: &[ManifestPackage]) -> PrayResult<Self> {
+    pub fn seed(packages: &[ManifestPackage]) -> Self {
         let mut queue = Self::default();
         for declaration in packages {
-            queue.push_declaration(declaration.clone(), true)?;
+            queue.explicit.insert(declaration.name.clone());
+            queue.push_declaration(declaration.clone());
         }
-        Ok(queue)
+        queue
     }
 
-    pub fn push_declaration(
-        &mut self,
-        declaration: ManifestPackage,
-        explicit: bool,
-    ) -> PrayResult<()> {
-        let constraint = merge_constraint(
-            self.constraints
-                .get(&declaration.name)
-                .map(String::as_str)
-                .unwrap_or("*"),
-            &declaration.constraint,
-        )?;
-        self.constraints
-            .insert(declaration.name.clone(), constraint.clone());
-        if explicit {
-            self.explicit.insert(declaration.name.clone());
-        }
-        match self.declarations.get_mut(&declaration.name) {
-            Some(existing) => {
-                existing.constraint = constraint;
-                if existing.source.is_none() {
-                    existing.source = declaration.source;
-                }
-                if existing.path.is_none() {
-                    existing.path = declaration.path;
-                }
+    fn push_declaration(&mut self, declaration: ManifestPackage) {
+        if let Some(existing) = self.declarations.get_mut(&declaration.name) {
+            merge_constraint(&mut existing.constraint, &declaration.constraint);
+            if existing.source.is_none() {
+                existing.source = declaration.source;
             }
-            None => {
-                let name = declaration.name.clone();
-                let mut declaration = declaration;
-                declaration.constraint = constraint;
-                self.declarations.insert(name.clone(), declaration);
-                self.order.push_back(name);
+            if existing.path.is_none() {
+                existing.path = declaration.path;
             }
+        } else {
+            self.order.push_back(declaration.name.clone());
+            self.declarations
+                .insert(declaration.name.clone(), declaration);
         }
-        Ok(())
     }
 
     pub fn resolve_all(
@@ -71,35 +53,133 @@ impl ResolveQueue {
         sources: &BTreeMap<String, ManifestSource>,
         mut resolve_one: impl FnMut(&ManifestPackage) -> PrayResult<ResolvedPackage>,
     ) -> ResolveAllOutcome {
-        let mut resolved_by_name = HashMap::new();
-        let mut errors = Vec::new();
-        let mut saw_network_error = false;
-        while let Some(name) = self.order.pop_front() {
-            let Some(declaration) = self.declarations.get(&name) else {
-                continue;
-            };
-            if let Some(existing) = resolved_by_name.get(&name) {
-                if let Some(constraint) = self.constraints.get(&name) {
-                    if let Err(error) = ensure_resolved_satisfies(existing, constraint) {
-                        errors.push(format!("{name}: {error}"));
+        let mut search = ParentSearch::default();
+        let mut outcome = self.resolve_pass(
+            manifest_packages,
+            sources,
+            VecDeque::new(),
+            &mut search,
+            &mut resolve_one,
+        );
+        while search.reorder || !outcome.errors.is_empty() {
+            if !outcome.errors.is_empty() {
+                if outcome.errors.len() != outcome.unavailable.len() {
+                    break;
+                }
+                match search.repair(
+                    manifest_packages,
+                    &mut outcome.packages,
+                    &mut outcome.unavailable,
+                    &mut resolve_one,
+                ) {
+                    Ok(true) => search.reordered.clear(),
+                    Ok(false) => break,
+                    Err(error) => {
+                        outcome.saw_network_error = matches!(error, PrayError::Network(_));
+                        outcome.errors.push(error.to_string());
+                        break;
                     }
                 }
+            }
+            search.reorder = false;
+            outcome = Self::rebuild(
+                manifest_packages,
+                sources,
+                outcome.packages,
+                &mut search,
+                &mut resolve_one,
+            );
+        }
+        outcome
+    }
+
+    fn rebuild(
+        manifest_packages: &[ManifestPackage],
+        sources: &BTreeMap<String, ManifestSource>,
+        packages: Vec<ResolvedPackage>,
+        search: &mut ParentSearch,
+        mut resolve_one: impl FnMut(&ManifestPackage) -> PrayResult<ResolvedPackage>,
+    ) -> ResolveAllOutcome {
+        let order = crate::resolve_deps::parent_order(&packages);
+        let mut previous: HashMap<_, _> = packages
+            .into_iter()
+            .map(|package| (package.declaration.name.clone(), package))
+            .collect();
+        Self::seed(manifest_packages).resolve_pass(
+            manifest_packages,
+            sources,
+            order,
+            search,
+            |declaration| match previous.remove(&declaration.name) {
+                Some(package) if package.declaration == *declaration => Ok(package),
+                _ => resolve_one(declaration),
+            },
+        )
+    }
+
+    fn resolve_pass(
+        &mut self,
+        manifest_packages: &[ManifestPackage],
+        sources: &BTreeMap<String, ManifestSource>,
+        mut order: VecDeque<String>,
+        search: &mut ParentSearch,
+        mut resolve_one: impl FnMut(&ManifestPackage) -> PrayResult<ResolvedPackage>,
+    ) -> ResolveAllOutcome {
+        let mut resolved_by_name = HashMap::new();
+        let mut attempted = HashSet::new();
+        let mut errors = Vec::new();
+        let mut saw_network_error = false;
+        let mut unavailable = Vec::new();
+        let rebuilding = !order.is_empty();
+        while let Some(name) = order.pop_front().or_else(|| self.order.pop_front()) {
+            let Some(declaration) = self.declarations.get_mut(&name) else {
                 continue;
+            };
+            if rebuilding && !attempted.insert(name.clone()) {
+                continue;
+            }
+            if declaration.constraint.contains(',') {
+                let mut seen = HashSet::new();
+                declaration.constraint = declaration
+                    .constraint
+                    .split(',')
+                    .filter(|clause| seen.insert(*clause))
+                    .collect::<Vec<_>>()
+                    .join(",");
+            }
+            if let Some((old, message)) = search.misses.get(&name) {
+                if old == declaration {
+                    errors.push(message.clone());
+                    unavailable.push(name);
+                    continue;
+                }
             }
             match resolve_one(declaration) {
                 Ok(mut package) => {
                     package.explicit = self.explicit.contains(&name);
-                    if let Err(error) = self.enqueue_required_dependencies(&package, sources) {
+                    if let Err(error) = self.enqueue_required_dependencies(
+                        &package,
+                        sources,
+                        &resolved_by_name,
+                        search,
+                    ) {
                         errors.push(format!("{name}: {error}"));
                         continue;
                     }
                     resolved_by_name.insert(name, package);
                 }
                 Err(error) => {
+                    let message = format!("{name}: {error}");
+                    if no_candidate(&error, declaration) {
+                        search
+                            .misses
+                            .insert(name.clone(), (declaration.clone(), message.clone()));
+                        unavailable.push(name.clone());
+                    }
                     if matches!(error, PrayError::Network(_)) {
                         saw_network_error = true;
                     }
-                    errors.push(format!("{name}: {error}"));
+                    errors.push(message);
                 }
             }
         }
@@ -107,51 +187,36 @@ impl ResolveQueue {
             packages: order_packages(manifest_packages, resolved_by_name),
             errors,
             saw_network_error,
+            unavailable,
         }
     }
 
-    pub fn enqueue_required_dependencies(
+    fn enqueue_required_dependencies(
         &mut self,
         parent: &ResolvedPackage,
         sources: &BTreeMap<String, ManifestSource>,
+        selected: &HashMap<String, ResolvedPackage>,
+        search: &mut ParentSearch,
     ) -> PrayResult<()> {
         for dependency in &parent.spec.dependencies {
             if dependency.optional {
                 continue;
             }
-            self.enqueue_dependency(parent, dependency, sources)?;
+            if let Some(target) = selected.get(&dependency.name) {
+                if let Err(error) = target.spec.satisfy_constraint(&dependency.constraint) {
+                    if !search.reorder_for(parent, target) {
+                        return Err(error);
+                    }
+                }
+            } else if let Some(pending) = self.declarations.get_mut(&dependency.name) {
+                merge_constraint(&mut pending.constraint, &dependency.constraint);
+            } else {
+                self.push_declaration(synthetic_dependency_declaration(
+                    parent, dependency, sources,
+                )?);
+            }
         }
         Ok(())
-    }
-
-    fn enqueue_dependency(
-        &mut self,
-        parent: &ResolvedPackage,
-        dependency: &PackageDependency,
-        sources: &BTreeMap<String, ManifestSource>,
-    ) -> PrayResult<()> {
-        if self.declarations.contains_key(&dependency.name) {
-            let previous = self
-                .constraints
-                .get(&dependency.name)
-                .map(String::as_str)
-                .unwrap_or("*");
-            let merged = merge_constraint(previous, &dependency.constraint)?;
-            let constraint_changed = merged != previous;
-            self.constraints
-                .insert(dependency.name.clone(), merged.clone());
-            if let Some(existing) = self.declarations.get_mut(&dependency.name) {
-                existing.constraint = merged;
-            }
-            if constraint_changed {
-                self.order.push_back(dependency.name.clone());
-            }
-            return Ok(());
-        }
-        self.push_declaration(
-            synthetic_dependency_declaration(parent, dependency, sources)?,
-            false,
-        )
     }
 }
 
@@ -169,24 +234,13 @@ fn order_packages(
     packages
 }
 
-pub(crate) fn ensure_resolved_satisfies(
-    package: &ResolvedPackage,
-    constraint: &str,
-) -> PrayResult<()> {
-    package.spec.satisfy_constraint(constraint)
-}
-
-fn merge_constraint(existing: &str, incoming: &str) -> PrayResult<String> {
+fn merge_constraint(existing: &mut String, incoming: &str) {
     if existing == "*" || existing.is_empty() {
-        return Ok(incoming.to_string());
+        incoming.clone_into(existing);
+    } else if incoming != "*" && !incoming.is_empty() && existing != incoming {
+        existing.push(',');
+        existing.push_str(incoming);
     }
-    if incoming == "*" || incoming.is_empty() {
-        return Ok(existing.to_string());
-    }
-    if existing == incoming {
-        return Ok(existing.to_string());
-    }
-    Ok(format!("{existing},{incoming}"))
 }
 
 fn synthetic_dependency_declaration(
@@ -219,11 +273,11 @@ fn synthetic_dependency_declaration(
             ..ManifestPackage::default()
         });
     }
-    if sources.len() == 1 {
+    if let Some(source) = crate::resolve::implied_source_name(&parent.declaration, sources)? {
         return Ok(ManifestPackage {
             name: dependency.name.clone(),
             constraint: dependency.constraint.clone(),
-            source: sources.keys().next().cloned(),
+            source: Some(source),
             ..ManifestPackage::default()
         });
     }

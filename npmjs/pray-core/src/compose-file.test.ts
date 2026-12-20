@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { exportKindMatchesRole } from "./manifest/destination.js";
 import type { ExportRole } from "./manifest/types.js";
+import { materializeProject } from "./materialize.js";
 import { parsePackageSpec } from "./package-spec/index.js";
 import { renderProject, writeRenderedTargets } from "./render/project.js";
 import { writePackage } from "./render-test-package.js";
@@ -86,8 +87,7 @@ compose "AGENTS.md" do
 end
 `,
     );
-    let project = await resolveProject(join(root, "Prayfile"));
-    writeRenderedTargets(project, renderProject(project));
+    await materializeProject({ manifestPath: join(root, "Prayfile") });
     const destination = join(root, "AGENTS.md");
     writeFileSync(
       destination,
@@ -98,8 +98,7 @@ end
       "New managed text\n",
     );
 
-    project = await resolveProject(join(root, "Prayfile"));
-    writeRenderedTargets(project, renderProject(project));
+    await materializeProject({ manifestPath: join(root, "Prayfile") });
     const content = readFileSync(destination, "utf8");
     assert.match(content, /Local text must survive\./);
     assert.match(content, /New managed text/);

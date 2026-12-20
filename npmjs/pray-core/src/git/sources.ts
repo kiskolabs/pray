@@ -30,7 +30,7 @@ export class GitSourceSet {
     private readonly projectRoot: string,
     sources: ManifestSource[],
     private readonly lockfile: Lockfile | undefined,
-    private readonly refresh: boolean,
+    private readonly refresh: boolean | ReadonlySet<string>,
     private readonly offline = false,
   ) {
     this.sourcesByName = new Map(
@@ -53,7 +53,7 @@ export class GitSourceSet {
       this.projectRoot,
       source,
       this.lockfile,
-      this.refresh,
+      typeof this.refresh === "boolean" ? this.refresh : this.refresh.has(name),
       this.offline,
     );
     if (!checkout) {
@@ -72,7 +72,7 @@ export function prepareGitSources(
   projectRoot: string,
   sources: ManifestSource[],
   lockfile: Lockfile | undefined,
-  refresh = false,
+  refresh: boolean | ReadonlySet<string> = false,
   offline = false,
 ): GitSourceSet {
   return new GitSourceSet(projectRoot, sources, lockfile, refresh, offline);

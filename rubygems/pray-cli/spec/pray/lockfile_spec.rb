@@ -37,6 +37,16 @@ RSpec.describe Pray::LockfileIO do
     expect(Pray.serialize_lockfile(lockfile)).to eq(expected)
   end
 
+  it "round-trips UTF-8 and escaped characters in lock strings" do
+    original = sample_lockfile
+    values = ["Terveisiä", "a\\b", "quote\"line\n\t", "control\u0001\u007f"]
+    original.package.first.exports.replace(values)
+    serialized = Pray.serialize_lockfile(original)
+    restored = Pray.parse_lockfile(serialized)
+    expect(restored.package.first.exports).to match_array(values)
+    expect(Pray.serialize_lockfile(restored)).to eq(serialized)
+  end
+
   it "round-trips lockfile serialization" do
     original = sample_lockfile
     Pray.write_lockfile(lockfile_path, original)
@@ -103,6 +113,15 @@ RSpec.describe Pray::LockfileIO do
     expect(lockfile.manifest_hash).to eq("sha256:original")
     expect(lockfile.package.first.exports).to eq(%w[notes shell])
     expect(lockfile.provisioned.first.path).to eq("out/é.txt")
+  end
+
+  it "rejects non-table lock records before reading their fields" do
+    %w[source package target managed_span provisioned].each do |section|
+      expect { Pray.parse_lockfile("#{section} = [false]") }.to raise_error(Pray::Error, /lockfile/)
+    end
+    %w[upstream git_upstream].each do |field|
+      expect { Pray.parse_lockfile("[[package]]\n#{field} = false") }.to raise_error(Pray::Error, /lockfile/)
+    end
   end
 
   it "reports duplicate and malformed fields as lockfile parse errors" do

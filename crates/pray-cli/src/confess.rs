@@ -118,9 +118,9 @@ pub(crate) fn confess_command(
         serde_json::to_vec(&confession).map_err(|error| PrayError::Manifest(error.to_string()))?;
     confession.signature = Some(sha256_prefixed(&signature_payload));
     submit_confession(&source_url, &confession)?;
-    println!(
+    crate::cli_output::status_line(&format!(
         "Confession submitted for {} {}",
         confession.package, confession.version
-    );
+    ));
     Ok(())
 }

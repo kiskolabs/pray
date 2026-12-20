@@ -5,6 +5,7 @@ use pray_core::resource_limits::{
     SERVE_SOCKET_TIMEOUT_SECS,
 };
 use pray_core::{PrayError, PrayResult};
+use std::io::Write;
 use std::io::{BufRead, BufReader, Read};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -24,7 +25,12 @@ impl Drop for ServeConnectionGuard {
 
 pub fn run_server(root: PathBuf, host: String, port: u16, allow_open_push: bool) -> PrayResult<()> {
     let listener = TcpListener::bind((host.as_str(), port))?;
-    println!("Serving {} on http://{}:{}", root.display(), host, port);
+    crate::cli_output::status_line(&format!(
+        "Serving {} on http://{}:{}",
+        root.display(),
+        host,
+        port
+    ));
     let auth = ServeAuth::http(host, allow_open_push);
     let timeout = Duration::from_secs(SERVE_SOCKET_TIMEOUT_SECS);
     for connection in listener.incoming() {
@@ -43,7 +49,7 @@ pub fn run_server(root: PathBuf, host: String, port: u16, allow_open_push: bool)
         thread::spawn(move || {
             let _guard = ServeConnectionGuard;
             if let Err(error) = handle_connection(root, auth, stream) {
-                eprintln!("serve error: {error}");
+                let _ = writeln!(std::io::stderr(), "serve error: {error}");
             }
         });
     }

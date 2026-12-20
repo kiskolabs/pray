@@ -2,7 +2,22 @@
 
 ## Unreleased
 
-- Compute content-bound update plan IDs and bounded path-fork diffs for RFC-0125.
+## 1.30.0 (2026-12-19)
+
+- Compute content-bound update plan IDs, JSON previews, and bounded path-fork diffs for RFC-0125.
+- Keep unrelated Git catalog revisions pinned when resolving a named update.
+- Identify dropped provisioned files that can be removed without deleting local edits.
+- Include required dependency upgrades in the plan ID so `--expect` rejects a different release after review.
+- Fix false version conflicts when packages share dependencies that vary by release.
+- Apply changes to `compose` order without losing local text between managed blocks.
+- Preserve unmarked local text in managed destinations. Refuse to replace a different nonempty file unless the lock already lists that output.
+- Refuse destination paths and redirected parents that leave the project before reading or writing files.
+- Check complete managed marker pairs before verify, plan, and write.
+- Require hard links on the same filesystem for file replacement. The destination may briefly disappear during the write.
+- Preserve edits between writes to the same file. Stop if pray detects a conflicting edit during replacement or removal.
+- Avoid restoring the old file during rollback if another program deleted it or wrote the same content as pray.
+- Stop frozen installs when an interrupted write needs recovery.
+- Speed up hashing in Node.js while keeping `pray-core/parse` usable in browsers and Workers.
 
 ## 1.29.0 (2026-12-17)
 

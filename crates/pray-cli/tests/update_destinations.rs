@@ -144,7 +144,7 @@ fn oversized_destination_is_rejected_before_output_changes() {
 
 #[cfg(unix)]
 #[test]
-fn late_lock_failure_restores_manifest_outputs_and_pruned_files() {
+fn symlink_lock_refusal_preserves_manifest_outputs_and_prune_candidates() {
     let fixture = UpdateFixture::new("~> 1.0");
     let lock_path = fixture.consumer.join("Prayfile.lock");
     let mut lockfile = pray_core::lockfile::read_lockfile(&lock_path).unwrap();

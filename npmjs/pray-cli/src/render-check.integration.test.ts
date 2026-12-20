@@ -192,9 +192,11 @@ end
           .join("\n"),
       );
 
-      assert.equal(await runCli(["--path", root, "render", "--check"]), 5);
+      const before = readFileSync(destination, "utf8");
+      assert.equal(await runCli(["--path", root, "render", "--check"]), 0);
       assert.equal(await runCli(["--path", root, "render"]), 0);
       const reconciled = readFileSync(destination, "utf8");
+      assert.equal(reconciled, before);
       assert.match(reconciled, /Edited retired body/);
       assert.match(reconciled, /Unknown body/);
       assert.equal(await runCli(["--path", root, "render", "--check"]), 0);

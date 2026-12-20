@@ -2,7 +2,6 @@
 
 require "json"
 require "base64"
-require "openssl"
 require_relative "session"
 require_relative "ssh_agent"
 
@@ -73,6 +72,7 @@ module Pray
     end
 
     def sign_ed25519(seed, message)
+      require "openssl"
       unless OpenSSL::PKey.respond_to?(:generate_key)
         raise Error.unsupported("OpenSSL Ed25519 support is required for passkey login")
       end

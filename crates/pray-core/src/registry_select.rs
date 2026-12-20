@@ -34,12 +34,11 @@ pub(crate) fn select_package_version(
             _ => selected = Some(version.clone()),
         }
     }
-    selected.ok_or_else(|| {
-        PrayError::Resolution(format!(
-            "no registry version for {} satisfies {}",
-            metadata.name, constraint
-        ))
-    })
+    selected.ok_or_else(|| PrayError::Resolution(no_version_message(&metadata.name, constraint)))
+}
+
+pub(crate) fn no_version_message(name: &str, constraint: &str) -> String {
+    format!("no registry version for {name} satisfies {constraint}")
 }
 
 pub fn apply_yank_policy(

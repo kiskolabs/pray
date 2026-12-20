@@ -100,10 +100,10 @@ pub(crate) fn login_command(
                 session.email, email
             )));
         }
-        println!(
+        crate::cli_output::status_line(&format!(
             "logged in as {} via {} on {}",
             session.email, session.kind, server
-        );
+        ));
     }
     Ok(())
 }

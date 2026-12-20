@@ -269,3 +269,30 @@ fn stdio_server_answers_sync_package_rpc() {
     let _ = server.kill();
     let _ = server.wait().expect("wait for stdio server");
 }
+
+#[test]
+#[cfg(unix)]
+fn offline_install_never_probes_an_ssh_registry() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = temporary_directory("pray-ssh-offline");
+    fs::write(
+        root.join("Prayfile"),
+        "prayfile \"1\"\nsource \"team\", \"pray+ssh://pray@offline.invalid\"\npray \"sample/base\", source: \"team\"\n",
+    )
+    .unwrap();
+    for tool in ["ssh-keyscan", "ssh"] {
+        let path = root.join(tool);
+        fs::write(&path, "#!/bin/sh\n: > contacted\nexit 1\n").unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_pray"))
+        .current_dir(&root)
+        .env("PATH", &root)
+        .env("PRAY_NO_VERSION_CHECK", "1")
+        .args(["install", "--offline"])
+        .output()
+        .unwrap();
+    assert!(!root.join("contacted").exists(), "offline opened SSH");
+    assert_eq!(output.status.code(), Some(3));
+    assert!(!root.join("Prayfile.lock").exists());
+}

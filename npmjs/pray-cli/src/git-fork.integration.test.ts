@@ -268,6 +268,13 @@ test("rejects a conflicting merge and rechecks trust on a warm cache", (context)
   ];
   const before = snapshot();
   assert.match(cli(["outdated", "--remote"]), /sample\/fork Git upstream/);
+  const failed = cli(["update", "--dry-run", "--json"], false);
+  assert.doesNotMatch(failed, /Check the release notes/);
+  const report = JSON.parse(
+    failed.split("\n").find((line) => line.startsWith("{")) ?? "",
+  );
+  assert.equal(report.conflicts, true);
+  assert.equal(report.plan_id, null);
   const conflict = cli(["update"], false);
   assert.match(conflict, /upstream merge conflict.*SKILL.md/);
   assert.match(conflict, /base lines 5/);

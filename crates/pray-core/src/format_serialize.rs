@@ -102,12 +102,29 @@ pub(crate) fn serialize_recommended(manifest: &Manifest) -> String {
         lines.push("end".to_string());
     }
 
+    for local in manifest.local.iter().filter(|local| !local.bound) {
+        let mut line = format!("local {:?}", local.path);
+        if local.position != "after" {
+            line.push_str(&format!(", position: {:?}", local.position));
+        }
+        if local.optional {
+            line.push_str(", optional: true");
+        }
+        lines.push(line);
+    }
+
     for target in &manifest.targets {
-        if target.scoped || !target_has_extras(target) {
+        if target.scoped {
             continue;
         }
         lines.push(String::new());
         lines.push(format!("target :{} do", target.name));
+        for output in &target.outputs {
+            lines.push(format!("  output {output:?}"));
+        }
+        for folder in &target.skills {
+            lines.push(format!("  folder {folder:?}"));
+        }
         for command in &target.commands {
             lines.push(format!("  commands \"{command}\""));
         }

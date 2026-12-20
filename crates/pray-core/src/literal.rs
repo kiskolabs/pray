@@ -222,8 +222,8 @@ impl<'a> LiteralParser<'a> {
     fn parse_value(&mut self) -> PrayResult<LiteralValue> {
         self.skip_whitespace();
         match self.peek() {
-            Some('"') | Some('\'') => self.parse_string(),
-            Some(':') => self.parse_symbol(),
+            Some(quote @ ('"' | '\'')) => self.parse_string(quote).map(LiteralValue::String),
+            Some(':') => self.parse_symbol().map(LiteralValue::Symbol),
             Some('[') => self.parse_array(),
             Some('{') => self.parse_map(),
             Some(character) if character.is_ascii_digit() || character == '-' => {
@@ -237,8 +237,16 @@ impl<'a> LiteralParser<'a> {
         }
     }
 
-    fn parse_string(&mut self) -> PrayResult<LiteralValue> {
-        let quote = self.next().unwrap();
+    fn parse_string(&mut self, quote: char) -> PrayResult<String> {
+        self.cursor += quote.len_utf8();
+        let rest = self.remaining();
+        if let Some((end, delimiter)) = rest.match_indices([quote, '\\']).next() {
+            if delimiter.starts_with(quote) {
+                let plain = rest[..end].to_owned();
+                self.cursor += end + delimiter.len();
+                return Ok(plain);
+            }
+        }
         let mut output = String::new();
         let mut escaped = false;
         while let Some(character) = self.next() {
@@ -260,7 +268,7 @@ impl<'a> LiteralParser<'a> {
                 continue;
             }
             if character == quote {
-                return Ok(LiteralValue::String(output));
+                return Ok(output);
             }
             output.push(character);
         }
@@ -270,7 +278,7 @@ impl<'a> LiteralParser<'a> {
         })
     }
 
-    fn parse_symbol(&mut self) -> PrayResult<LiteralValue> {
+    fn parse_symbol(&mut self) -> PrayResult<String> {
         self.next();
         let mut output = String::new();
         while let Some(character) = self.peek() {
@@ -287,7 +295,7 @@ impl<'a> LiteralParser<'a> {
                 message: "empty symbol".to_string(),
             });
         }
-        Ok(LiteralValue::Symbol(output))
+        Ok(output)
     }
 
     fn parse_array(&mut self) -> PrayResult<LiteralValue> {
@@ -367,14 +375,8 @@ impl<'a> LiteralParser<'a> {
     fn parse_map_key(&mut self) -> PrayResult<String> {
         self.skip_whitespace();
         match self.peek() {
-            Some('"') | Some('\'') => match self.parse_string()? {
-                LiteralValue::String(value) => Ok(value),
-                _ => unreachable!(),
-            },
-            Some(':') => match self.parse_symbol()? {
-                LiteralValue::Symbol(value) => Ok(value),
-                _ => unreachable!(),
-            },
+            Some(quote @ ('"' | '\'')) => self.parse_string(quote),
+            Some(':') => self.parse_symbol(),
             Some(character) if is_identifier_start(character) => self.parse_identifier_name(),
             _ => Err(PrayError::Parse {
                 kind: "literal",

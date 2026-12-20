@@ -21,6 +21,13 @@ export function treeHashFromFileBytes(fileBytes: Map<string, Buffer>): string {
 }
 
 export function treeHashForRoot(root: string, spec: PackageSpec): string {
+  return treeHashFromFileBytes(readPackageFiles(root, spec));
+}
+
+export function readPackageFiles(
+  root: string,
+  spec: PackageSpec,
+): Map<string, Buffer> {
   validateRelativePaths(spec);
   const fileBytes = new Map<string, Buffer>();
   for (const file of spec.files) {
@@ -32,5 +39,5 @@ export function treeHashForRoot(root: string, spec: PackageSpec): string {
       throw PrayError.integrity(`package file missing: ${file}`);
     }
   }
-  return treeHashFromFileBytes(fileBytes);
+  return fileBytes;
 }

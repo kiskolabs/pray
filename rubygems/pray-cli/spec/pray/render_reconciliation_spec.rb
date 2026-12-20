@@ -41,6 +41,21 @@ RSpec.describe "render reconciliation" do
     expect(File.binread(destination)).to eq(before)
   end
 
+  it "reports repeated blocks without rewriting the destination or lock" do
+    write_two_package_project
+    expect(run_pray("install")[2]).to be_success
+    destination = File.join(workspace, "AGENTS.md")
+    File.binwrite(destination, File.binread(destination) * 2)
+    paths = [destination, File.join(workspace, "Prayfile.lock")]
+    before = paths.map { |path| File.binread(path) }
+
+    {["render", "--check"] => 5, ["drift"] => 6}.each do |args, code|
+      _stdout, stderr, status = run_pray(*args)
+      expect(status.exitstatus).to eq(code), stderr
+      expect(paths.map { |path| File.binread(path) }).to eq(before)
+    end
+  end
+
   it "removes only an unchanged span retired by the previous lock" do
     write_two_package_project
     _stdout, stderr, status = run_pray("install")

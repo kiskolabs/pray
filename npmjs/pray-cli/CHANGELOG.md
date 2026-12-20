@@ -2,7 +2,24 @@
 
 ## Unreleased
 
-- Preview path-fork changes with `pray update --dry-run --diff` and verify the reviewed plan with `--expect ID` (RFC-0125).
+## 1.30.0 (2026-12-19)
+
+- Preview updates with `pray update --dry-run --diff` and apply the reviewed plan only with `--expect ID` (RFC-0125).
+- Print a JSON update preview with `pray update --dry-run --json` without file contents.
+- Keep unrelated Git catalogs and packages locked during `pray update PKG`. Refuse the update if a shared catalog drops or replaces a locked release that must stay unchanged.
+- List the same changed `compose`, `file:`, and `tree:` destinations in update previews and applied updates, including removed files.
+- Include required dependency upgrades in the plan ID so `--expect` rejects a different release after review.
+- Fix false version conflicts when packages share dependencies that vary by release.
+- Apply changes to `compose` order without losing local text between managed blocks.
+- Preserve unmarked local text in managed destinations. Refuse to replace a different nonempty file unless the lock already lists that output.
+- Refuse destination paths and redirected parents that leave the project before reading or writing files.
+- Check complete managed marker pairs before verify, plan, and write. Leave the destination and lock unchanged when markers are damaged or duplicated.
+- Refuse an install that sees a changed recipe, lock, or local package file during the write. After an interrupted install, undo uncommitted destination writes unless a later local edit blocks recovery.
+- Require hard links on the same filesystem for file replacement. The destination may briefly disappear during the write.
+- Preserve edits between writes to the same file. Stop if pray detects a conflicting edit during replacement or removal.
+- Avoid restoring the old file during rollback if another program deleted it or wrote the same content as pray.
+- Stop checks and update previews when an interrupted write needs recovery. Back up local edits, keep `.pray/write-state` intact, and run `pray plan` with the updated CLI.
+- Reduce time spent hashing in Node.js without changing manifest or lockfile hashes.
 
 ## 1.29.0 (2026-12-17)
 

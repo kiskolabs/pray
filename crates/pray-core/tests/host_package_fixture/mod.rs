@@ -1,14 +1,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn unique_temp_dir(label: &str) -> PathBuf {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("time")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("{label}-{stamp}"));
-    fs::create_dir_all(&path).expect("temp dir");
+    let mut random = [0; 16];
+    getrandom::fill(&mut random).expect("random fixture name");
+    let path = std::env::temp_dir().join(format!("{label}-{:032x}", u128::from_be_bytes(random)));
+    fs::create_dir(&path).expect("new temp dir");
     path
 }
 

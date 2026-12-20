@@ -6,14 +6,7 @@ module Pray
   class PackageSpec
     def tree_hash_for_root(root)
       validate_relative_paths!
-      file_bytes = {}
-      files.each do |file|
-        path = File.join(root, file)
-        raise Error.integrity("package file missing: #{file}") unless File.exist?(path)
-        raise Error.integrity("package file is a directory: #{file}") if File.directory?(path)
-
-        file_bytes[file] = File.binread(path)
-      end
+      file_bytes = files.to_h { |file| [file, SourcePath.read(root, file, "package file")] }
       self.class.tree_hash_from_file_bytes(file_bytes)
     end
 

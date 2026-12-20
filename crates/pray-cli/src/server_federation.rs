@@ -39,34 +39,32 @@ pub(crate) fn federation_discovery_response(root: &Path) -> PrayResult<Response>
 
 pub(crate) fn federation_index_response_since(
     root: &Path,
-    since: Option<u64>,
+    since: Option<i64>,
 ) -> PrayResult<Response> {
     let index = read_registry_index(root)?;
     let mut packages = Vec::new();
-    let mut sync_version = 0u64;
+    let mut sync_version = 0;
 
     for package_name in index.packages {
         let Ok(metadata) = read_registry_package_metadata(root, &package_name) else {
             continue;
         };
-        let updated_at = latest_publish_timestamp(&metadata)
-            .map(|timestamp| timestamp.to_string())
-            .unwrap_or_else(|| "0".to_string());
-        let updated_at_value = updated_at.parse::<u64>().unwrap_or(0);
-        sync_version = sync_version.max(updated_at_value);
-        if since.is_some_and(|since| updated_at_value <= since) {
+        let updated_at = i64::try_from(latest_publish_timestamp(&metadata).unwrap_or(0))
+            .map_err(|_| PrayError::Resolution("publish timestamp out of range".to_string()))?;
+        sync_version = sync_version.max(updated_at);
+        if since.is_some_and(|since| updated_at <= since) {
             continue;
         }
         packages.push(PackageSummary {
             name: package_name.clone(),
-            updated_at,
+            updated_at: updated_at.to_string(),
             url: format!("/v1/sync/package/{package_name}"),
         });
     }
 
     let body = IndexResponse {
         spec: "prayfile-distribution-1".to_string(),
-        sync_version: sync_version as i64,
+        sync_version,
         packages,
     };
 

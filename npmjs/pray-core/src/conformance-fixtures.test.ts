@@ -96,12 +96,22 @@ describe("RFC 0100 conformance fixtures", () => {
     assert.equal(rendered[0]?.content, dest);
   });
 
+  it("rejects a locked destination outside the project", () => {
+    const dir = join(fixturesRoot, "lockfile/span-matching");
+    const lockfile = parseLockfile(
+      readFileSync(join(dir, "Prayfile.lock"), "utf8"),
+    );
+    for (const span of lockfile.managed_span) span.target = "../other.md";
+    assert.throws(() => inspectLockedDestinations(dir, lockfile));
+  });
+
   for (const pack of [
     "span-matching",
     "span-edited",
     "span-missing-dest",
     "span-removed",
     "span-orphan",
+    "span-ambiguous",
   ]) {
     it(`inspects locked destinations for ${pack}`, () => {
       const dir = join(fixturesRoot, `lockfile/${pack}`);

@@ -28,6 +28,8 @@ Tool discovery MUST NOT change resolution unless explicitly requested.
 
 ## Reference-level explanation
 
+Install compares canonical lock records excluding only the nonempty producer label `generated_by`. Every required collection MUST be present, including empty arrays. An equivalent install MUST preserve the original lock bytes. Exact-byte hashes, including reviewed update IDs, still cover the original producer label. An incomplete lock requires explicit repair of missing collections from the accepted project before frozen use.
+
 This section is the product contract for this concern. Where it disagrees with Implementation notes, Implementation notes record what the reference CLI does today. A follow-on RFC records the gap.
 
 ### 31. Lockfile

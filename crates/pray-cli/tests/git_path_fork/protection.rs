@@ -71,6 +71,14 @@ fn conflict_preserves_the_lock_prayspec_other_files_and_rendered_output() {
     project.origin.branch(&project.origin.updated);
     project.write(GUIDE, &project.origin.history.conflicting_local_edit);
     let before = project.snapshot();
+    let output = project.run(&["update", "--dry-run", "--json"]);
+    assert!(!output.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["conflicts"], true);
+    assert!(report["plan_id"].is_null());
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("release notes"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("release notes"));
+    assert_eq!(project.snapshot(), before);
     for arguments in [&["update", "--dry-run"][..], &["update"][..]] {
         project.failure(
             arguments,

@@ -126,6 +126,9 @@ make lint
 make test
 ```
 
+`make test` runs the parallel suite and the seeded property and invariant checks.
+`make mutate` checks those subjects against operator edits.
+
 Coverage-gated parallel run:
 
 ```bash

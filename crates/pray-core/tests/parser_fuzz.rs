@@ -57,3 +57,40 @@ end
     .expect("valid package spec");
     assert_eq!(package.name, "sample/base");
 }
+
+#[test]
+fn mixed_surface_preserves_escaped_and_quoted_package_arguments_at_scale() {
+    let mut input = String::from(
+        "prayfile \"1\"\ntemplate    do\n  title \"Fråga\"\nend\ncompose \"A.md\" do\n",
+    );
+    for index in 0..100 {
+        input.push_str(&format!("  pray \"demo/{index}\", path: \"a/å;#{{x}},:=>(b){index}\",\n    exports: [\"a\\\"b\", 'c'] # note\n"));
+    }
+    input.push_str("end\n");
+    let manifest = parse_manifest(&input).unwrap();
+    assert_eq!(manifest.packages.len(), 100);
+    assert_eq!(manifest.symbols["title"], "Fråga");
+    for (index, package) in manifest.packages.iter().enumerate() {
+        assert_eq!(
+            package.path.as_ref().unwrap(),
+            &format!("a/å;#{{x}},:=>(b){index}")
+        );
+        assert_eq!(package.exports, ["a\"b", "c"]);
+    }
+}
+
+proptest! {
+    #[test]
+    fn quoted_values_and_map_keys_round_trip(value in "[^\\p{Cc}]*") {
+        use pray_core::literal::{parse_literal, parse_literal_map, LiteralValue};
+        for quote in ['\'', '"'] {
+            let escaped = value.replace('\\', "\\\\").replace(quote,&format!("\\{quote}"));
+            let literal = format!("{quote}{escaped}{quote}");
+            let parsed = parse_literal(&literal).unwrap();
+            prop_assert_eq!(&parsed, &LiteralValue::String(value.clone()));
+            let map = parse_literal_map(&format!("{{{literal} => {literal}}}")).unwrap();
+            prop_assert_eq!(map.get(&value),Some(&parsed));
+            prop_assert!(parse_literal(&literal[..literal.len()-1]).is_err());
+        }
+    }
+}

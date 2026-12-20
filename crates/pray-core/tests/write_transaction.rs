@@ -1,10 +1,13 @@
 use pray_core::{transaction, PrayError};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::{fs, process::Command};
 
 fn root() -> std::path::PathBuf {
+    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
     let path = std::env::temp_dir().join(format!(
-        "pray-transaction-{}-{}",
+        "pray-transaction-{}-{}-{}",
         std::process::id(),
+        SEQUENCE.fetch_add(1, Ordering::Relaxed),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -77,6 +80,10 @@ fn crash_child() {
     }
     transaction::run(&root, || -> pray_core::PrayResult<()> {
         transaction::write_file(&root.join("Prayfile"), b"intermediate")?;
+        if std::env::var("PRAY_TRANSACTION_TEST_ACTION").as_deref() == Ok("edit") {
+            fs::write(root.join("Prayfile"), "operator edit")?;
+            return transaction::write_file(&root.join("Prayfile"), b"candidate");
+        }
         transaction::write_file(&root.join("Prayfile"), b"candidate")?;
         transaction::write_file(&root.join("output"), b"created")?;
         std::process::exit(91);

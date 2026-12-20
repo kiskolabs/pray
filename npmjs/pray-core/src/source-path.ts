@@ -1,4 +1,11 @@
-import { lstatSync, readFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+} from "node:fs";
 import { join, parse, resolve } from "node:path";
 import { PrayError } from "./errors.js";
 
@@ -49,5 +56,19 @@ export function readSourceFile(
   label: string,
 ): Buffer {
   rejectSourceSymlinks(root, relativePath, label);
-  return readFileSync(join(root, relativePath));
+  return readRegularSource(join(root, relativePath), label);
+}
+
+export function readRegularSource(path: string, label: string): Buffer {
+  const descriptor = openSync(
+    path,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
+  try {
+    if (!fstatSync(descriptor).isFile())
+      throw PrayError.integrity(`${label} is not a regular file`);
+    return readFileSync(descriptor);
+  } finally {
+    closeSync(descriptor);
+  }
 }

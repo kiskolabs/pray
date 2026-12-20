@@ -6,7 +6,6 @@ import {
 } from "../manifest/destination.js";
 import type { ExportRole, ManifestPackage } from "../manifest/types.js";
 import type { PackageSpec } from "../package-spec/types.js";
-import { readSourceFile } from "../source-path.js";
 
 export function selectExports(
   declaration: ManifestPackage,
@@ -58,10 +57,9 @@ export function selectExports(
 }
 
 export function loadExportBodies(
-  root: string,
   spec: PackageSpec,
   selectedExports: string[],
-  plannedFiles?: Map<string, Buffer>,
+  files: ReadonlyMap<string, Buffer>,
 ): Map<string, string> {
   const exportBodies = new Map<string, string>();
   for (const exportName of selectedExports) {
@@ -74,18 +72,8 @@ export function loadExportBodies(
     if (entry.kind !== "fragment" && entry.kind !== "file") {
       continue;
     }
-    let bytes: Buffer;
-    try {
-      const file = plannedFiles
-        ? plannedFiles.get(entry.path)
-        : readSourceFile(root, entry.path, "package file");
-      if (!file)
-        throw PrayError.integrity(
-          `package file missing for export ${exportName}: ${entry.path}`,
-        );
-      bytes = file;
-    } catch (error) {
-      if (error instanceof PrayError) throw error;
+    const bytes = files.get(entry.path);
+    if (!bytes) {
       throw PrayError.integrity(
         `package file missing for export ${exportName}: ${entry.path}`,
       );

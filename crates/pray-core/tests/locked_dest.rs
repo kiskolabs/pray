@@ -111,3 +111,37 @@ fn inspect_locked_destinations_reports_missing_dest() {
         report.findings
     );
 }
+
+#[test]
+fn rejects_destinations_outside_the_project() {
+    let root = scratch();
+    let mut lock = lockfile_with_span("unused");
+    lock.managed_span[0].target = "../other.md".into();
+    assert!(inspect_locked_destinations(&root, &lock).is_err());
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&root, root.join("linked")).unwrap();
+        lock.managed_span[0].target = "linked/other.md".into();
+        assert!(inspect_locked_destinations(&root, &lock).is_err());
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn rejects_windows_junction_ancestors() {
+    let root = scratch();
+    let real = root.join("real");
+    fs::create_dir(&real).unwrap();
+    let status = std::process::Command::new("cmd")
+        .current_dir(&root)
+        .args(["/D", "/C", "mklink", "/J", "alias", "real"])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let mut lock = lockfile_with_span("unused");
+    lock.managed_span[0].target = "alias/output.md".into();
+    assert!(inspect_locked_destinations(&root, &lock).is_err());
+    fs::remove_dir(root.join("alias")).unwrap();
+    fs::remove_dir_all(root).unwrap();
+}

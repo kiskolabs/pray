@@ -10,6 +10,9 @@ pub(crate) fn http_get_text(url: &str, expected_origin: Option<&str>) -> PrayRes
 
 pub(crate) fn http_get_bytes(url: &str, expected_origin: Option<&str>) -> PrayResult<Vec<u8>> {
     require_https_url(url)?;
+    if expected_origin.is_none() && !github_download_host_allowed(url) {
+        return Err(PrayError::Integrity("untrusted release host".into()));
+    }
     let expected_origin = expected_origin.map(str::to_string);
     let redirect_origin = expected_origin.clone();
     let client = reqwest::Client::builder()
@@ -19,6 +22,9 @@ pub(crate) fn http_get_bytes(url: &str, expected_origin: Option<&str>) -> PrayRe
             env!("CARGO_PKG_VERSION")
         ))
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {
+            if attempt.previous().len() >= 10 {
+                return attempt.error("release redirect limit exceeded");
+            }
             let next_text = attempt.url().to_string();
             if !next_text.starts_with("https://") {
                 return attempt.error(format!("refusing non-https redirect to {next_text}"));
@@ -41,7 +47,7 @@ pub(crate) fn http_get_bytes(url: &str, expected_origin: Option<&str>) -> PrayRe
         .build()
         .map_err(|error| PrayError::Unsupported(format!("HTTP runtime setup failed: {error}")))?;
     runtime.block_on(async {
-        let response = client.get(url).send().await.map_err(|error| {
+        let mut response = client.get(url).send().await.map_err(|error| {
             PrayError::Unsupported(format!("HTTP request failed for {url}: {error}"))
         })?;
         let final_url = response.url().clone();
@@ -58,16 +64,26 @@ pub(crate) fn http_get_bytes(url: &str, expected_origin: Option<&str>) -> PrayRe
             )));
         }
         let status = response.status();
-        let body = response.bytes().await.map_err(|error| {
-            PrayError::Unsupported(format!("HTTP response failed for {url}: {error}"))
-        })?;
         if !status.is_success() {
             return Err(PrayError::Unsupported(format!(
                 "HTTP request for {url} returned {}",
                 status.as_u16()
             )));
         }
-        Ok(body.to_vec())
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|error| {
+            PrayError::Unsupported(format!("HTTP response failed for {url}: {error}"))
+        })? {
+            if body.len() as u64 + chunk.len() as u64
+                > pray_core::resource_limits::MAX_HTTP_RESPONSE_BYTES
+            {
+                return Err(PrayError::Integrity(
+                    "release response exceeds size limit".into(),
+                ));
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(body)
     })
 }
 

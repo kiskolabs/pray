@@ -28,9 +28,15 @@ pub(crate) fn yank_command(
     write_registry_package_metadata(&metadata_path, &metadata)?;
     record_root_revision(&root, RevisionAction::Publish)?;
     if yanked {
-        println!("yanked {package} {version} in {}", root.display());
+        crate::cli_output::status_line(&format!(
+            "yanked {package} {version} in {}",
+            root.display()
+        ));
     } else {
-        println!("unyanked {package} {version} in {}", root.display());
+        crate::cli_output::status_line(&format!(
+            "unyanked {package} {version} in {}",
+            root.display()
+        ));
     }
     Ok(())
 }

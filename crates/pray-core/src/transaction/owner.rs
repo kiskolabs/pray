@@ -91,7 +91,10 @@ fn read_owner(path: &Path) -> PrayResult<Owner> {
     if owner.version != 1
         || owner.pid == 0
         || owner.token.len() != 32
-        || !owner.token.bytes().all(|byte| byte.is_ascii_hexdigit())
+        || !owner
+            .token
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
     {
         return Err(failure("invalid project write owner"));
     }

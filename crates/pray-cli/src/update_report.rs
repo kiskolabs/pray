@@ -7,26 +7,70 @@ use pray_core::lockfile::Lockfile;
 use pray_core::registry::version_is_greater_than;
 use pray_core::resolve::ResolvedProject;
 use pray_core::{PrayError, PrayResult};
+use std::io::Write;
 
 pub(crate) fn merge_selected_package_update(
     previous: &Lockfile,
     updated: &Lockfile,
     selected_package: &str,
-) -> Lockfile {
+    project: &ResolvedProject,
+) -> PrayResult<Lockfile> {
+    let by_name: std::collections::HashMap<_, _> = project
+        .packages
+        .iter()
+        .map(|p| (p.declaration.name.as_str(), p))
+        .collect();
+    let prior: std::collections::HashMap<_, _> =
+        previous.package.iter().map(|p| (&p.name, p)).collect();
+    let mut required = std::collections::HashSet::new();
+    let mut pending = vec![selected_package];
+    while let Some(name) = pending.pop() {
+        if !required.insert(name) {
+            continue;
+        }
+        let Some(parent) = by_name.get(name) else {
+            continue;
+        };
+        for edge in parent
+            .spec
+            .dependencies
+            .iter()
+            .filter(|edge| !edge.optional)
+        {
+            if let Some(locked) = prior.get(&edge.name) {
+                if pray_core::constraint::version_satisfies(&locked.version, &edge.constraint)? {
+                    continue;
+                }
+            }
+            pending.push(edge.name.as_str());
+        }
+    }
     let mut merged = updated.clone();
     for package in &mut merged.package {
         if package.name == selected_package {
             continue;
         }
-        if let Some(previous_package) = previous
-            .package
-            .iter()
-            .find(|locked_package| locked_package.name == package.name)
-        {
-            package.version = previous_package.version.clone();
+        let Some(&locked) = prior.get(&package.name) else {
+            continue;
+        };
+        if required.contains(package.name.as_str()) && package.version != locked.version {
+            continue;
         }
+        if by_name
+            .get(package.name.as_str())
+            .is_some_and(|p| p.declaration.path.is_some())
+        {
+            package.version.clone_from(&locked.version);
+        }
+        if package != locked {
+            return Err(PrayError::Integrity(format!(
+                "cannot update {selected_package} without changing locked package {}. Review the changes with `pray update --dry-run`.",
+                package.name
+            )));
+        }
+        package.clone_from(locked);
     }
-    merged
+    Ok(merged)
 }
 
 pub(crate) fn constraint_blocked_packages_json(
@@ -105,8 +149,9 @@ pub(crate) fn print_update_summary(
     selected_package: Option<&str>,
     project: &pray_core::resolve::ResolvedProject,
     title: &str,
+    preview: Option<&MaterializationPreview>,
 ) -> PrayResult<bool> {
-    let report = build_update_summary(previous, updated, selected_package, project)?;
+    let report = build_update_summary(previous, updated, selected_package, project, preview)?;
     if report.lines.is_empty() {
         return Ok(false);
     }
@@ -127,7 +172,13 @@ pub(crate) fn print_update_json_report(
     project: &ResolvedProject,
     upstream_constraint_updates: &[serde_json::Value],
 ) -> PrayResult<()> {
-    let summary = build_update_summary(previous, updated, selected_package, project)?;
+    let summary = build_update_summary(
+        previous,
+        updated,
+        selected_package,
+        project,
+        install_preview,
+    )?;
     let constraint_blocked_packages = constraint_blocked_packages_json(project)?;
     let status = if manifest_constraint_updates.is_empty()
         && upstream_constraint_updates.is_empty()
@@ -149,10 +200,31 @@ pub(crate) fn print_update_json_report(
     if let Some(preview) = install_preview {
         output["install"] = materialization_preview_to_json(preview, MaterializationMode::Install);
     }
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&output)
-            .map_err(|error| PrayError::Manifest(error.to_string()))?
-    );
+    crate::cli_output::data_line(
+        &serde_json::to_string_pretty(&output)
+            .map_err(|error| PrayError::Manifest(error.to_string()))?,
+    )?;
     Ok(())
+}
+
+pub(crate) fn print_command_error(error: &PrayError, json_preview: bool) {
+    if !json_preview {
+        let _ = writeln!(std::io::stderr(), "{error}");
+        return;
+    }
+    let conflict = matches!(error, PrayError::Resolution(message) if message.contains("upstream merge conflict "));
+    let _ = writeln!(
+        std::io::stdout(),
+        "{}",
+        serde_json::json!({
+            "version": 1, "plan_id": null, "plan": null, "conflicts": conflict,
+            "error": error.exit_code()
+        })
+    );
+}
+
+pub(crate) fn is_json_preview(filtered: &[String]) -> bool {
+    filtered.first().is_some_and(|s| s == "update")
+        && filtered.iter().any(|s| s == "--dry-run")
+        && filtered.iter().any(|s| s == "--json")
 }

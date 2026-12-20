@@ -3,8 +3,7 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use ed25519_dalek::{Signer, SigningKey};
 use pray_core::auth::{
     AuthPasskeyChallengeRequest, AuthPasskeyChallengeResponse, AuthPasskeyLoginRequest,
-    AuthPasskeyLoginResponse, AuthSshKeyChallengeRequest, AuthSshKeyChallengeResponse,
-    AuthSshKeyLoginRequest, AuthSshKeyLoginResponse,
+    AuthPasskeyLoginResponse,
 };
 use pray_core::{PrayError, PrayResult};
 use serde::{Deserialize, Serialize};
@@ -56,40 +55,17 @@ pub fn login_with_passkey(
     )
 }
 
-pub fn login_with_ssh_agent(
-    server_url: &str,
-    public_key_path: &Path,
-    session_root: &Path,
-) -> PrayResult<SessionFile> {
-    let public_key = fs::read_to_string(public_key_path)?;
-    let challenge: AuthSshKeyChallengeResponse = post_json(
-        &format!(
-            "{}/v1/auth/ssh-keys/challenge",
-            trim_trailing_slash(server_url)
-        ),
-        &AuthSshKeyChallengeRequest {
-            public_key: public_key.trim().to_string(),
-        },
-    )?;
-    let signature = ssh_agent_sign(public_key.trim(), challenge.challenge.as_bytes())?;
-    let response: AuthSshKeyLoginResponse = post_json(
-        &format!("{}/v1/auth/ssh-keys/login", trim_trailing_slash(server_url)),
-        &AuthSshKeyLoginRequest {
-            public_key: public_key.trim().to_string(),
-            challenge_id: challenge.challenge_id,
-            signature,
-        },
-    )?;
-    persist_session(
-        session_root,
-        SessionFile {
-            server_url: server_url.to_string(),
-            email: response.email,
-            token: response.token,
-            kind: "ssh_key".to_string(),
-            signer_fingerprint: Some(challenge.fingerprint),
-        },
-    )
+#[cfg(unix)]
+#[path = "auth_ssh_agent.rs"]
+mod ssh_agent;
+#[cfg(unix)]
+pub use ssh_agent::login_with_ssh_agent;
+
+#[cfg(not(unix))]
+pub fn login_with_ssh_agent(_: &str, _: &Path, _: &Path) -> PrayResult<SessionFile> {
+    Err(PrayError::Unsupported(
+        "SSH agent login requires a Unix socket. Use a passkey on this platform.".into(),
+    ))
 }
 
 fn post_json<Request, Response>(url: &str, body: &Request) -> PrayResult<Response>
@@ -159,146 +135,4 @@ fn split_http_response(response: &str) -> PrayResult<(u16, &str)> {
 
 fn trim_trailing_slash(value: &str) -> String {
     value.trim_end_matches('/').to_string()
-}
-
-fn ssh_agent_sign(public_key: &str, message: &[u8]) -> PrayResult<String> {
-    let agent_socket = std::env::var("SSH_AUTH_SOCK")
-        .map_err(|_| PrayError::Unsupported("SSH_AUTH_SOCK is not set".to_string()))?;
-    let mut stream = std::os::unix::net::UnixStream::connect(agent_socket)?;
-    let (_, raw_key_bytes) = parse_ssh_ed25519_public_key(public_key)?;
-    let mut public_key_blob = Vec::new();
-    write_ssh_string(&mut public_key_blob, b"ssh-ed25519");
-    write_ssh_string(&mut public_key_blob, &raw_key_bytes);
-    let mut payload = Vec::new();
-    write_ssh_string(&mut payload, &public_key_blob);
-    write_ssh_string(&mut payload, message);
-    write_u32(&mut payload, 0)?;
-    write_ssh_message(&mut stream, 13, &payload)?;
-    let (message_type, response) = read_ssh_message(&mut stream)?;
-    if message_type != 14 {
-        return Err(PrayError::Resolution(format!(
-            "ssh agent returned unexpected message type: {message_type}"
-        )));
-    }
-    let signature_blob = read_ssh_string_bytes(&response)?;
-    parse_ssh_signature_blob(signature_blob)
-}
-
-fn parse_ssh_ed25519_public_key(public_key: &str) -> PrayResult<(String, [u8; 32])> {
-    let mut fields = public_key.split_whitespace();
-    let algorithm = fields.next().ok_or_else(|| {
-        PrayError::Unsupported("public key must include an algorithm".to_string())
-    })?;
-    if algorithm != "ssh-ed25519" {
-        return Err(PrayError::Unsupported(format!(
-            "unsupported public key algorithm: {algorithm}"
-        )));
-    }
-    let key_value = fields
-        .next()
-        .ok_or_else(|| PrayError::Unsupported("public key must include key bytes".to_string()))?;
-    let blob = STANDARD
-        .decode(key_value.as_bytes())
-        .map_err(|error| PrayError::Parse {
-            kind: "public key",
-            message: error.to_string(),
-        })?;
-    let mut cursor = blob.as_slice();
-    let blob_algorithm = read_ssh_string(&mut cursor)?;
-    if blob_algorithm != b"ssh-ed25519" {
-        return Err(PrayError::Parse {
-            kind: "public key",
-            message: "ed25519 public key blob must start with ssh-ed25519".to_string(),
-        });
-    }
-    let key_bytes = read_ssh_string(&mut cursor)?;
-    let key_bytes: [u8; 32] = key_bytes
-        .as_slice()
-        .try_into()
-        .map_err(|_| PrayError::Parse {
-            kind: "public key",
-            message: "ed25519 public key must be 32 bytes".to_string(),
-        })?;
-    Ok((format!("ssh-ed25519 {key_value}"), key_bytes))
-}
-
-fn parse_ssh_signature_blob(signature_blob: Vec<u8>) -> PrayResult<String> {
-    let mut cursor = &signature_blob[..];
-    let algorithm = read_ssh_string(&mut cursor)?;
-    if algorithm != b"ssh-ed25519" {
-        return Err(PrayError::Unsupported(format!(
-            "unsupported ssh signature algorithm: {}",
-            String::from_utf8_lossy(&algorithm)
-        )));
-    }
-    let signature = read_ssh_string(&mut cursor)?;
-    Ok(STANDARD.encode(signature))
-}
-
-fn write_ssh_message(
-    stream: &mut std::os::unix::net::UnixStream,
-    message_type: u8,
-    payload: &[u8],
-) -> PrayResult<()> {
-    let mut buffer = Vec::new();
-    buffer.push(message_type);
-    buffer.extend_from_slice(payload);
-    write_u32(stream, buffer.len() as u32)?;
-    stream.write_all(&buffer)?;
-    Ok(())
-}
-
-fn read_ssh_message(stream: &mut std::os::unix::net::UnixStream) -> PrayResult<(u8, Vec<u8>)> {
-    let length = read_u32(stream)? as usize;
-    let mut buffer = vec![0u8; length];
-    stream.read_exact(&mut buffer)?;
-    let message_type = buffer
-        .first()
-        .copied()
-        .ok_or_else(|| PrayError::Resolution("empty ssh agent response".to_string()))?;
-    Ok((message_type, buffer[1..].to_vec()))
-}
-
-fn write_ssh_string(buffer: &mut Vec<u8>, bytes: &[u8]) {
-    buffer.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
-    buffer.extend_from_slice(bytes);
-}
-
-fn read_ssh_string(cursor: &mut &[u8]) -> PrayResult<Vec<u8>> {
-    let length = read_u32_from_slice(cursor)? as usize;
-    if cursor.len() < length {
-        return Err(PrayError::Resolution(
-            "truncated ssh agent response".to_string(),
-        ));
-    }
-    let (value, rest) = cursor.split_at(length);
-    *cursor = rest;
-    Ok(value.to_vec())
-}
-
-fn read_ssh_string_bytes(buffer: &[u8]) -> PrayResult<Vec<u8>> {
-    let mut cursor = buffer;
-    read_ssh_string(&mut cursor)
-}
-
-fn write_u32<T: Write>(writer: &mut T, value: u32) -> PrayResult<()> {
-    writer.write_all(&value.to_be_bytes())?;
-    Ok(())
-}
-
-fn read_u32<T: Read>(reader: &mut T) -> PrayResult<u32> {
-    let mut buffer = [0u8; 4];
-    reader.read_exact(&mut buffer)?;
-    Ok(u32::from_be_bytes(buffer))
-}
-
-fn read_u32_from_slice(cursor: &mut &[u8]) -> PrayResult<u32> {
-    if cursor.len() < 4 {
-        return Err(PrayError::Resolution("truncated ssh field".to_string()));
-    }
-    let (length_bytes, rest) = cursor.split_at(4);
-    *cursor = rest;
-    Ok(u32::from_be_bytes(
-        length_bytes.try_into().expect("length bytes"),
-    ))
 }

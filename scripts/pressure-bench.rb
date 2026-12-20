@@ -64,6 +64,42 @@ if self_test
     previous: nil
   )
   abort("self-test propose failed") unless proposed.dig("loads", "1", "wall_ms") == 6
+  limits = {"loads" => {"1" => {"wall_ms" => 1}, "10" => {"wall_ms" => 8}}}
+  previous = {"version" => 2, "implementations" => {"rust" => limits, "ruby" => limits}}
+  subset = {"ruby" => {"1" => summary}}
+  partial = PressureBench.propose_multi(subset, headroom: 1.15, previous: previous)
+  kept = partial.fetch("implementations")
+  abort("self-test lost an unmeasured implementation") unless kept["rust"] == limits
+  abort("self-test lost an unmeasured load") unless kept.dig("ruby", "loads", "10", "wall_ms") == 8
+  abort("self-test relaxed a limit") unless kept.dig("ruby", "loads", "1", "wall_ms") == 1
+  require "tmpdir"
+  Dir.mktmpdir do |dir|
+    path = File.join(dir, "limits.json")
+    File.write(path, JSON.generate(previous))
+    failures = PressureBench.gate_multi({"ruby" => {"1" => summary, "10" => summary}}, previous)
+    PressureBench.write_ceilings(path, partial, failures)
+    abort("self-test changed limits on a failed gate") unless JSON.parse(File.read(path)) == previous
+    PressureBench.write_ceilings(path, partial, [])
+    abort("self-test failed to save limits") unless JSON.parse(File.read(path)) == partial
+  end
+  report = {
+    "implementations" => ["ruby"], "loads" => [1], "benchmark_iterations" => 50,
+    "benchmark_warmup" => 5, "samples_per_load" => 3, "network" => "not_in_scope",
+    "output_sha256_by_load" => {"1" => parsed.fetch("output_sha256")},
+    "summaries" => {"ruby" => {"1" => PressureBench.summarize([parsed] * 3)}}
+  }
+  faster = PressureBench.summarize([parsed.merge("parse_p95_us" => 8.0)] * 3)
+  changed = report.merge("summaries" => {"ruby" => {"1" => faster}})
+  delta = PressureBench.compare(report, changed)
+  abort("self-test comparison failed") unless delta.dig("ruby", "1", "parse_p95_us") == -1.5
+  {"benchmark_iterations" => 15, "output_sha256_by_load" => {"1" => "sha256:def"}}.each do |key, value|
+    begin
+      PressureBench.compare(report, changed.merge(key => value))
+      abort("self-test compared different #{key}")
+    rescue ArgumentError => error
+      abort("self-test missed #{key}") unless error.message.include?(key)
+    end
+  end
   puts "pressure-bench self-test ok"
   exit 0
 end
@@ -156,12 +192,6 @@ ship = include_ship ? run_size_check! : nil
 previous = File.file?(CEILINGS_PATH) ? JSON.parse(File.read(CEILINGS_PATH)) : nil
 proposed = propose ? PressureBench.propose_multi(impl_summaries, headroom: HEADROOM, previous: previous) : nil
 
-if write
-  abort("--write requires --propose") unless proposed
-  File.write(CEILINGS_PATH, JSON.pretty_generate(proposed) + "\n")
-  progress.puts "wrote #{CEILINGS_PATH}"
-end
-
 failures = []
 if gate
   abort("--gate requires #{CEILINGS_PATH}") unless previous
@@ -179,6 +209,11 @@ if gate
       "measured=#{failure['measured']} ceiling=#{failure['ceiling']}"
     )
   end
+end
+
+if write
+  abort("--write requires --propose") unless proposed
+  progress.puts "wrote #{CEILINGS_PATH}" if PressureBench.write_ceilings(CEILINGS_PATH, proposed, failures)
 end
 
 report = {

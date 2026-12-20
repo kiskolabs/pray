@@ -75,7 +75,7 @@ fn validate_render_policy(policy: &RenderPolicy) -> PrayResult<()> {
 
 #[cfg(test)]
 mod tests {
-    use crate::manifest::parse_manifest;
+    use crate::{manifest::parse_manifest, PrayError};
 
     #[test]
     fn rejects_escaping_compose_output() {
@@ -120,5 +120,32 @@ end
         )
         .expect_err("conflict");
         assert!(error.to_string().contains("not implemented"));
+    }
+
+    #[test]
+    fn both_target_forms_require_a_positive_byte_limit() {
+        for value in [
+            "-1",
+            "0",
+            "\"12\"",
+            "false",
+            "nil",
+            "1",
+            "120_000",
+            "9223372036854775807",
+        ] {
+            for target in [
+                format!("target :a, max_bytes: {value} do\nend"),
+                format!("target :a do\n  max_bytes {value}\nend"),
+            ] {
+                let result = parse_manifest(&format!("prayfile \"1\"\n{target}\n"));
+                match value.replace('_', "").parse::<std::num::NonZeroU64>() {
+                    Ok(bytes) => {
+                        assert_eq!(result.unwrap().targets[0].max_bytes, Some(bytes.get()))
+                    }
+                    Err(_) => assert!(matches!(result, Err(PrayError::Parse { .. })), "{target}"),
+                }
+            }
+        }
     }
 }

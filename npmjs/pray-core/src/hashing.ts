@@ -1,7 +1,7 @@
-import { sha256HexBytes } from "./sha256.js";
+import { createHash } from "node:crypto";
 
 export function sha256Hex(bytes: Uint8Array | string): string {
-  return sha256HexBytes(bytes);
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 export function sha256Prefixed(bytes: Uint8Array | string): string {

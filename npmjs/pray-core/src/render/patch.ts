@@ -3,7 +3,7 @@ import type { ManagedSpanRecord } from "../lockfile/types.js";
 
 type Segment =
   | { kind: "text"; text: string }
-  | { kind: "managed"; id: string; body: string };
+  | { kind: "managed"; id: string; body: string; text: string };
 
 export function patchRenderedContent(
   existing: string,
@@ -11,12 +11,12 @@ export function patchRenderedContent(
   retired: ReadonlyMap<string, string> = new Map(),
 ): string {
   const freshSegments = splitSegments(fresh);
-  const freshManaged = new Map(
-    freshSegments
-      .filter((segment) => segment.kind === "managed")
-      .map((segment) => [segment.id, segment.body]),
-  );
-  const existingSegments = splitSegments(existing).filter((segment) => {
+  const freshManaged = new Set<string>();
+  freshSegments.forEach((segment) => {
+    if (segment.kind === "managed") freshManaged.add(segment.id);
+  });
+  const original = splitSegments(existing);
+  const existingSegments = original.filter((segment) => {
     if (segment.kind !== "managed" || freshManaged.has(segment.id)) return true;
     const expected = retired.get(segment.id);
     return (
@@ -24,121 +24,62 @@ export function patchRenderedContent(
       checksumManagedSpanContent(segment.body) !== expected
     );
   });
-  const overlaps = existingSegments.some(
-    (segment) => segment.kind === "managed" && freshManaged.has(segment.id),
-  );
-  if (!overlaps)
-    return preserveUnmatchedManaged(fresh, existingSegments, freshManaged);
-
   const existingIds = new Set(
-    existingSegments
-      .filter((segment) => segment.kind === "managed")
-      .map((segment) => segment.id),
+    existingSegments.filter((s) => s.kind === "managed").map((s) => s.id),
   );
-  const used = new Set<string>();
-  let output = "";
-  let remaining = existingSegments;
-  if ([...freshManaged.keys()].some((id) => !existingIds.has(id))) {
-    const shared = freshSegments.find(
-      (segment) => segment.kind === "managed" && existingIds.has(segment.id),
-    );
-    if (shared?.kind !== "managed") return fresh;
-    for (const segment of freshSegments) {
-      if (segment.kind === "managed" && segment.id === shared.id) break;
-      if (segment.kind === "text") {
-        output += segment.text;
-        continue;
-      }
-      used.add(segment.id);
-      output += managedSegment(segment.id, segment.body);
-    }
-    remaining = skipUntilManaged(existingSegments, shared.id);
+  const slots: number[] = [];
+  let last = 0;
+  freshSegments.forEach((part, index) => {
+    if (part.kind !== "managed") return;
+    if (existingIds.has(part.id)) slots.push(index);
+    last = index;
+  });
+  if (!slots.length) {
+    const header = freshSegments[0];
+    const layout =
+      header?.kind === "text" &&
+      existing.startsWith(header.text) &&
+      original.some((segment) => segment.kind === "managed")
+        ? fresh.slice(header.text.length)
+        : fresh;
+    return replaceLayout(layout, existingSegments, original);
   }
-  for (let index = 0; index < remaining.length; index += 1) {
-    const segment = remaining[index];
-    if (!segment) continue;
-    if (segment.kind === "text") {
+
+  slots[slots.length - 1] = last;
+  let slot = 0;
+  let cursor = 0;
+  let output = "";
+  for (const [index, segment] of existingSegments.entries()) {
+    if (segment.kind === "text" || !freshManaged.has(segment.id)) {
       output += segment.text;
       continue;
     }
-    const body = freshManaged.get(segment.id) ?? segment.body;
-    used.add(segment.id);
-    output += managedSegment(segment.id, body);
-    const next = remaining[index + 1];
-    if (next?.kind === "managed") {
-      output += textBetween(freshSegments, segment.id, next.id);
-    }
-  }
-  output += unusedFreshSuffix(freshSegments, used);
-  return output.endsWith("\n") ? output : `${output}\n`;
-}
-
-function preserveUnmatchedManaged(
-  fresh: string,
-  existingSegments: Segment[],
-  freshManaged: ReadonlyMap<string, string>,
-): string {
-  const unmatched = existingSegments.filter(
-    (segment) => segment.kind === "managed" && !freshManaged.has(segment.id),
-  );
-  if (unmatched.length === 0) return fresh;
-  let output = fresh;
-  if (output && !output.endsWith("\n")) output += "\n";
-  for (const segment of unmatched) {
-    if (segment.kind === "managed") {
-      output += managedSegment(segment.id, segment.body);
-    }
+    const end = slots[slot++];
+    if (end === undefined) return existing;
+    const gap = freshSegments[cursor]!;
+    const previous = existingSegments[index - 1];
+    if (
+      gap.kind === "text" &&
+      (cursor === 0
+        ? slots.length === freshManaged.size || existing.startsWith(gap.text)
+        : previous?.kind !== "managed" || !freshManaged.has(previous.id))
+    )
+      cursor++;
+    while (cursor <= end) output += freshSegments[cursor++]!.text;
   }
   return output;
 }
 
-function textBetween(segments: Segment[], left: string, right: string): string {
-  let copying = false;
-  let text = "";
-  for (const segment of segments) {
-    if (segment.kind === "managed") {
-      if (segment.id === left) {
-        copying = true;
-        text = "";
-      } else if (copying) {
-        return segment.id === right ? text : "";
-      }
-    } else if (copying) {
-      text += segment.text;
-    }
-  }
-  return "";
-}
-
-function unusedFreshSuffix(
-  freshSegments: Segment[],
-  used: Set<string>,
+function replaceLayout(
+  fresh: string,
+  segments: Segment[],
+  original: Segment[],
 ): string {
-  let pending = "";
-  let seenUsed = false;
-  let suffix = "";
-  for (const segment of freshSegments) {
-    if (segment.kind === "managed") {
-      if (used.has(segment.id)) {
-        seenUsed = true;
-        pending = "";
-        continue;
-      }
-      suffix += pending;
-      pending = "";
-      suffix += managedSegment(segment.id, segment.body);
-      continue;
-    }
-    if (seenUsed) pending += segment.text;
-  }
-  return suffix;
-}
-
-function skipUntilManaged(segments: Segment[], id: string): Segment[] {
-  const index = segments.findIndex(
-    (segment) => segment.kind === "managed" && segment.id === id,
-  );
-  return index >= 0 ? segments.slice(index) : segments;
+  const first = original.findIndex((segment) => segment.kind === "managed");
+  if (first < 0) return fresh;
+  const parts = segments.map((segment) => segment.text);
+  parts.splice(first, 0, fresh);
+  return parts.join("");
 }
 
 export function relocateManagedSpans(
@@ -154,20 +95,8 @@ export function relocateManagedSpans(
   });
 }
 
-export function managedSpanChecksums(
-  content: string,
-): ReadonlyMap<string, string> {
-  return new Map(
-    splitSegments(content).flatMap((segment) =>
-      segment.kind === "managed"
-        ? [[segment.id, checksumManagedSpanContent(segment.body)]]
-        : [],
-    ),
-  );
-}
-
 function splitSegments(content: string): Segment[] {
-  const lines = linesOf(content);
+  const lines = content.split(/(?<=\n)/);
   const segments: Segment[] = [];
   let text = "";
   for (let index = 0; index < lines.length; index += 1) {
@@ -176,12 +105,12 @@ function splitSegments(content: string): Segment[] {
     if (id && close !== undefined) {
       if (text) segments.push({ kind: "text", text });
       text = "";
-      const bodyLines = lines.slice(index + 1, close);
-      const body = bodyLines.length > 0 ? `${bodyLines.join("\n")}\n` : "";
-      segments.push({ kind: "managed", id, body });
+      const body = lines.slice(index + 1, close).join("");
+      const raw = lines.slice(index, close + 1).join("");
+      segments.push({ kind: "managed", id, body, text: raw });
       index = close;
     } else {
-      text += `${lines[index] ?? ""}\n`;
+      text += lines[index];
     }
   }
   if (text) segments.push({ kind: "text", text });
@@ -225,9 +154,4 @@ function markerId(line: string): string | undefined {
   const match = /^<!-- pray:(.+) -->$/.exec(line.trim());
   const id = match?.[1];
   return id && id !== "0 ignore-comments" ? id : undefined;
-}
-
-function managedSegment(id: string, body: string): string {
-  const content = body ? `${body.replace(/\n+$/, "")}\n` : "";
-  return `<!-- pray:${id} -->\n${content}<!-- pray:${id} -->\n`;
 }

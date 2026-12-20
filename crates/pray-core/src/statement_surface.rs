@@ -16,6 +16,9 @@ pub fn expand_statement_surface(statement: &str) -> Vec<String> {
     if trimmed.is_empty() {
         return Vec::new();
     }
+    if !trimmed.contains([';', '{']) {
+        return vec![normalize_keyword_call(trimmed)];
+    }
 
     let mut parts = Vec::new();
     for segment in split_top_level(trimmed, ';') {
@@ -109,14 +112,8 @@ fn normalize_keyword_call(statement: &str) -> String {
 }
 
 fn normalize_spaced_block_opener(statement: &str) -> Option<String> {
-    let trimmed = statement.trim();
-    for keyword in ["pray", "template"] {
-        let rest = trimmed.strip_prefix(keyword)?.trim_start();
-        if rest == "do" {
-            return Some(format!("{keyword} do"));
-        }
-    }
-    None
+    let (keyword, rest) = statement.split_once(char::is_whitespace)?;
+    (matches!(keyword, "pray" | "template") && rest.trim() == "do").then(|| format!("{keyword} do"))
 }
 
 pub fn split_symbol_assignment(statement: &str) -> Option<(String, String)> {

@@ -38,6 +38,10 @@ A path object contains `path`, `action`, `base`, `upstream`, `before`, and `afte
 
 Sort package entries first by name and then by source, with null before string values. Sort path entries by relative path. Compare strings by UTF-8 bytes. Sort object keys by UTF-8 bytes. Emit JSON without insignificant whitespace, escape only JSON-required characters, and use the short JSON escapes for backspace, form feed, LF, CR, and tab. Emit the remaining control characters as lowercase four-digit Unicode escapes. Omit timestamps and machine-local cache paths. Presentation options do not participate in the hash.
 
+### JSON preview
+
+`update --dry-run --json` emits one JSON object with `version` 1, `plan_id`, `plan` (the complete canonical plan above), `omitted_paths` 0 and `conflicts` false. Text and JSON MUST use the same ID. Reject `--diff` with JSON. A conflict or failed preview returns nonzero and MUST NOT emit an applicable ID, instruction excerpts or local file bodies. Report failures with null plan and ID and an integer `error` equal to the CLI exit code. Set `conflicts` for an upstream merge conflict. The paths in this plan describe fork changes, not all rendered destinations.
+
 ### Unified diffs
 
 After the existing dry-run summary, `--diff` MUST display unified diffs from local bytes to planned bytes for changed path-fork files. Additions and deletions use `/dev/null` on the absent side. Preserve LF boundaries, including the missing final LF marker. For binary files, report the path and action. Escape terminal controls in displayed paths and diff text.
@@ -58,4 +62,4 @@ RFC 0040 defines update and dry-run commands. RFC 0114 specifies the three-way m
 
 ## Unresolved questions
 
-Before Stable, publish test vectors for plan identity and decide whether JSON output will expose the full preview plan. A later RFC may define interactive conflict resolution or conflict marker files.
+Before Stable, verify the shared plan vectors across implementations. A later RFC may define interactive conflict resolution or conflict marker files.

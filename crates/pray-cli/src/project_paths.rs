@@ -6,6 +6,7 @@ use pray_core::resolve::{
 };
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn manifest_path() -> PathBuf {
@@ -61,7 +62,7 @@ pub(crate) fn load_manifest() -> PrayResult<pray_core::manifest::Manifest> {
     let text = read_manifest_text(&manifest_path())?;
     let manifest = parse_manifest(&text)?;
     for warning in manifest.deprecation_warnings() {
-        eprintln!("{warning}");
+        let _ = writeln!(std::io::stderr(), "{warning}");
     }
     Ok(manifest)
 }
@@ -85,27 +86,30 @@ pub(crate) fn locked_package<'a>(
 }
 
 pub(crate) fn run_project_command<T>(
-    arguments: &[String],
-    execute: impl FnOnce() -> PrayResult<T>,
+    command: crate::Command,
+    execute: impl FnOnce(crate::Command) -> PrayResult<T>,
 ) -> PrayResult<T> {
-    let transactional = arguments.first().is_some_and(|command| {
-        matches!(
-            command.as_str(),
-            "install"
-                | "apply"
-                | "update"
-                | "unlock"
-                | "add"
-                | "remove"
-                | "render"
-                | "plan"
-                | "verify"
-                | "drift"
-        )
-    });
-    if transactional {
-        pray_core::transaction::run(&invocation::project_root(), execute)
-    } else {
-        execute()
+    use crate::Command;
+    match command {
+        Command::Install { frozen: true, .. }
+        | Command::Render { check: true }
+        | Command::Update { dry_run: true, .. }
+        | Command::Verify { .. }
+        | Command::Drift { .. } => {
+            pray_core::transaction::check(&invocation::project_root(), || execute(command))
+        }
+        Command::Install { .. }
+        | Command::Apply
+        | Command::Update { .. }
+        | Command::Unlock { .. }
+        | Command::Add { .. }
+        | Command::Remove { .. }
+        | Command::Render { .. } => crate::cli_output::after_commit(|| {
+            pray_core::transaction::run(&invocation::project_root(), || execute(command))
+        }),
+        Command::Plan { .. } => {
+            pray_core::transaction::run(&invocation::project_root(), || execute(command))
+        }
+        _ => execute(command),
     }
 }

@@ -202,64 +202,8 @@ pub(super) fn verify_signature(
 }
 
 pub(super) fn parse_ssh_ed25519_public_key(public_key: &str) -> PrayResult<(String, [u8; 32])> {
-    let mut fields = public_key.split_whitespace();
-    let algorithm = fields.next().ok_or_else(|| {
-        PrayError::Unsupported("public key must include an algorithm".to_string())
-    })?;
-    if algorithm != "ssh-ed25519" {
-        return Err(PrayError::Unsupported(format!(
-            "unsupported public key algorithm: {algorithm}"
-        )));
-    }
-    let key_value = fields
-        .next()
-        .ok_or_else(|| PrayError::Unsupported("public key must include key bytes".to_string()))?;
-    let blob = STANDARD
-        .decode(key_value.as_bytes())
-        .map_err(|error| PrayError::Parse {
-            kind: "public key",
-            message: error.to_string(),
-        })?;
-    let mut cursor = blob.as_slice();
-    let blob_algorithm = read_ssh_string(&mut cursor)?;
-    if blob_algorithm != b"ssh-ed25519" {
-        return Err(PrayError::Parse {
-            kind: "public key",
-            message: "ed25519 public key blob must start with ssh-ed25519".to_string(),
-        });
-    }
-    let key_bytes = read_ssh_string(&mut cursor)?;
-    let key_bytes: [u8; 32] = key_bytes
-        .as_slice()
-        .try_into()
-        .map_err(|_| PrayError::Parse {
-            kind: "public key",
-            message: "ed25519 public key must be 32 bytes".to_string(),
-        })?;
-    Ok((format!("ssh-ed25519 {key_value}"), key_bytes))
-}
-
-pub(super) fn read_ssh_string(cursor: &mut &[u8]) -> PrayResult<Vec<u8>> {
-    let length = read_u32_from_slice(cursor)? as usize;
-    if cursor.len() < length {
-        return Err(PrayError::Resolution(
-            "truncated ssh public key blob".to_string(),
-        ));
-    }
-    let (value, rest) = cursor.split_at(length);
-    *cursor = rest;
-    Ok(value.to_vec())
-}
-
-pub(super) fn read_u32_from_slice(cursor: &mut &[u8]) -> PrayResult<u32> {
-    if cursor.len() < 4 {
-        return Err(PrayError::Resolution("truncated ssh field".to_string()));
-    }
-    let (length_bytes, rest) = cursor.split_at(4);
-    *cursor = rest;
-    Ok(u32::from_be_bytes(
-        length_bytes.try_into().expect("length bytes"),
-    ))
+    let (encoded, bytes) = crate::package_integrity::parse_ssh_ed25519_public_key(public_key)?;
+    Ok((format!("ssh-ed25519 {encoded}"), bytes))
 }
 
 pub fn ssh_public_key_fingerprint_text(public_key: &str) -> PrayResult<String> {

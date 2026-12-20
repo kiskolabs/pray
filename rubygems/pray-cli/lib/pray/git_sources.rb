@@ -22,7 +22,8 @@ module Pray
       source = @sources[name]
       return nil unless source
 
-      checkout = GitSources.prepare_one_git_source(@project_root, source, @lockfile, refresh: @refresh, offline: @offline)
+      refresh = @refresh.is_a?(Set) ? @refresh.include?(name) : @refresh
+      checkout = GitSources.prepare_one_git_source(@project_root, source, @lockfile, refresh: refresh, offline: @offline)
       @checkouts[name] = checkout if checkout
       checkout
     end

@@ -6,6 +6,8 @@ import type {
   RegistryPackageVersion,
 } from "./types.js";
 
+export class NoRegistryVersion extends PrayError {}
+
 export function selectPackageVersion(
   metadata: RegistryPackageMetadata,
   constraint: string,
@@ -34,7 +36,8 @@ export function selectPackageVersion(
   }
 
   if (!selected) {
-    throw PrayError.resolution(
+    throw new NoRegistryVersion(
+      "resolution",
       `no registry version for ${metadata.name} satisfies ${constraint}`,
     );
   }

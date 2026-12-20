@@ -52,15 +52,13 @@ fn trust_list_command(arguments: std::vec::IntoIter<String>) -> PrayResult<()> {
             }
         }
     }
-    println!(
-        "{}",
-        list_policy(&trust_home()?, scope, source_filter.as_deref(),)?
-    );
+    let policy = list_policy(&trust_home()?, scope, source_filter.as_deref())?;
+    crate::cli_output::data_line(&policy)?;
     Ok(())
 }
 
 fn trust_show_command() -> PrayResult<()> {
-    println!("{}", show_policy_toml(&trust_home()?)?);
+    crate::cli_output::data_line(&show_policy_toml(&trust_home()?)?)?;
     Ok(())
 }
 
@@ -228,7 +226,10 @@ fn trust_import_repo_command(mut arguments: std::vec::IntoIter<String>) -> PrayR
         &repository,
         match_prefix.as_deref().or(Some(clone_url)),
     )?;
-    println!("imported {added} key(s) from {}", repository.display());
+    crate::cli_output::status_line(&format!(
+        "imported {added} key(s) from {}",
+        repository.display()
+    ));
     Ok(())
 }
 
@@ -264,12 +265,12 @@ fn trust_import_registry_command(mut arguments: std::vec::IntoIter<String>) -> P
         match_prefix.as_deref(),
         include_host_key,
     )?;
-    println!(
+    crate::cli_output::status_line(&format!(
         "imported {} publisher fingerprint(s) and {} host key(s) for {}",
         result.publishers_added,
         result.host_keys_added,
         match_prefix.as_deref().unwrap_or(&source_url)
-    );
+    ));
     Ok(())
 }
 
@@ -284,27 +285,30 @@ fn trust_check_command(mut arguments: std::vec::IntoIter<String>) -> PrayResult<
     let entries = parse_compromised_feed(&body, &source_description);
     let hits = check_compromised_keys(&trust_home()?, &entries)?;
     if hits.is_empty() {
-        println!(
+        crate::cli_output::data_line(&format!(
             "no compromised trusted signing keys detected (checked against {source_description})"
-        );
+        ))?;
         return Ok(());
     }
+    use std::io::Write;
+    let mut output = std::io::stdout().lock();
     let hit_count = hits.len();
     for (key, scopes, matches) in &hits {
-        println!("[compromised] {key}");
-        println!(
+        let _ = writeln!(output, "[compromised] {key}");
+        let _ = writeln!(
+            output,
             "  scopes: {}",
             scopes.iter().cloned().collect::<Vec<_>>().join(", ")
         );
         for entry in matches {
             if let Some(reason) = &entry.reason {
-                println!("  reason: {reason}");
+                let _ = writeln!(output, "  reason: {reason}");
             }
             if let Some(reference) = &entry.reference {
-                println!("  reference: {reference}");
+                let _ = writeln!(output, "  reference: {reference}");
             }
             if let Some(reported_at) = &entry.reported_at {
-                println!("  reported_at: {reported_at}");
+                let _ = writeln!(output, "  reported_at: {reported_at}");
             }
         }
     }

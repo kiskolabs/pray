@@ -20,7 +20,7 @@ import {
   activeInvocationContext,
   setActiveInvocationContext,
 } from "pray-core/project-context/runtime.js";
-import { runTransaction } from "pray-core/transaction/index.js";
+import { checkProject, runTransaction } from "pray-core/transaction/index.js";
 import { prepareEphemeralHome } from "pray-core/trust/home.js";
 import { dispatchCommand } from "./dispatch.js";
 import { extractGlobalFlags } from "./global-flags.js";
@@ -99,17 +99,15 @@ async function runWithInvocation(argumentsList: string[]): Promise<number> {
       process.env.PRAY_HOME = ephemeralHome;
     }
     const execute = async (): Promise<number> => dispatchCommand(command, rest);
-    return await ([
-      "update",
-      "unlock",
-      "add",
-      "remove",
-      "render",
-      "plan",
-      "verify",
-      "drift",
-    ].includes(command ?? "") &&
-    !(command === "render" && rest.includes("--check"))
+    if (
+      command === "verify" ||
+      command === "drift" ||
+      (command === "render" && rest.includes("--check"))
+    )
+      return await checkProject(projectRoot(), execute);
+    return await (["unlock", "add", "remove", "render", "plan"].includes(
+      command ?? "",
+    )
       ? runTransaction(projectRoot(), execute)
       : execute());
   } finally {

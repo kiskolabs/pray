@@ -108,12 +108,12 @@ fn ruby_pessimistic_to_semver(constraint: &str) -> PrayResult<String> {
             .map_err(|error| PrayError::Resolution(error.to_string()))?;
     }
     let lower = format!("{}.{}.{}", numbers[0], numbers[1], numbers[2]);
-    let upper = match parts.len() {
-        1 => format!("{}.0.0", numbers[0] + 1),
-        2 => format!("{}.0.0", numbers[0] + 1),
-        _ => format!("{}.{}.0", numbers[0], numbers[1] + 1),
+    // A fixed release prefix also works when the next component would exceed u64.
+    let prefix = match parts.len() {
+        3 => format!("{}.{}", numbers[0], numbers[1]),
+        _ => numbers[0].to_string(),
     };
-    Ok(format!(">={}, <{}", lower, upper))
+    Ok(format!(">={lower}, ={prefix}"))
 }
 
 #[cfg(test)]

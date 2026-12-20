@@ -13,8 +13,9 @@ use crate::{PrayError, PrayResult};
 use format::format_drift_report;
 pub use format::format_verification_report;
 use integrity::push_package_lock_findings;
+use locked_dest::find_orphan_marker_findings_from_markers;
 pub use locked_dest::{find_orphan_marker_findings, inspect_locked_destinations};
-use locked_dest::{find_orphan_marker_findings_from_markers, marker_positions};
+pub(crate) use locked_dest::{marker_error, marker_positions, valid_render};
 use position::{format_position_drift_message, summarize_position_drift};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -117,7 +118,8 @@ fn collect_verification_report(
     }
 
     for (target_path, spans) in target_spans {
-        let absolute_path = project.project_root.join(&target_path);
+        let absolute_path =
+            crate::render_path_guard::destination(&project.project_root, &target_path)?;
         if !absolute_path.exists() {
             report.findings.push(VerificationFinding {
                 kind: "verify_error".to_string(),
@@ -131,7 +133,10 @@ fn collect_verification_report(
         let text = crate::render_file::read_destination_text(&absolute_path)?;
         rendered_targets.insert(target_path.clone(), text.clone());
         let lines: Vec<&str> = text.lines().collect();
-        let markers = marker_positions(&lines);
+        let Some(markers) = marker_positions(&lines) else {
+            report.findings.push(marker_error(&target_path));
+            continue;
+        };
         for span in &spans {
             match markers.get(&span.id) {
                 None => report.findings.push(VerificationFinding {

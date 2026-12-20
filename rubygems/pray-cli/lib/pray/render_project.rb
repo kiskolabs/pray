@@ -14,6 +14,10 @@ module Pray
               "max_bytes is #{target.max_bytes}"
             )
           end
+          ids = rendered.managed_spans.map(&:id)
+          if ids.uniq.size != ids.size || rendered.content.scan(/^[ \t]*<!-- pray:[a-z0-9]+ -->[ \t]*\r?$/).size != ids.size * 2
+            raise Error.render(Verify.marker_error(output).message)
+          end
           rendered
         end
       end

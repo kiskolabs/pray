@@ -153,7 +153,7 @@ Authors select words, rules, and formatting for each target. Silence lets them e
 
 Words, repetition, formatting, and deliberate omissions all form part of the input presented to a model. Authors choose which dependencies contribute to each target and which stay out of it. This makes silence an explicit part of composition.
 
-Silence must be explicit and reproducible. If a package contains fragments that are resolved but excluded from a target, that exclusion should be recorded in `Prayfile.lock`.
+Declare the inputs for each target in `Prayfile`. The current lock records emitted spans with `silenced = false`. It cannot distinguish an intentional omission from an export that was never selected. Removing a required file or deleting a managed block still causes a verification failure.
 
 ## Philosophy
 
@@ -405,7 +405,7 @@ The built-in web interface, if provided, should be minimal and text-first.
 
 ## How does Prayfile keep input consistent?
 
-`Prayfile.lock` records the exact resolved dependency graph, selected versions, source references, content hashes, silenced fragments, render targets, renderer versions, formatting options, signature metadata, distribution point metadata, confession references, provenance metadata, and managed span records.
+`Prayfile.lock` records the exact resolved dependency graph, selected versions, source references, content hashes, render targets, renderer versions, formatting options, signature metadata, distribution point metadata, confession references, provenance metadata, and managed span records.
 
 Each managed span (a prayer rendered between pray markers) has a lockfile entry that stores:
 
@@ -429,7 +429,6 @@ Prayfile should make the following recoverable:
 
 * which packages were selected
 * which source fragments were used
-* which source fragments were silenced
 * which versions or revisions were resolved
 * which content hashes were expected
 * which package archive was accepted
@@ -513,9 +512,25 @@ The [render markers](#render-markers) section shows the canonical Markdown form 
 
 Prayfile separates detection from materialization.
 
+### Adopt an existing instruction file
+
+These safeguards and the JSON preview below are checkout features. The published 1.29.0 CLIs predate them. Check the installed CLI with `pray help update`. Keep an independent backup before the first install with any version.
+
+For an existing `AGENTS.md`, save the original outside the project. Move the text you want to maintain into a new local file such as `.agents/project.md`. Reference it with `pray ".agents/project.md"` inside `compose "AGENTS.md" do`. Keep the destination absent until you have reviewed `pray plan`. Run `pray install`, compare the result with your backup and run `pray verify --strict`. Commit the recipe, local file and lock together.
+
+A different, nonempty file requires an existing lock listing that output. A marker alone cannot authorize replacement. A previously owned output whose markers have all been erased can be regenerated. Keep edits in the local input. Restore a damaged lock from version control before regenerating outputs.
+
+If an older Ruby lock omitted empty collections, review the recipe and accepted lock first. Restore only collections known to be empty, for example `source = []` above the first TOML table. Do not invent missing package records. Run `pray install --frozen` and review any mismatch before changing pins. Equivalent installs retain the original producer label and lock bytes.
+
 ### `pray plan`
 
 Computes the changes that would happen to resolved packages, lockfile entries, cache contents, and rendered target files.
+
+After an interrupted write, `pray plan` first finishes recovery. It can restore files and remove uncommitted outputs. Back up your local edits outside the project before running it. If an edit blocks recovery, review it and move the conflicting file aside before retrying. Keep `.pray/write-state` intact.
+
+A destination may disappear briefly during replacement. Keep destinations on the same filesystem as the project recovery directory and use a filesystem that supports hard links. If another program creates a file at the same path, stop that program before recovery. Save a copy of the destination and any `.held` files outside the project. Move the conflicting destination aside and run `pray plan`. If recovery exposes another edit at that path, save it separately and move it aside before retrying. Review both copies and the plan before installing.
+
+`pray render --check`, `pray verify`, `pray drift`, `pray install --frozen` and `pray update --dry-run` stop if a recovery journal is present. They leave the pending changes for recovery.
 
 ### `pray apply`
 
@@ -525,7 +540,7 @@ After render, `pray apply` refreshes `Prayfile.lock`:
 
 * updates ideal checksums for each managed span
 * updates opening and closing marker line positions
-* adds, updates, or removes managed span records when prayers are introduced, re-rendered, or silenced
+* adds, updates, or removes managed span records when prayers are introduced, re-rendered, or removed
 
 `pray install` and `pray render` also write dest and `Prayfile.lock`. `pray plan` is the dry-run of those writes.
 
@@ -568,7 +583,26 @@ pray update sample/fork --expect "$PLAN_ID"
 
 Set `PLAN_ID` to the 24 lowercase hexadecimal digits on the final `plan:` line. The second command verifies the plan without writing. The last applies it only if the ID still matches. If it changed, review a fresh preview. Repeat `--latest` on each command when reviewing constraint changes.
 
-Every successful dry-run prints the ID, even with `--quiet` or no changes. Omit `--diff` to skip file contents. The diff can show local and upstream text, so protect captured output. The display covers at most 20 changed fork files and 64 KiB. Omitted changes still affect the ID. A preview may populate the source cache. Full JSON previews are unavailable. See [Experimental RFC 0125](rfcs/0125-update-preview.md).
+Every successful dry-run prints the ID, even with `--quiet` or no changes. Omit `--diff` to skip file contents. The diff can show local and upstream text, so protect captured output. The display covers at most 20 changed fork files and 64 KiB. Omitted changes still affect the ID. A preview may populate the source cache. Use `pray update sample/fork --dry-run --json` for the canonical plan, hashes and fork path actions without file contents. Omit `--diff` in JSON mode. See [Experimental RFC 0125](rfcs/0125-update-preview.md).
+
+In consumer CI, use a pinned checkout build in a disposable workspace. Publish the preview only to reviewers authorized to see package and path metadata. Stop if the command fails. A reviewer can inspect the diff locally and approve the ID for that revision. Supply the approved ID separately to the apply job. Do not derive approval from a second preview.
+
+```sh
+# Review job
+pray update sample/fork --dry-run --json > preview.json
+# Apply job on the reviewed revision
+pray update sample/fork --expect "$APPROVED_PLAN_ID"
+pray install --frozen
+pray verify --strict
+git diff
+```
+
+### Offline destination reports for maintainers
+
+Run these from a checkout with the Ruby dependencies installed. Replace `ROOT` with the project directory.
+
+- `ruby usr/reports/locked-span.rb ROOT AGENTS.md current:12` looks up line 12 on disk. Use `locked:12` (or `12`) for the position in `Prayfile.lock`, or `pray:abcd1234` for a marker. The report distinguishes local, managed and unknown text. It checks the destination even if the package is unavailable. A uniquely identified edit still reports its owner and exits with a finding. Source verification remains unchecked. See [draft RFC 0126](rfcs/0126-destination-provenance.md).
+- `ruby usr/reports/destination-plan.rb ROOT` previews an offline install as JSON. It lists packages, proposed destinations and content hashes. It may populate the cache. Add `--diff` only when the output can safely contain local text. The report grants no approval to overwrite a file.
 
 ### Other commands
 
@@ -685,7 +719,7 @@ Packaging and verification establish input integrity; they do not guarantee bett
 | local vendor directory | Optional committed package cache                                                                      |
 | rendered target file   | Inference-facing materialized output                                                                  |
 | pray marker            | Compact citation into the lockfile                                                                    |
-| silenced fragment      | Resolved fragment intentionally excluded from target output                                           |
+| silenced fragment      | Intended exclusion of a resolved fragment. Current writers have no explicit omission record.          |
 | `pray`                 | Reference CLI                                                                                         |
 | `pray serve`           | Built-in distribution point server                                                                    |
 

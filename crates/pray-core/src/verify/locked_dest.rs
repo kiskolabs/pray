@@ -19,7 +19,7 @@ pub fn inspect_locked_destinations(
             .push(span);
     }
     for (target_path, spans) in target_spans {
-        let absolute_path = project_root.join(&target_path);
+        let absolute_path = crate::render_path_guard::destination(project_root, &target_path)?;
         if !absolute_path.exists() {
             report.findings.push(VerificationFinding {
                 kind: "verify_error".to_string(),
@@ -31,7 +31,10 @@ pub fn inspect_locked_destinations(
         }
         let text = crate::render_file::read_destination_text(&absolute_path)?;
         let lines: Vec<&str> = text.lines().collect();
-        let markers = marker_positions(&lines);
+        let Some(markers) = marker_positions(&lines) else {
+            report.findings.push(marker_error(&target_path));
+            continue;
+        };
         for span in &spans {
             match markers.get(&span.id) {
                 None => report.findings.push(VerificationFinding {
@@ -66,7 +69,9 @@ pub fn find_orphan_marker_findings(
     lines: &[&str],
     target_path: &str,
 ) -> Vec<VerificationFinding> {
-    let markers = marker_positions(lines);
+    let Some(markers) = marker_positions(lines) else {
+        return vec![marker_error(target_path)];
+    };
     find_orphan_marker_findings_from_markers(spans, &markers, target_path)
 }
 
@@ -90,7 +95,18 @@ pub(super) fn find_orphan_marker_findings_from_markers(
     findings
 }
 
-pub(super) fn marker_positions(lines: &[&str]) -> BTreeMap<String, (usize, usize, String)> {
+pub(crate) fn marker_error(target: &str) -> VerificationFinding {
+    VerificationFinding {
+        kind: "verify_error".into(),
+        message: format!(
+            "Repair duplicate, nested or unmatched managed markers in `{target}` before retrying."
+        ),
+    }
+}
+
+type Positions = BTreeMap<String, (usize, usize, String)>;
+
+pub(crate) fn marker_positions(lines: &[&str]) -> Option<Positions> {
     let mut markers = BTreeMap::new();
     let mut active: Option<(String, usize, Vec<&str>)> = None;
     for (index, line) in lines.iter().enumerate() {
@@ -102,20 +118,31 @@ pub(super) fn marker_positions(lines: &[&str]) -> BTreeMap<String, (usize, usize
             }
             Some(ParsedMarker::Ignore) => {}
             Some(ParsedMarker::Id(id)) => match active.take() {
-                None => {
+                None if !markers.contains_key(id) => {
                     active = Some((id.to_string(), index + 1, Vec::new()));
                 }
                 Some((open_id, open_line, body)) if open_id == id => {
                     let checksum = checksum_managed_body_line_refs(&body);
                     markers.insert(open_id, (open_line, index + 1, checksum));
                 }
-                Some(previous) => {
-                    active = Some(previous);
-                }
+                _ => return None,
             },
         }
     }
-    markers
+    active.is_none().then_some(markers)
+}
+
+pub(crate) fn valid_render(text: &str, spans: &[ManagedSpanRecord]) -> bool {
+    let mut ids = HashSet::with_capacity(spans.len());
+    let mut expected = spans.iter().flat_map(|span| [span.id.as_str(); 2]);
+    for line in text.lines() {
+        if let Some(ParsedMarker::Id(id)) = parse_marker(line) {
+            if Some(id) != expected.next() {
+                return false;
+            }
+        }
+    }
+    expected.next().is_none() && spans.iter().all(|span| ids.insert(span.id.as_str()))
 }
 
 enum ParsedMarker<'a> {
@@ -130,9 +157,10 @@ fn parse_marker(line: &str) -> Option<ParsedMarker<'_>> {
     if id == "0 ignore-comments" {
         return Some(ParsedMarker::Ignore);
     }
-    if id
-        .chars()
-        .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
+    if !id.is_empty()
+        && id
+            .chars()
+            .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
     {
         return Some(ParsedMarker::Id(id));
     }

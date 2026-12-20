@@ -30,6 +30,14 @@ pub fn uses_destination_dsl(manifest: &Manifest) -> bool {
 }
 
 fn has_migratable_legacy_targets(manifest: &Manifest) -> bool {
+    // Unscoped inputs are shared. Moving them into compose would detach the byte limit.
+    if manifest
+        .targets
+        .iter()
+        .any(|target| target.max_bytes.is_some() && !target.outputs.is_empty())
+    {
+        return false;
+    }
     manifest.targets.iter().any(|target| {
         !target.scoped
             && target.mode == DestinationMode::Legacy
@@ -153,7 +161,8 @@ pub fn format_recommended(
 ) -> PrayResult<String> {
     let recommended = recommend_manifest(manifest, hints);
     let text = serialize_recommended(&recommended);
-    let reparsed = crate::manifest::parse_manifest(&text)?;
+    let mut reparsed = crate::manifest::parse_manifest(&text)?;
+    reparsed.deprecated_keywords.clear();
     if reparsed.canonicalized() != recommended.canonicalized() {
         return Err(PrayError::Manifest(
             "formatted Prayfile did not round-trip to an equivalent manifest".to_string(),

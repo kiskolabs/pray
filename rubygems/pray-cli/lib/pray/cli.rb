@@ -47,7 +47,16 @@ module Pray
     end
 
     def execute(command)
-      if %i[install apply update unlock add remove render plan verify drift].include?(command.first)
+      name, flags = command
+      return dispatch(command) if name == :install && flags[:frozen]
+
+      check = case name
+      when :render then flags[:check]
+      when :verify, :drift then true
+      end
+      if check
+        Transaction.check(Invocation.invocation_context.project_root) { dispatch(command) }
+      elsif %i[install apply unlock add remove render plan].include?(name)
         Transaction.run(Invocation.invocation_context.project_root) { dispatch(command) }
       else
         dispatch(command)

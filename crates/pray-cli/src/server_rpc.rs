@@ -26,11 +26,19 @@ pub fn handle_rpc(root: &Path, auth: &ServeAuth, request: &RpcRequest) -> PrayRe
     let response = match request.method.as_str() {
         "federation.discovery" => federation_discovery_response(root)?,
         "sync.index" => {
-            let since = request
-                .params
-                .get("since")
-                .and_then(|value| value.as_i64())
-                .map(|value| value as u64);
+            let since = match request.params.get("since") {
+                None => None,
+                Some(value) => {
+                    let Some(cursor) = value.as_i64().filter(|value| *value >= 0) else {
+                        return Ok(RpcResponse::error(
+                            &request.id,
+                            400,
+                            "since must be a non-negative integer",
+                        ));
+                    };
+                    Some(cursor)
+                }
+            };
             federation_index_response_since(root, since)?
         }
         "sync.package" => {

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "digest"
-require "openssl"
 
 module Pray
   module Hashing
@@ -36,7 +35,7 @@ module Pray
 
     def checksum_managed_body_line_refs(body_lines)
       lines = trim_trailing_empty_lines(body_lines)
-      digest = OpenSSL::Digest::SHA256.new
+      digest = Digest::SHA256.new
       lines.each_with_index do |line, index|
         digest << "\n" if index.positive?
         update_line_endings_normalized(digest, line)

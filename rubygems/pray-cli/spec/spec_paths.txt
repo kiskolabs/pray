@@ -26,6 +26,7 @@ spec/pray/git_pinned_fetch_spec.rb
 spec/pray/git_refresh_spec.rb
 spec/pray/git_sources_spec.rb
 spec/pray/git_trust_import_spec.rb
+spec/pray/hashing_spec.rb
 spec/pray/host_package_sources_spec.rb
 spec/pray/http_body_spec.rb
 spec/pray/install_git_global_cache_spec.rb
@@ -54,6 +55,7 @@ spec/pray/render_content_spec.rb
 spec/pray/render_patch_spec.rb
 spec/pray/render_reconciliation_spec.rb
 spec/pray/render_spec.rb
+spec/pray/required_dependencies_spec.rb
 spec/pray/resolve_context_spec.rb
 spec/pray/resolve_source_spec.rb
 spec/pray/serve_federation_spec.rb
@@ -69,7 +71,9 @@ spec/pray/transaction_spec.rb
 spec/pray/trust_cli_spec.rb
 spec/pray/trust_spec.rb
 spec/pray/update_destinations_spec.rb
+spec/pray/update_diff_spec.rb
 spec/pray/update_latest_spec.rb
+spec/pray/update_preview_spec.rb
 spec/pray/upstream_refresh_spec.rb
 spec/pray/upstream_spec.rb
 spec/pray/verify_position_spec.rb

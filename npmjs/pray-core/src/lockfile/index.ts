@@ -8,6 +8,7 @@ import type { RenderedTarget } from "../render/types.js";
 import type { ResolvedPackage, ResolvedProject } from "../resolve/types.js";
 import { writeProjectFile } from "../transaction/index.js";
 import { normalizeLockfileArtifact, relativeLockfilePath } from "./paths.js";
+import { sameLockedPackage } from "./serialize.js";
 import { parseLockfile, serializeLockfile } from "./text.js";
 import {
   canonicalLockfile,
@@ -77,7 +78,7 @@ export function buildLockfile(input: {
         input.previousLockfile,
       )
     : input.rendered;
-  return canonicalLockfile({
+  const result = canonicalLockfile({
     prayfile_lock: "1",
     spec: "0.1",
     generated_by: GENERATED_BY,
@@ -129,6 +130,49 @@ export function buildLockfile(input: {
     managed_span: rendered.flatMap((target) => target.managedSpans),
     provisioned: input.project ? provisionedLockRecords(input.project) : [],
   });
+  // A Git catalog revision changes the cache suffix even for identical releases.
+  const prior = new Map(
+    input.previousLockfile?.package.map((p) => [p.name, p]),
+  );
+  const sources = new Map(
+    input.previousLockfile?.source.map((source) => [source.name, source]),
+  );
+  const catalogs = new Set(
+    result.source
+      .filter((source) => {
+        const before = sources.get(source.name);
+        return (
+          source.kind === "git" &&
+          source.revision &&
+          before?.kind === source.kind &&
+          before.url === source.url
+        );
+      })
+      .map((source) => source.name),
+  );
+  result.package = result.package.map((entry) => {
+    const old = prior.get(entry.name);
+    const source =
+      entry.source ??
+      (result.source.length === 1
+        ? result.source[0]?.name
+        : entry.name.split("/")[0]);
+    if (
+      !source ||
+      !catalogs.has(source) ||
+      !old ||
+      old.path === entry.path ||
+      !old.path.startsWith("./.pray/cache/registry/") ||
+      !/\/[a-f0-9]{16}$/.test(old.path) ||
+      old.path.slice(0, -16) !== entry.path.slice(0, -16) ||
+      old.artifact !== `path:${old.path}` ||
+      entry.artifact !== `path:${entry.path}`
+    )
+      return entry;
+    const candidate = { ...entry, path: old.path, artifact: old.artifact };
+    return sameLockedPackage(candidate, old) ? old : entry;
+  });
+  return result;
 }
 
 export { canonicalLockfile, type Lockfile } from "./types.js";

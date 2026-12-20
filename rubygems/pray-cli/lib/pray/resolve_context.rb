@@ -4,7 +4,7 @@ module Pray
   ResolveOptions = Struct.new(
     :offline, :refresh, :unlocked_packages, :refresh_source_revisions,
     :ignore_locked_versions, :environment, :host_packages, :refresh_git_upstreams,
-    :update_manifest, :upstream_constraints
+    :update_manifest, :upstream_constraints, :strict
   ) do
     def initialize(
       offline: false,
@@ -16,9 +16,26 @@ module Pray
       host_packages: {},
       refresh_git_upstreams: false,
       update_manifest: nil,
-      upstream_constraints: {}
+      upstream_constraints: {},
+      strict: false
     )
       super
+    end
+
+    def source_refresh(packages, sources, lockfile)
+      return false unless refresh || refresh_source_revisions
+      return true if unlocked_packages.empty?
+
+      packages.filter_map do |entry|
+        next unless unlocked_packages.include?(entry.name)
+        next if entry.tarball
+
+        if entry.path
+          lockfile&.package&.find { |package| package.name == entry.name }&.upstream&.source
+        else
+          ResolveSource.implied_source_name(entry, sources)
+        end
+      end.to_set
     end
 
     def preferred_lock_version(lockfile, package_name)

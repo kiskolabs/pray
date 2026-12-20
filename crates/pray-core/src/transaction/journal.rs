@@ -1,3 +1,5 @@
+#[path = "install.rs"]
+mod install;
 #[path = "recovery.rs"]
 mod recovery;
 
@@ -6,7 +8,7 @@ use crate::{hashing::sha256_prefixed, render_file::read_regular_bytes, PrayResul
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, OpenOptions},
     io::{Read, Write},
     path::{Path, PathBuf},
@@ -20,7 +22,10 @@ const MAX_ENTRIES: usize = 10_000;
 #[serde(deny_unknown_fields)]
 struct Entry {
     path: String,
+    // An explicit null means absence. An omitted snapshot must not authorize deletion.
+    #[serde(deserialize_with = "Option::deserialize")]
     before: Option<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
     after_hash: Option<String>,
     mode: u32,
 }
@@ -39,6 +44,7 @@ pub(super) struct Journal {
     path: PathBuf,
     saved: usize,
     entries: usize,
+    last_write: BTreeMap<String, Option<String>>,
 }
 
 impl Journal {
@@ -49,6 +55,7 @@ impl Journal {
             directory,
             saved: 0,
             entries: 0,
+            last_write: BTreeMap::new(),
         })
     }
 
@@ -104,6 +111,12 @@ impl Journal {
                 "project write exceeds the 64 MiB or 10000-file recovery limit",
             ));
         }
+        // The next snapshot must continue the same chain that recovery checks.
+        if let Some(previous) = self.last_write.get(&display) {
+            if *previous != before.map(sha256_prefixed) {
+                return Err(changed(&display));
+            }
+        }
         if snapshot(&absolute)?.as_deref() != before {
             return Err(changed(&display));
         }
@@ -119,10 +132,12 @@ impl Journal {
             after_hash: after.map(sha256_prefixed),
             mode,
         };
+        let after_hash = entry.after_hash.clone();
         self.append(&Record::Write { entry })?;
+        self.last_write.insert(display.clone(), after_hash);
         self.saved += before.map_or(0, <[u8]>::len) + after.map_or(0, <[u8]>::len);
         self.entries += 1;
-        self.install(&display, before, after, mode)
+        self.install(&display, before, after, mode, Some(self.entries - 1))
     }
 
     fn destination(&self, display: &str) -> PrayResult<PathBuf> {
@@ -136,62 +151,6 @@ impl Journal {
             display,
         )?;
         Ok(relative.join_root(&self.root))
-    }
-
-    fn install(
-        &self,
-        display: &str,
-        expected: Option<&[u8]>,
-        bytes: Option<&[u8]>,
-        mode: u32,
-    ) -> PrayResult<()> {
-        let path = self.destination(display)?;
-        let parent = path.parent().unwrap();
-        fs::create_dir_all(parent)?;
-        self.destination(display)?;
-        let temporary = self.directory.join(format!("{}.stage", token()?));
-        if let Some(bytes) = bytes {
-            let mut file = private_file(&temporary)?;
-            file.write_all(bytes)?;
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                file.set_permissions(fs::Permissions::from_mode(mode & 0o777))?;
-            }
-            file.sync_all()?;
-        }
-        if snapshot(&path)?.as_deref() != expected {
-            return Err(changed(display));
-        }
-        self.destination(display)?;
-        match (expected, bytes) {
-            (None, Some(_)) => {
-                fs::hard_link(&temporary, &path)?;
-                fs::remove_file(&temporary)?;
-            }
-            (Some(_), Some(_)) => fs::rename(&temporary, &path)?,
-            (Some(_), None) => fs::remove_file(&path)?,
-            (None, None) => {}
-        }
-        self.sync_parents(&path)
-    }
-
-    fn sync_parents(&self, path: &Path) -> PrayResult<()> {
-        let mut current = path.parent().unwrap();
-        loop {
-            match sync_directory(current) {
-                Err(crate::PrayError::Io(error))
-                    if error.kind() == std::io::ErrorKind::NotFound => {}
-                result => result?,
-            }
-            if current == self.root {
-                break;
-            }
-            current = current
-                .parent()
-                .ok_or_else(|| failure("destination is outside this project"))?;
-        }
-        Ok(())
     }
 
     pub fn commit(&self) -> PrayResult<()> {
@@ -235,5 +194,5 @@ fn permissions(path: &Path) -> PrayResult<u32> {
     Ok(0o644)
 }
 fn changed(display: &str) -> crate::PrayError {
-    failure(&format!("`{display}` changed during the interrupted write. Inspect your changes and move the file aside, then retry; recovery data remains in .pray/write-state"))
+    failure(&format!("`{display}` changed during the interrupted write. Inspect your changes before retrying. Keep any recovery files in .pray/write-state"))
 }

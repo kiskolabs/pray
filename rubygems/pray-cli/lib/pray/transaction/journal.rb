@@ -5,7 +5,6 @@ require "pathname"
 
 module Pray
   class TransactionJournal
-    MAX_LOG = 96 * 1024 * 1024
     MAX_SAVED = 64 * 1024 * 1024
     MAX_FILE = 32 * 1024 * 1024
     attr_reader :root
@@ -16,16 +15,7 @@ module Pray
       @path = File.join(directory, "journal")
       @saved = 0
       @entries = 0
-    end
-
-    def append(record)
-      bytes = JSON.generate(record) + "\n"
-      RenderDest.open_regular(@path, "project recovery journal", File::WRONLY | File::APPEND) do |file|
-        raise Error.render("project recovery journal exceeds its 96 MiB limit") if file.size + bytes.bytesize > MAX_LOG
-
-        file.write(bytes)
-        file.fsync
-      end
+      @last_write = {}
     end
 
     def replace(path, before, after)
@@ -34,20 +24,25 @@ module Pray
       display = Pathname.new(File.expand_path(path)).relative_path_from(Pathname.new(root)).to_s.tr("\\", "/")
       destination(display)
       validate_budget(before, after)
+      if @last_write.key?(display) && @last_write[display] != (before && Hashing.sha256_prefixed(before))
+        raise changed(display)
+      end
       raise changed(display) if self.class.snapshot(path) != before
 
       mode = before.nil? ? 0o644 : File.lstat(path).mode & 0o777
       unless File.exist?(@path)
         TransactionOwner.private_file(@path, &:fsync)
-        append({"type" => "start", "version" => 1})
+        TransactionRecords.append(@path, {"type" => "start", "version" => 1})
         TransactionOwner.sync_directory(@directory)
       end
-      append({"type" => "write", "entry" => {"path" => display,
-                                             "before" => before.nil? ? nil : Base64.strict_encode64(before),
-                                             "after_hash" => after.nil? ? nil : Hashing.sha256_prefixed(after), "mode" => mode}})
+      after_hash = after && Hashing.sha256_prefixed(after)
+      TransactionRecords.append(@path, {"type" => "write", "entry" => {"path" => display,
+                                                                       "before" => before.nil? ? nil : Base64.strict_encode64(before),
+                                                                       "after_hash" => after_hash, "mode" => mode}})
+      @last_write[display] = after_hash
       @saved += (before&.bytesize || 0) + (after&.bytesize || 0)
       @entries += 1
-      install(display, before, after, mode)
+      install(display, before, after, mode, pending: @entries - 1)
     end
 
     def validate_budget(before, after)
@@ -68,7 +63,16 @@ module Pray
       File.join(root, display)
     end
 
-    def install(display, expected, bytes, mode)
+    def displaced(display)
+      File.join(@directory, "#{Hashing.sha256_hex(display)}.held")
+    end
+
+    def refuse_unapplied(display, pending)
+      TransactionRecords.append(@path, {"type" => "undone", "index" => pending}) if pending
+      raise changed(display)
+    end
+
+    def install(display, expected, bytes, mode, pending: nil)
       path = destination(display)
       FileUtils.mkdir_p(File.dirname(path))
       destination(display)
@@ -80,16 +84,38 @@ module Pray
           file.fsync
         end
       end
-      raise changed(display) if self.class.snapshot(path) != expected
+      refuse_unapplied(display, pending) if self.class.snapshot(path) != expected
 
       destination(display)
-      if !bytes.nil? && expected.nil?
-        File.link(temporary, path)
+      if expected
+        held = displaced(display)
+        raise changed(display) if self.class.snapshot(held)
+
+        begin
+          File.rename(path, held)
+        rescue Errno::ENOENT
+          refuse_unapplied(display, pending)
+        end
+        unless self.class.snapshot(held) == expected
+          File.link(held, destination(display))
+          sync_parents(path)
+          File.unlink(held)
+          TransactionOwner.sync_directory(@directory)
+          refuse_unapplied(display, pending)
+        end
+
+        File.unlink(held)
+      end
+      destination(display)
+      if bytes
+        begin
+          File.link(temporary, path)
+        rescue Errno::EEXIST
+          refuse_unapplied(display, pending)
+        end
         File.unlink(temporary)
-      elsif !bytes.nil?
-        File.rename(temporary, path)
-      elsif !expected.nil?
-        File.unlink(path)
+      elsif self.class.snapshot(path)
+        refuse_unapplied(display, pending)
       end
       sync_parents(path)
     end
@@ -114,11 +140,12 @@ module Pray
 
       entries, undone, committed = TransactionRecords.read(@path)
       unless committed
+        preflight(entries, undone) if entries.length > 1
         (entries.length - 1).downto(0) do |index|
           next if undone.include?(index)
 
           restore(entries[index])
-          append({"type" => "undone", "index" => index})
+          TransactionRecords.append(@path, {"type" => "undone", "index" => index})
         end
       end
       File.unlink(@path)
@@ -129,24 +156,61 @@ module Pray
       raise Error.render("invalid recovery bytes")
     end
 
-    def restore(entry)
+    def preflight(entries, undone)
+      last = {}
+      entries.each_with_index do |entry, index|
+        break if undone.key?(index)
+
+        path = entry.fetch("path")
+        if (prior = last[path])
+          before = original_bytes(entry)
+          raise changed(path) unless (before && Hashing.sha256_prefixed(before)) == prior["after_hash"]
+        end
+        last[path] = entry
+      end
+      last.each_value { |entry| restore(entry, check_only: true) } if @entries.zero?
+    end
+
+    def original_bytes(entry)
       before = entry["before"].nil? ? nil : Base64.strict_decode64(entry["before"])
       raise Error.render("recovery file exceeds 32 MiB") if before && before.bytesize > MAX_FILE
 
-      current = self.class.snapshot(destination(entry["path"]))
+      before
+    end
+
+    def restore(entry, check_only: false)
+      before = original_bytes(entry)
+      path = destination(entry["path"])
+      current = self.class.snapshot(path)
+      unless check_only
+        held = displaced(entry["path"])
+        if (bytes = self.class.snapshot(held))
+          if current.nil?
+            File.link(held, destination(entry["path"]))
+            current = bytes
+          elsif current != bytes
+            raise changed(entry["path"])
+          end
+          sync_parents(path)
+          File.unlink(held)
+          TransactionOwner.sync_directory(@directory)
+        end
+      end
       if current != before
         current_hash = current.nil? ? nil : Hashing.sha256_prefixed(current)
         raise changed(entry["path"]) if !current.nil? && current_hash != entry["after_hash"]
 
-        install(entry["path"], current, before, entry["mode"])
+        install(entry["path"], current, before, entry["mode"]) unless check_only
       end
+      return if check_only
+
       # A prior recovery may have stopped before its directory sync completed.
       sync_parents(destination(entry["path"]))
     end
 
     def commit
       if File.exist?(@path)
-        append({"type" => "commit"})
+        TransactionRecords.append(@path, {"type" => "commit"})
         File.unlink(@path)
         TransactionOwner.sync_directory(@directory)
       end
@@ -164,7 +228,7 @@ module Pray
     end
 
     def changed(display)
-      Error.render("`#{display}` changed during the interrupted write. Inspect your changes and move the file aside, then retry; recovery data remains in .pray/write-state")
+      Error.render("`#{display}` changed during the interrupted write. Inspect your changes before retrying. Keep any recovery files in .pray/write-state")
     end
   end
 end

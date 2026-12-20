@@ -1,7 +1,15 @@
 import { readFileSync } from "node:fs";
 import { PrayError } from "../errors.js";
+import { sha256Prefixed } from "../hashing.js";
+import { manifestHashInput } from "./parse-api.js";
+import type { Manifest } from "./types.js";
 
-export { manifestHash, parseManifest } from "./parse-api.js";
+export { parseManifest } from "./parse-api.js";
+
+/** Canonical hash of a manifest used for lockfile and resolve identity. */
+export function manifestHash(manifest: Manifest): string {
+  return sha256Prefixed(manifestHashInput(manifest));
+}
 
 /** Read Prayfile text from disk, or throw {@link PrayError} when missing. */
 export function readManifestText(manifestPath: string): string {

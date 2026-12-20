@@ -34,7 +34,7 @@ RSpec.describe "release coordinated version helpers" do
     expect(bash_status("common.sh", %(release_assert_jsr_match #{root}))).to be_success
     %w[
       1.18.0 1.19.0 1.20.0 1.21.0 1.22.0 1.23.0 1.24.0 1.25.0
-      1.26.0 1.26.1 1.26.2 1.26.3 1.27.0 1.27.1 1.28.0 1.29.0
+      1.26.0 1.26.1 1.26.2 1.26.3 1.27.0 1.27.1 1.28.0 1.29.0 1.30.0
     ].each do |version|
       expect(bash_status(
         "common.sh",

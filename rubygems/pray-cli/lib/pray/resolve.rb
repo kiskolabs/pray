@@ -57,40 +57,44 @@ module Pray
       Environment.validate_environment(manifest, options.environment)
       manifest_hash = manifest.manifest_hash
       sources = source_map(manifest.sources)
-      git_sources = GitSources.prepare_git_sources(
-        project_root,
-        manifest.sources,
-        lockfile_hints,
-        refresh: options.refresh || options.refresh_source_revisions,
-        offline: options.offline
-      )
       host_sources = HostSourceSet.new(project_root, options)
       source_host_keys = Trust.prepare_source_host_keys(manifest.sources)
 
-      packages = []
-      seen = {}
-      errors = []
-      manifest.packages.each do |declaration|
-        package = resolve_package(
-          project_root,
-          sources,
-          git_sources,
-          host_sources,
-          user_config,
-          declaration,
-          lockfile_hints,
-          options: options
-        )
-        if seen[package.declaration.name]
-          raise Error.resolution("duplicate package declaration: #{package.declaration.name}")
-        end
+      refresh = options.source_refresh(manifest.packages, sources, lockfile_hints)
+      git_sources = nil
+      packages = loop do
+        result = catch(:refresh_catalog) do
+          git_sources = GitSources.prepare_git_sources(
+            project_root,
+            manifest.sources,
+            lockfile_hints,
+            refresh: refresh,
+            offline: options.offline
+          )
+          ResolveDeps.resolve_required(manifest.packages, sources) do |declaration|
+            resolve_package(
+              project_root,
+              sources,
+              git_sources,
+              host_sources,
+              user_config,
+              declaration,
+              lockfile_hints,
+              options: options
+            )
+          rescue Error => error
+            raise unless GitRefresh.resolution_may_benefit_from_git_source_refresh?(error)
+            raise unless refresh.is_a?(Set)
+            raise if manifest.packages.any? { |root| root.name == declaration.name && root.constraint == declaration.constraint }
 
-        seen[package.declaration.name] = true
-        packages << package
-      rescue Error => error
-        errors << "#{declaration.name}: #{error.message}"
+            name = ResolveSource.implied_source_name(declaration, sources)
+            raise unless sources[name]&.kind == "git" && refresh.add?(name)
+
+            throw :refresh_catalog
+          end
+        end
+        break result if result
       end
-      raise Error.resolution(errors.join("\n")) unless errors.empty?
       PackageSpec.warn_resolved_deprecations(packages)
 
       local_files = []
@@ -179,6 +183,7 @@ module Pray
             source_root,
             declaration,
             preferred_version: preferred_version,
+            strict: options.strict,
             offline: offline
           )
           return [resolved.root, resolved.registry_latest_version]
@@ -197,6 +202,7 @@ module Pray
             source.url,
             declaration,
             preferred_version: preferred_version,
+            strict: options.strict,
             offline: offline
           )
           return [resolved.root, resolved.registry_latest_version]
@@ -216,6 +222,7 @@ module Pray
               distribution_root,
               declaration,
               preferred_version: preferred_version,
+              strict: options.strict,
               offline: offline
             )
           rescue Error => error

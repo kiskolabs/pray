@@ -40,7 +40,7 @@ impl ResolvedPackage {
         let spec_path = crate::paths::find_prayspec_file(&self.root)?;
         let changed = || {
             PrayError::Integrity(format!(
-                "{} changed during update. Run the preview again.",
+                "{} changed. Run `pray plan` again.",
                 self.declaration.name
             ))
         };
@@ -49,7 +49,7 @@ impl ResolvedPackage {
             .as_ref()
             .filter(|_| applied)
             .map_or(&self.spec_before, |changes| &changes.next_spec);
-        if std::fs::read(&spec_path)? != expected.as_bytes() {
+        if super::one::read_spec(&self.root, &spec_path)? != *expected {
             return Err(changed());
         }
         if let Some(changes) = &self.fork_changes {
@@ -66,6 +66,15 @@ impl ResolvedPackage {
     }
 }
 
+fn package_index(
+    lock: Option<&Lockfile>,
+) -> std::collections::HashMap<(&str, Option<&str>), &LockedPackage> {
+    lock.into_iter()
+        .flat_map(|lock| &lock.package)
+        .map(|entry| ((entry.name.as_str(), entry.source.as_deref()), entry))
+        .collect()
+}
+
 impl ResolvedProject {
     pub fn update_plan(
         &self,
@@ -77,18 +86,21 @@ impl ResolvedProject {
     ) -> PrayResult<UpdatePlan> {
         let previous = lock.map(crate::lockfile::parse_lockfile).transpose()?;
         let original = crate::manifest::parse_manifest(before)?;
+        let old_entries = package_index(previous.as_ref());
+        let new_entries = package_index(Some(updated));
         let mut packages = Vec::new();
         for package in &self.packages {
             let declaration = &package.declaration;
             let name = &declaration.name;
-            if selected.is_some_and(|s| s != name) && package.fork_changes.is_none() {
+            let key = (name.as_str(), declaration.source.as_deref());
+            let old = old_entries.get(&key).copied();
+            let new = new_entries.get(&key).copied();
+            if selected.is_some_and(|s| s != name)
+                && package.fork_changes.is_none()
+                && old.map(|p| &p.version) == new.map(|p| &p.version)
+            {
                 continue;
             }
-            let matches = |p: &&LockedPackage| p.name == *name && p.source == declaration.source;
-            let old = previous
-                .as_ref()
-                .and_then(|l| l.package.iter().find(matches));
-            let new = updated.package.iter().find(matches);
             let old_spec = parse_package_spec(&package.spec_before)?;
             let previous_constraint = old_spec
                 .upstream

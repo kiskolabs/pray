@@ -40,6 +40,8 @@ Package exports live only in the managed zone. They are pinned by recipe and has
 
 Human-owned files under `.agents/` (outside package-managed `.agents/skills/**`) are not locked, not hashed in `Prayfile.lock`, and are re-embedded into rendered output on every `pray render` when listed in `Prayfile`.
 
+RFC 0030 section 45 governs first adoption. A destination becomes managed only after successful adoption. Retain unmarked text around recognized blocks when inserting new markers or replacing all marker IDs. If a previously owned output has no recognized marker pairs left, regeneration may replace the whole output.
+
 #### Golden rules
 
 1. Applications must not edit managed files or managed blocks.

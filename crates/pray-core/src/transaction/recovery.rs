@@ -42,7 +42,9 @@ impl Journal {
                     }
                     entries.push(entry);
                 }
-                Record::Undone { index } if !committed && index < entries.len() => {
+                Record::Undone { index }
+                    if !committed && entries.len().checked_sub(undone.len() + 1) == Some(index) =>
+                {
                     undone.insert(index);
                 }
                 Record::Commit if index > 0 && undone.is_empty() && !committed => {
@@ -54,37 +56,29 @@ impl Journal {
         file.set_len(complete as u64)?;
         file.sync_all()?;
         if !committed {
+            // Consecutive writes to one path must agree before any undo can run.
+            if entries.len() > 1 {
+                let mut last = std::collections::BTreeMap::new();
+                for entry in &entries[..entries.len() - undone.len()] {
+                    if let Some(prior) = last.insert(&entry.path, entry) {
+                        let before = original_bytes(entry)?;
+                        if before.as_deref().map(sha256_prefixed) != prior.after_hash {
+                            return Err(changed(&entry.path));
+                        }
+                    }
+                }
+                if self.entries == 0 {
+                    for entry in last.values() {
+                        self.restore(entry, true)?;
+                    }
+                }
+            }
             for (index, entry) in entries.iter().enumerate().rev() {
                 if undone.contains(&index) {
                     continue;
                 }
-                let before = entry
-                    .before
-                    .as_ref()
-                    .map(|text| STANDARD.decode(text))
-                    .transpose()
-                    .map_err(|_| failure("invalid recovery bytes"))?;
-                if before
-                    .as_ref()
-                    .is_some_and(|bytes| bytes.len() > 32 * 1024 * 1024)
-                {
-                    return Err(failure("recovery file exceeds 32 MiB"));
-                }
+                self.restore(entry, false)?;
                 let path = self.destination(&entry.path)?;
-                let current = snapshot(&path)?;
-                if current != before {
-                    if current.is_some()
-                        && current.as_deref().map(sha256_prefixed) != entry.after_hash
-                    {
-                        return Err(changed(&entry.path));
-                    }
-                    self.install(
-                        &entry.path,
-                        current.as_deref(),
-                        before.as_deref(),
-                        entry.mode,
-                    )?;
-                }
                 // A prior recovery may have stopped after replacement but before directory sync.
                 self.sync_parents(&path)?;
                 self.append(&Record::Undone { index })?;
@@ -96,4 +90,60 @@ impl Journal {
         self.entries = 0;
         self.clean_stages()
     }
+
+    fn restore(&self, entry: &Entry, check_only: bool) -> PrayResult<()> {
+        let before = original_bytes(entry)?;
+        let path = self.destination(&entry.path)?;
+        let mut current = snapshot(&path)?;
+        if !check_only {
+            let held = self.displaced(&entry.path);
+            if let Some(bytes) = snapshot(&held)? {
+                if let Some(existing) = &current {
+                    if *existing != bytes {
+                        return Err(changed(&entry.path));
+                    }
+                } else {
+                    self.destination(&entry.path)?;
+                    fs::hard_link(&held, &path)?;
+                    current = Some(bytes);
+                }
+                self.sync_parents(&path)?;
+                fs::remove_file(held)?;
+                sync_directory(&self.directory)?;
+            }
+        }
+        if current != before {
+            if current.is_some() && current.as_deref().map(sha256_prefixed) != entry.after_hash {
+                return Err(changed(&entry.path));
+            }
+            if check_only {
+                return Ok(());
+            }
+            self.install(
+                &entry.path,
+                current.as_deref(),
+                before.as_deref(),
+                entry.mode,
+                None,
+            )?;
+        }
+
+        Ok(())
+    }
+}
+
+fn original_bytes(entry: &Entry) -> PrayResult<Option<Vec<u8>>> {
+    let before = entry
+        .before
+        .as_ref()
+        .map(|text| STANDARD.decode(text))
+        .transpose()
+        .map_err(|_| failure("invalid recovery bytes"))?;
+    if before
+        .as_ref()
+        .is_some_and(|bytes| bytes.len() > 32 * 1024 * 1024)
+    {
+        return Err(failure("recovery file exceeds 32 MiB"));
+    }
+    Ok(before)
 }

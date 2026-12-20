@@ -109,7 +109,11 @@ export function destinationKind(path: string): DestinationKind {
 
 function openPath(path: string, display: string, flags: number): number {
   try {
-    return openSync(path, flags | constants.O_NOFOLLOW, 0o666);
+    return openSync(
+      path,
+      flags | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      0o666,
+    );
   } catch (error) {
     if (isCode(error, "ELOOP")) {
       throw PrayError.render(

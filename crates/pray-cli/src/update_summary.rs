@@ -1,3 +1,4 @@
+use crate::apply_report::{MaterializationPreview, TargetChange};
 use pray_core::lockfile::{LockedPackage, Lockfile};
 use pray_core::PrayResult;
 
@@ -11,6 +12,7 @@ pub(crate) fn build_update_summary(
     updated: &Lockfile,
     selected_package: Option<&str>,
     project: &pray_core::resolve::ResolvedProject,
+    preview: Option<&MaterializationPreview>,
 ) -> PrayResult<UpdateSummaryReport> {
     let previous_packages: std::collections::BTreeMap<&str, &LockedPackage> = previous
         .into_iter()
@@ -44,6 +46,15 @@ pub(crate) fn build_update_summary(
         .map(|target| (target.name.as_str(), target.outputs.clone()))
         .collect();
 
+    let changed = preview.map(|preview| {
+        preview
+            .targets
+            .iter()
+            .chain(&preview.provisioned)
+            .filter(|(_, change)| *change != TargetChange::Unchanged)
+            .map(|(path, _)| path.to_string_lossy().replace('\\', "/"))
+            .collect::<std::collections::BTreeSet<_>>()
+    });
     let mut lines = Vec::new();
     let mut structured_updates = Vec::new();
 
@@ -106,7 +117,18 @@ pub(crate) fn build_update_summary(
                     .into_iter()
                     .flatten()
             })
+            .chain(
+                previous
+                    .into_iter()
+                    .chain([updated])
+                    .flat_map(|lock| &lock.provisioned)
+                    .filter(|record| record.package == package.name)
+                    .map(|record| &record.path),
+            )
+            .filter(|path| changed.as_ref().is_none_or(|paths| paths.contains(*path)))
             .cloned()
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
             .collect();
         let dependents = package_dependents(project, package.name.as_str());
 
@@ -126,10 +148,12 @@ pub(crate) fn build_update_summary(
         lines.push(format!("  source: {source}"));
         lines.push(format!("  exports affected: {}", join_or_none(&exports)));
         lines.push(format!("  targets affected: {}", join_or_none(&targets)));
-        lines.push(format!(
-            "  rendered files affected: {}",
-            join_or_none(&rendered_files)
-        ));
+        if changed.is_none() {
+            lines.push(format!(
+                "  rendered files affected: {}",
+                join_or_none(&rendered_files)
+            ));
+        }
         if !dependents.is_empty() {
             lines.push(format!(
                 "  dependent packages affected: {}",
@@ -156,6 +180,12 @@ pub(crate) fn build_update_summary(
         structured_updates.push(summary);
     }
 
+    if let Some(paths) = changed {
+        lines.push(format!(
+            "rendered files affected: {}",
+            join_or_none(&paths.into_iter().collect::<Vec<_>>())
+        ));
+    }
     Ok(UpdateSummaryReport {
         lines,
         updated_packages: structured_updates,

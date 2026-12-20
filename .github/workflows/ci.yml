@@ -6,6 +6,18 @@ on:
   pull_request:
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: rustup toolchain install
+      - run: cargo build --release --locked -p pray-cli --target x86_64-pc-windows-msvc
+      - run: cargo test --release --locked -p pray-cli --test windows_login --target x86_64-pc-windows-msvc
+      - run: cargo test --release --locked -p pray-core --test locked_dest --test provisioned_dest --target x86_64-pc-windows-msvc
+      - run: cargo test --release --locked -p pray-core --lib --target x86_64-pc-windows-msvc -- transaction::destination_tests cli_upgrade::tests::replace
+      - run: cargo test --release --locked -p pray-core --test write_transaction --target x86_64-pc-windows-msvc -- rolls_back excludes_a_second_writer
+      - run: cargo test --release --locked -p pray-cli --bin pray --target x86_64-pc-windows-msvc commands_materialize::tests
+
   rust:
     runs-on: ubuntu-latest
     steps:
@@ -85,6 +97,21 @@ jobs:
         env:
           POLYRUN_COVERAGE: "1"
         run: bundle exec polyrun parallel-rspec --workers 5 --merge-failures
+      - name: Run Ruby property and invariant checks
+        working-directory: rubygems/pray-cli
+        run: make properties
+      - name: Mutation smoke on property subjects
+        working-directory: rubygems/pray-cli
+        run: make mutate
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22"
+      - name: Check CLI interoperability
+        run: |
+          npm --prefix npmjs ci
+          make model-check
+          ruby usr/scripts/review-checks.rb
 
   release-scripts:
     runs-on: ubuntu-latest

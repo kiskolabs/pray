@@ -58,8 +58,7 @@ impl TransportAdapterFactory for P2PTransportFactory {
     }
 
     fn create(&self, config: &PeerConfig) -> Result<Box<dyn TransportAdapter>> {
-        let p2p_config: P2PConfig =
-            serde_json::from_value(config.config.clone()).unwrap_or_default();
+        let p2p_config: P2PConfig = config.settings()?;
         let transport = P2PTransport::new(p2p_config)?;
         Ok(Box::new(transport))
     }

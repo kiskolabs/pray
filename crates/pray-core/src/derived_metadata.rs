@@ -60,8 +60,7 @@ pub fn derive_registry_derived_metadata_from_root(
 pub fn derive_registry_derived_metadata_from_archive_bytes(
     archive_bytes: &[u8],
 ) -> PrayResult<RegistryDerivedMetadata> {
-    let temp_dir = unique_temp_dir("pray-derived-metadata");
-    fs::create_dir_all(&temp_dir)?;
+    let temp_dir = create_temp_dir()?;
     let unpack_result = unpack_praypkg(archive_bytes, &temp_dir)
         .and_then(|_| derive_registry_derived_metadata_from_root(&temp_dir));
     let _ = fs::remove_dir_all(&temp_dir);
@@ -298,13 +297,14 @@ fn truncate(text: &str, limit: usize) -> String {
     shortened
 }
 
-fn unique_temp_dir(prefix: &str) -> PathBuf {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let unique = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("system clock before unix epoch")
-        .as_nanos();
-    let sequence = COUNTER.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("{prefix}-{unique}-{sequence}"))
+fn create_temp_dir() -> PrayResult<PathBuf> {
+    let mut random = [0; 16];
+    getrandom::fill(&mut random).map_err(|error| std::io::Error::other(error.to_string()))?;
+    let name = u128::from_be_bytes(random);
+    let path = std::env::temp_dir().join(format!("pray-derived-metadata-{name:032x}"));
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(&path)?;
+    Ok(path)
 }

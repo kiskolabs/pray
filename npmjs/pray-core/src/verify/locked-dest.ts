@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import type { Lockfile, ManagedSpanRecord } from "../lockfile/types.js";
 import { readRegularBytes } from "../render/destination-io.js";
-import { markerPositions } from "./markers.js";
+import { checkedDestination } from "../render/path-guard.js";
+import { markerError, markerPositions } from "./markers.js";
 import type { VerificationReport } from "./project.js";
 
 /** Inspect locked managed spans on disk without re-resolving the project. */
@@ -19,7 +19,7 @@ export function inspectLockedDestinations(
   }
 
   for (const [targetPath, spans] of targetSpans.entries()) {
-    const absolutePath = resolve(projectRoot, targetPath);
+    const absolutePath = checkedDestination(projectRoot, targetPath);
     if (!existsSync(absolutePath)) {
       report.findings.push({
         kind: "verify_error",
@@ -29,6 +29,10 @@ export function inspectLockedDestinations(
     }
     const text = readRegularBytes(absolutePath, targetPath).toString("utf8");
     const markers = markerPositions(text.split("\n"));
+    if (!markers) {
+      report.findings.push(markerError(targetPath));
+      continue;
+    }
     for (const span of spans) {
       const marker = markers.get(span.id);
       if (!marker) {

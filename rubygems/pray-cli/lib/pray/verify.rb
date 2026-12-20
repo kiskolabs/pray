@@ -111,7 +111,7 @@ module Pray
       target_spans = lockfile.managed_span.group_by(&:target)
       fresh_targets.each_key { |target_path| target_spans[target_path] ||= [] }
       target_spans.each do |target_path, spans|
-        absolute_path = File.join(project.project_root, target_path)
+        absolute_path = checked_destination(project.project_root, target_path)
         unless File.exist?(absolute_path)
           report.findings << VerificationFinding.new(
             kind: "verify_error",
@@ -124,6 +124,10 @@ module Pray
         rendered_targets[target_path] = text
         lines = text.lines(chomp: true)
         markers = marker_positions(lines)
+        unless markers
+          report.findings << marker_error(target_path)
+          next
+        end
         spans.each do |span|
           marker = markers[span.id]
           if marker.nil?
@@ -188,42 +192,36 @@ module Pray
       end
     end
 
+    def marker_error(target)
+      VerificationFinding.new(
+        kind: "verify_error",
+        message: "Repair duplicate, nested or unmatched managed markers in `#{target}` before retrying."
+      )
+    end
+
     def marker_positions(lines)
       markers = {}
       active = nil
       lines.each_with_index do |line, index|
-        parsed = parse_marker(line)
-        if parsed.nil?
+        next if line.strip == "<!-- pray:0 ignore-comments -->"
+
+        identifier = line[/\A\s*<!-- pray:([a-z0-9]+) -->\s*\z/, 1]
+        unless identifier
           active[2] << line if active
           next
         end
-        case parsed
-        when :ignore
-          next
+        if active
+          return nil unless active[0] == identifier
+
+          markers[identifier] = [active[1], index + 1, Hashing.checksum_managed_body_line_refs(active[2])]
+          active = nil
         else
-          identifier = parsed
-          if active.nil?
-            active = [identifier, index + 1, []]
-          elsif active[0] == identifier
-            checksum = Hashing.checksum_managed_body_line_refs(active[2])
-            markers[active[0]] = [active[1], index + 1, checksum]
-            active = nil
-          end
+          return nil if markers.key?(identifier)
+
+          active = [identifier, index + 1, []]
         end
       end
-      markers
-    end
-
-    def parse_marker(line)
-      trimmed = line.strip
-      remainder = trimmed.delete_prefix("<!--").strip
-      return nil unless remainder.start_with?("pray:")
-
-      content = remainder.delete_prefix("pray:").strip.delete_suffix("-->").strip
-      return :ignore if content == "0 ignore-comments"
-      return content if content.match?(/\A[a-z0-9]+\z/)
-
-      nil
+      markers unless active
     end
 
     def lockfile_targets(lockfile)

@@ -34,6 +34,59 @@ RSpec.describe "destination recovery" do
     FileUtils.rm_rf(root)
   end
 
+  it "keeps both interrupted writes until the operator resolves the conflict" do
+    lock = File.join(root, "Prayfile.lock")
+    original = File.binread(lock)
+    paths = %w[a.md b.md].map { |name| File.join(root, "skills/files", name) }
+    %w[a.md b.md].each { |name| File.write(File.join(root, "package/files", name), "candidate") }
+    pid = fork do
+      allow(Pray::Transaction).to receive(:replace).and_wrap_original do |replace, file, *args|
+        exit!(91) if File.basename(file) == "Prayfile.lock"
+        replace.call(file, *args)
+      end
+      Pray::CLI.run(["--path", root, "install"])
+      exit!(1)
+    end
+    expect(Process.wait2(pid).last.exitstatus).to eq(91)
+    expect(paths.map { |path| File.read(path) }).to eq(%w[candidate candidate])
+    expect(File.binread(lock)).to eq(original)
+    File.write(paths.first, "operator")
+    %w[plan install].each do |command|
+      expect { Pray::CLI.run(["--path", root, command]) }.to raise_error(Pray::Error, /changed/)
+      expect(paths.map { |path| File.read(path) }).to eq(%w[operator candidate])
+      expect(File.binread(lock)).to eq(original)
+    end
+    saved = File.join(root, "saved")
+    File.rename(paths.first, saved)
+    Pray::CLI.run(["--path", root, "plan"])
+    expect(paths.map { |path| File.read(path) }).to eq(["old content"] * 2)
+    expect(File.binread(lock)).to eq(original)
+    expect { Pray::CLI.run(["--path", root, "install", "--locked"]) }.to raise_error(Pray::Error)
+    expect(paths.map { |path| File.read(path) }).to eq(["old content"] * 2)
+    expect(File.binread(lock)).to eq(original)
+    Pray::CLI.run(["--path", root, "install"])
+    expect(paths.map { |path| File.read(path) }).to eq(%w[candidate candidate])
+    expect(File.binread(lock)).not_to eq(original)
+    Pray::CLI.run(["--path", root, "verify"])
+    expect(File.read(saved)).to eq("operator")
+  end
+
+  it "checks the locked source after recreating a missing leaf" do
+    missing = File.join(root, "skills/files/b.md")
+    File.unlink(missing)
+    lock = File.join(root, "Prayfile.lock")
+    original = File.binread(lock)
+    source = File.join(root, "package/files/a.md")
+    allow(Pray::Render).to receive(:write_rendered_targets).and_wrap_original do |write, *args|
+      write.call(*args)
+      File.write(source, "edit")
+    end
+    expect { Pray::CLI.run(["--path", root, "install", "--locked"]) }.to raise_error(Pray::Error, /changed/)
+    expect(File.exist?(missing)).to be(false)
+    expect(File.read(source)).to eq("edit")
+    expect(File.binread(lock)).to eq(original)
+  end
+
   it "reports every collision before changing compose output" do
     lock_path = File.join(root, "Prayfile.lock")
     lockfile = Pray.read_lockfile(lock_path)
@@ -79,8 +132,53 @@ RSpec.describe "destination recovery" do
     expect(File.read(File.join(root, "Prayfile.lock"))).to eq(lockfile)
   end
 
-  %w[Prayfile Prayfile.lock package/files/a.md].each do |target|
-    it "keeps concurrent changes to #{target} and rolls back rendered updates" do
+  %w[replace prune].each do |operation|
+    it "keeps the edit when #{operation} races with the last filesystem operation" do
+      lock = File.join(root, "Prayfile.lock")
+      original = File.binread(lock)
+      if operation == "prune"
+        File.write(manifest_path, "prayfile \"1\"\n")
+      else
+        File.write(File.join(root, "package/files/a.md"), "candidate")
+      end
+      edited = File.join(root, "skills/files/a.md")
+      injected = false
+      %i[rename unlink].each do |method|
+        allow(File).to receive(method).and_wrap_original do |call, *paths|
+          if !injected && paths.any? { |path| File.identical?(path, edited) }
+            injected = true
+            File.write(edited, "operator")
+          end
+          call.call(*paths)
+        end
+      end
+      expect { Pray::CLI.run(["--path", root, "install"]) }.to raise_error(Pray::Error, /changed/)
+      expect(File.binread(lock)).to eq(original)
+      expect(File.read(edited)).to eq("operator")
+    end
+
+    it "refuses to #{operation} an export edited after the ownership check" do
+      lock = File.join(root, "Prayfile.lock")
+      original = File.binread(lock)
+      if operation == "prune"
+        File.write(manifest_path, "prayfile \"1\"\n")
+      else
+        %w[a.md b.md].each { |name| File.write(File.join(root, "package/files", name), "candidate") }
+      end
+      edited = File.join(root, "skills/files/b.md")
+      allow(Pray::Transaction).to receive(:replace).and_wrap_original do |replace, path, *args|
+        File.write(path, "operator") if File.identical?(path, edited)
+        replace.call(path, *args)
+      end
+      expect { Pray::CLI.run(["--path", root, "install"]) }.to raise_error(Pray::Error, /changed/)
+      expect(File.binread(lock)).to eq(original)
+      expect(File.read(edited)).to eq("operator")
+      expect(File.read(File.join(root, "skills/files/a.md"))).to eq("old content")
+    end
+  end
+
+  %w[Prayfile Prayfile.lock package/files/a.md].product(%w[install update]).each do |target, command|
+    it "#{command} keeps concurrent changes to #{target} and rolls back rendered updates" do
       path = File.join(root, target)
       edited = File.binread(path) + "\n# concurrent edit\n"
       output = File.join(root, "INSTRUCTIONS.md")
@@ -91,7 +189,7 @@ RSpec.describe "destination recovery" do
         File.binwrite(path, edited)
       end
 
-      expect { Pray::CLI.run(["--path", root, "update"]) }.to raise_error(Pray::Error, /changed/)
+      expect { Pray::CLI.run(["--path", root, command]) }.to raise_error(Pray::Error, /changed/)
       expect(File.binread(path)).to eq(edited)
       expect(File.binread(output)).to eq(original)
     end
@@ -135,8 +233,13 @@ RSpec.describe "destination recovery" do
     Pray.write_lockfile(lock_path, lockfile)
     paths = ["Prayfile", "Prayfile.lock", "INSTRUCTIONS.md", *lockfile.provisioned.map(&:path)]
     original = paths.to_h { |path| [path, File.binread(File.join(root, path))] }
-    File.rename(lock_path, File.join(root, "original.lock"))
-    File.symlink("original.lock", lock_path)
+    allow(Pray::Render).to receive(:write_rendered_targets).and_wrap_original do |write, *args|
+      write.call(*args)
+      expect(File.exist?(File.join(root, "dropped.txt"))).to be(false)
+      expect(File.read(File.join(root, "skills/files/a.md"))).to eq("new content")
+      File.rename(lock_path, File.join(root, "original.lock"))
+      File.symlink("original.lock", lock_path)
+    end
     File.write(File.join(root, "local.md"), "new rules\n")
     %w[a.md b.md].each { |name| File.write(File.join(root, "package/files", name), "new content") }
     expect { Pray::CLI.run(["--path", root, "install"]) }.to raise_error(Pray::Error, /symbolic link/)

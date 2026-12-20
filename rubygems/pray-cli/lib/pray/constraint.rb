@@ -30,13 +30,12 @@ module Pray
       normalized = normalize_version_constraint(constraint)
       return true if normalized.empty? || normalized == "*"
 
-      requirement_text = if normalized.lstrip.start_with?("~>")
-        ruby_pessimistic_to_semver(normalized)
-      else
-        normalized.strip
+      if normalized.start_with?("~>", "^")
+        range = release_range(normalized)
+        return !version.prerelease? && range.satisfied_by?(version)
       end
-      clauses = requirement_text.split(",").map(&:strip).reject(&:empty?)
-      Gem::Requirement.new(*clauses).satisfied_by?(version)
+
+      Gem::Requirement.new(normalized).satisfied_by?(version)
     end
 
     def pessimistic_constraint_for_version(version)
@@ -65,19 +64,17 @@ module Pray
       pessimistic_constraint_for_version(latest_version)
     end
 
-    def ruby_pessimistic_to_semver(constraint)
-      text = constraint.strip.sub(/\A~>\s*/, "")
-      parts = text.split(".")
-      raise Error.resolution("unsupported Ruby pessimistic constraint: #{constraint}") if parts.empty? || parts.length > 3
-
-      numbers = [parts[0].to_i, (parts[1] || 0).to_i, (parts[2] || 0).to_i]
-      lower = numbers.join(".")
-      upper = case parts.length
-      when 1 then "#{numbers[0] + 1}.0.0"
-      when 2 then "#{numbers[0] + 1}.0.0"
-      else "#{numbers[0]}.#{numbers[1] + 1}.0"
+    def release_range(constraint)
+      text = constraint.sub(/\A(?:~>|\^)\s*/, "")
+      unless text.match?(/\A\d+(?:\.\d+){0,2}\z/)
+        raise Error.resolution("invalid version constraint: #{constraint}")
       end
-      ">= #{lower}, < #{upper}"
+      return Gem::Requirement.new(constraint) if constraint.start_with?("~>")
+
+      numbers = text.split(".").map(&:to_i)
+      pivot = numbers.index(&:positive?) || numbers.length - 1
+      upper = numbers.take(pivot) << (numbers[pivot] + 1)
+      Gem::Requirement.new(">= #{text}", "< #{upper.join(".")}")
     end
 
     def operator_prefixed?(text)

@@ -44,6 +44,9 @@ From the workspace root:
 
 - `cargo test` for the full suite
 - `cargo test -p <crate>` for a focused crate
+- `make model-check` for [selection properties, recovery and CLI interoperability](../docs/selection-model.md)
+- `make -C rubygems/pray-cli properties` for seeded Ruby property and invariant checks
+- `make -C rubygems/pray-cli mutate` for mutation checks on those subjects
 
 See `AGENTS.md` for clippy, fmt, and validation reporting.
 

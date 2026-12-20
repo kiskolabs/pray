@@ -26,7 +26,7 @@ module Pray
         raise Error.resolution(missing_local_embed_guidance(declaration.path))
       end
 
-      content = Hashing.normalize_line_endings(File.read(path))
+      content = Hashing.normalize_line_endings(SourcePath.read_regular(path, "local source").force_encoding(Encoding::UTF_8))
       ResolvedLocalFile.new(
         path: path,
         manifest_path: declaration.path,

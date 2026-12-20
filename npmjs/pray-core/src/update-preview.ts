@@ -77,8 +77,9 @@ export function canonicalPlan(plan: UpdatePlan) {
 }
 
 export function planId(plan: UpdatePlan) {
-  return createHash("sha256")
-    .update(canonicalPlan(plan))
-    .digest("hex")
-    .slice(0, 24);
+  return canonicalPlanId(canonicalPlan(plan));
+}
+
+export function canonicalPlanId(canonical: string) {
+  return createHash("sha256").update(canonical).digest("hex").slice(0, 24);
 }

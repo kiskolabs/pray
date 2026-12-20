@@ -2,12 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { PrayError } from "pray-core/errors.js";
 import {
   buildLockfile,
+  lockfilesEquivalent,
   readLockfile,
   serializeLockfile,
 } from "pray-core/lockfile/index.js";
 import type { Lockfile } from "pray-core/lockfile/types.js";
 import { printlnStdout, quiet } from "pray-core/output.js";
-import { provisionedDestinationStatuses } from "pray-core/render/dest.js";
 import {
   layoutRenderedTargets,
   renderProject,
@@ -24,16 +24,21 @@ import {
 import type { ResolvedProject } from "pray-core/resolve/types.js";
 import { updateDiff } from "pray-core/resolve/update-diff.js";
 import {
-  projectPlanId,
+  projectPlan,
   verifyUpdateInputs,
 } from "pray-core/resolve/update-plan.js";
 import { formatForkPaths } from "pray-core/resolve/upstream-merge.js";
 import { replaceProjectFile } from "pray-core/transaction/hooks.js";
+import { canonicalPlan, canonicalPlanId } from "pray-core/update-preview.js";
 import {
   lockfilePath,
   manifestPath,
   resolveCurrentProject,
 } from "../invocation.js";
+import {
+  printUpdateDestinations,
+  updateDestinations,
+} from "./update-outputs.js";
 import {
   mergeSelectedPackageUpdate,
   printConstraintBlockedPackages,
@@ -187,18 +192,26 @@ export async function writeUpdate(
   });
   const merged =
     previous && packageName
-      ? mergeSelectedPackageUpdate(previous, updatedLockfile, packageName)
+      ? mergeSelectedPackageUpdate(
+          previous,
+          updatedLockfile,
+          packageName,
+          project,
+        )
       : updatedLockfile;
-  const destinations = provisionedDestinationStatuses(project, previous);
-  const id = projectPlanId(
-    project,
-    previous,
-    merged,
-    packageName,
-    before,
-    manifestUpdate,
-    lock,
+  const destinations = updateDestinations(project, laidOut, previous);
+  const canonical = canonicalPlan(
+    projectPlan(
+      project,
+      previous,
+      merged,
+      packageName,
+      before,
+      manifestUpdate,
+      lock,
+    ),
   );
+  const id = canonicalPlanId(canonical);
   if (expect && expect !== id)
     throw PrayError.integrity(
       `update plan mismatch: expected ${expect}, computed ${id}`,
@@ -214,12 +227,20 @@ export async function writeUpdate(
   }
   verifyUpdateInputs(project, "before");
   if (dryRun) {
-    if (latest) {
-      for (const target of laidOut)
-        printlnStdout(`would render ${target.path}`);
-      for (const [file, status] of destinations)
-        printlnStdout(`${file.path}: ${status}`);
-    } else remoteSummary(project, previous, merged, packageName, false);
+    if (json) {
+      console.log(
+        JSON.stringify({
+          version: 1,
+          plan_id: id,
+          plan: JSON.parse(canonical),
+          omitted_paths: 0,
+          conflicts: false,
+        }),
+      );
+      return;
+    }
+    if (!latest) remoteSummary(project, previous, merged, packageName, false);
+    printUpdateDestinations(destinations);
     if (diff && !quiet()) process.stdout.write(updateDiff(project));
     process.stdout.write(`plan: ${id}\n`);
     return;
@@ -232,7 +253,10 @@ export async function writeUpdate(
       Buffer.from(before),
       Buffer.from(manifestUpdate),
     );
-  const serialized = Buffer.from(serializeLockfile(merged));
+  const serialized =
+    lock && previous && lockfilesEquivalent(merged, previous)
+      ? lock
+      : Buffer.from(serializeLockfile(merged));
   if (!replaceProjectFile(lockfilePath(), lock, serialized)) {
     throw PrayError.render("update requires a project write transaction");
   }
@@ -257,6 +281,7 @@ export async function writeUpdate(
     );
     return;
   }
+  printUpdateDestinations(destinations);
   const updateReported = printUpdateSummary(
     previous,
     merged,

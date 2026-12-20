@@ -7,6 +7,7 @@ use pray_transport::{
     OriginInfo, PackageMetadata as TransportPackageMetadata, PackageVersion, PublisherInfo,
     SignatureInfo,
 };
+#[cfg(feature = "auth")]
 use std::collections::BTreeSet;
 
 pub(crate) fn transport_package_metadata(
@@ -90,6 +91,7 @@ fn latest_publish_timestamp(metadata: &RegistryPackageMetadata) -> Option<u64> {
         .max()
 }
 
+#[cfg(feature = "auth")]
 pub(crate) fn registry_package_metadata_from_transport(
     metadata: &TransportPackageMetadata,
 ) -> PrayResult<RegistryPackageMetadata> {
@@ -118,6 +120,7 @@ pub(crate) fn registry_package_metadata_from_transport(
     })
 }
 
+#[cfg(feature = "auth")]
 pub(crate) fn registry_package_version_from_transport(
     version: &PackageVersion,
 ) -> PrayResult<RegistryPackageVersion> {
@@ -182,6 +185,7 @@ pub(crate) fn registry_package_version_from_transport(
     })
 }
 
+#[cfg(feature = "auth")]
 fn empty_string_to_none(value: &str) -> Option<String> {
     if value.trim().is_empty() {
         None

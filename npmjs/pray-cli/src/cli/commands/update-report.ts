@@ -1,4 +1,9 @@
-import { versionIsGreaterThan } from "pray-core/constraint.js";
+import {
+  versionIsGreaterThan,
+  versionSatisfies,
+} from "pray-core/constraint.js";
+import { PrayError } from "pray-core/errors.js";
+import { sameLockedPackage } from "pray-core/lockfile/serialize.js";
 import type { Lockfile } from "pray-core/lockfile/types.js";
 import { printlnStdout } from "pray-core/output.js";
 import type { ResolvedProject } from "pray-core/resolve/types.js";
@@ -168,20 +173,37 @@ export function mergeSelectedPackageUpdate(
   previous: Lockfile,
   updated: Lockfile,
   selectedPackage: string,
+  project: ResolvedProject,
 ): Lockfile {
+  const byName = new Map(project.packages.map((p) => [p.declaration.name, p]));
+  const prior = new Map(previous.package.map((p) => [p.name, p]));
+  const required = new Set([selectedPackage]);
+  for (const name of required) {
+    for (const edge of byName.get(name)?.spec.dependencies ?? []) {
+      if (edge.optional) continue;
+      const locked = prior.get(edge.name);
+      if (!locked || !versionSatisfies(locked.version, edge.constraint))
+        required.add(edge.name);
+    }
+  }
   return {
     ...updated,
-    package: updated.package.map((packageEntry) => {
-      if (packageEntry.name === selectedPackage) {
-        return packageEntry;
-      }
-      const previousPackage = previous.package.find(
-        (entry) => entry.name === packageEntry.name,
-      );
-      if (!previousPackage) {
-        return packageEntry;
-      }
-      return { ...packageEntry, version: previousPackage.version };
+    package: updated.package.map((entry) => {
+      const locked = prior.get(entry.name);
+      if (
+        !locked ||
+        entry.name === selectedPackage ||
+        (required.has(entry.name) && locked.version !== entry.version)
+      )
+        return entry;
+      const candidate = byName.get(entry.name)?.declaration.path
+        ? { ...entry, version: locked.version }
+        : entry;
+      if (!sameLockedPackage(locked, candidate))
+        throw PrayError.integrity(
+          `cannot update ${selectedPackage} without changing locked package ${entry.name}. Review the changes with \`pray update --dry-run\`.`,
+        );
+      return locked;
     }),
   };
 }

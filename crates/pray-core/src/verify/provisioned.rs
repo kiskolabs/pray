@@ -18,9 +18,9 @@ pub(super) fn push_provisioned_and_local_findings(
         .collect();
     for file in planned_provisioned_files(project)? {
         let path_text = file.path.to_string_lossy().replace('\\', "/");
-        let absolute = project.project_root.join(&file.path);
+        let absolute = crate::render_path_guard::destination(&project.project_root, &path_text)?;
         match fs::symlink_metadata(&absolute) {
-            Ok(metadata) if metadata.file_type().is_symlink() => {
+            Ok(metadata) if crate::render_path_guard::redirected(&metadata) => {
                 report_findings.push(VerificationFinding {
                     kind: "verify_error".to_string(),
                     message: format!(

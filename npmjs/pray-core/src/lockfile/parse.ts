@@ -22,6 +22,8 @@ const CONTEXT = "lockfile";
 
 export function parseLockfileValue(value: unknown): Lockfile {
   const record = requireRecord(value, CONTEXT);
+  if (record.generated_by === "")
+    throw PrayError.parse(CONTEXT, "generated_by must be nonempty");
   return {
     prayfile_lock: requireString(
       record.prayfile_lock,

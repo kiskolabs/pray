@@ -68,3 +68,40 @@ pub(crate) fn dispatch_http_request(
         )),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pray_core::ssh_rpc::RpcRequest;
+    use serde_json::json;
+
+    #[test]
+    fn invalid_since_is_a_client_error_before_index_lookup() {
+        let auth = ServeAuth::stdio();
+        let root = Path::new("missing-index");
+        for value in [
+            json!(-1),
+            json!(1.5),
+            json!(null),
+            json!("1"),
+            json!(u64::MAX),
+        ] {
+            let request = RpcRequest::new("test", "sync.index", json!({"since": value}));
+            assert_eq!(
+                handle_rpc(root, &auth, &request).unwrap().status,
+                400,
+                "{value}"
+            );
+        }
+        for query in ["-1", "1.5", "", "18446744073709551615", "bad", "1&since=2"] {
+            let path = format!("/v1/sync/index?since={query}");
+            assert_eq!(
+                dispatch_http_request(root, &auth, "GET", &path, &[])
+                    .unwrap()
+                    .status,
+                400,
+                "{query}"
+            );
+        }
+    }
+}

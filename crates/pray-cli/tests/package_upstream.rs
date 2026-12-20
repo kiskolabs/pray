@@ -379,6 +379,11 @@ fn update_latest_dry_run_lists_would_conflict_path_fork_paths() {
         "branded testing\n",
     )
     .expect("brand testing");
+    let json = run_pray(&catalog, &["update", "--latest", "--dry-run", "--json"]);
+    assert!(!json.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(report["conflicts"], true);
+    assert!(report["plan_id"].is_null());
     let preview = run_pray(&catalog, &["update", "--latest", "--dry-run"]);
     assert!(
         !preview.status.success(),

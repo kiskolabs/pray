@@ -4,8 +4,7 @@
 # identity from repo vars) as the local-sign anchor. Secrets stay off Actions.
 # Attach job: if GitHub Release vX.Y.Z exists, upload assets; if missing, create it from
 # CHANGELOG.md (same notes contract as make release-github) then upload. Tag must exist.
-# pray upgrade prefers pray.kisko.dev (or PRAY_RELEASE_ORIGIN), then these GitHub
-# Release assets, then cargo install.
+# A pinned publisher key disables fallback to these unsigned release assets.
 name: Build CLI release
 
 on:
@@ -189,6 +188,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Resolve version tag
         id: meta
         run: |
@@ -217,14 +218,23 @@ jobs:
           source ./scripts/release/changelog.sh
 
           if [[ "${TAG}" != "v${VERSION}" ]]; then
-            echo "::warning::Tag ${TAG} does not match workspace version v${VERSION}; still using ${TAG} for release asset upload."
-          fi
-
-          mapfile -t files < <(find artifacts -type f \( -name 'pray-*.tar.gz' -o -name 'pray-*.zip' -o -name 'pray-*.sha256' \) | sort)
-          if [[ "${#files[@]}" -eq 0 ]]; then
-            echo "::error::No CLI archives found in downloaded artifacts"
+            echo "::error::Release tag and workspace version disagree"
             exit 1
           fi
+
+          if [[ "$(git rev-parse --verify "refs/tags/${TAG}^{commit}")" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Release tag and build commit disagree"
+            exit 1
+          fi
+          files=()
+          for target in universal-apple-darwin.tar.gz x86_64-unknown-linux-gnu.tar.gz x86_64-pc-windows-msvc.zip; do
+            archive="artifacts/pray-${VERSION}-${target}"
+            [[ -s "$archive" && -s "$archive.sha256" ]] || { echo "::error::Incomplete $archive"; exit 1; }
+            expected="$(awk 'NR == 1 {print $1}' "$archive.sha256")"
+            actual="$(shasum -a 256 "$archive" | awk '{print $1}')"
+            [[ "$actual" == "$expected" ]] || { echo "::error::Digest mismatch for $archive"; exit 1; }
+            files+=("$archive" "$archive.sha256")
+          done
 
           notes_file="$(mktemp)"
           cleanup() { rm -f "${notes_file}"; }
@@ -235,11 +245,7 @@ jobs:
             echo "GitHub Release ${TAG} exists; uploading assets"
           else
             echo "==> gh release create ${TAG} (CHANGELOG notes)"
-            workspace="$(awk -F '"' '/^version = / { print $2; exit }' Cargo.toml)"
-            create_args=(--title "${TAG}" --notes-file "${notes_file}" --verify-tag)
-            if [[ "${VERSION}" != "${workspace}" ]]; then
-              create_args+=(--latest=false)
-            fi
+            create_args=(--title "$TAG" --notes-file "$notes_file" --verify-tag)
             if ! gh release create "${TAG}" "${create_args[@]}"; then
               echo "::error::Could not create ${TAG}. Push annotated tag ${TAG} first (same contract as make release-github), then re-run."
               exit 1
@@ -247,4 +253,8 @@ jobs:
           fi
 
           gh release upload "${TAG}" "${files[@]}" --clobber
-          echo "Uploaded ${#files[@]} asset(s) to ${TAG}"
+          assets="$(gh release view "${TAG}" --json assets --jq '.assets[] | select(.size > 0) | .name')"
+          for file in "${files[@]}"; do
+            name="${file##*/}"
+            grep -Fxq "$name" <<<"$assets" || { echo "::error::Missing release asset $name"; exit 1; }
+          done

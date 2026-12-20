@@ -121,14 +121,9 @@ pub fn write_frame(writer: &mut impl Write, payload: &[u8]) -> PrayResult<()> {
 
 pub fn read_frame(reader: &mut impl Read) -> PrayResult<Vec<u8>> {
     let mut length_bytes = [0u8; 4];
-    match reader.read_exact(&mut length_bytes) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => {
-            return Err(PrayError::Resolution("rpc stream closed".to_string()));
-        }
-        Err(error) => return Err(error.into()),
-    }
-    let length = u32::from_be_bytes(length_bytes) as usize;
+    reader.read_exact(&mut length_bytes)?;
+    let length = usize::try_from(u32::from_be_bytes(length_bytes))
+        .map_err(|_| PrayError::Unsupported("rpc frame length overflow".to_string()))?;
     if length > MAX_FRAME_BYTES {
         return Err(PrayError::Unsupported(format!(
             "rpc frame exceeds maximum size of {MAX_FRAME_BYTES} bytes"

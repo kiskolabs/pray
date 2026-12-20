@@ -14,6 +14,15 @@ The reference CLI (`pray`) uses stable numeric exit codes so scripts and CI can 
 | 7 | Network/fetch error |
 | 8 | Unsupported feature |
 
+Project writes commit before the CLI prints the change report. If a reader
+closes the pipe during an optional status report, a successful write still
+returns 0. If the reader closes it during required output such as `manifest`
+or `update --json`, the command returns 1. A report error after a commit
+leaves the saved changes in place. Use `verify --strict` to check them.
+
+An argument that cannot be decoded as Unicode returns 2. The diagnostic
+identifies the argument by position and omits its contents.
+
 Examples:
 
 - Unknown command or bad flags → exit 2

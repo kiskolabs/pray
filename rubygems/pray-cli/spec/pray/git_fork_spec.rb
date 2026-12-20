@@ -150,6 +150,10 @@ RSpec.describe "Git path forks" do
     File.write(mapped, history.fetch("conflicting_local_edit"))
     before = [File.binread(mapped), File.binread(lock_path)]
     expect(cli("outdated", "--remote")).to include("sample/fork Git upstream")
+    failure = cli("update", "--dry-run", "--json", success: false)
+    expect(failure).not_to include("Check the release notes")
+    report = JSON.parse(failure.lines.find { |line| line.start_with?("{") })
+    expect(report).to include("conflicts" => true, "plan_id" => nil)
     expect(cli("update", success: false)).to include(
       "upstream merge conflict", "SKILL.md", "base lines 5",
       'base: "Check the spelling.', 'upstream: "Check the syntax.', 'local: "Check the release notes.'

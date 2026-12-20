@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { manifestHash as hostManifestHash } from "./manifest/index.js";
 import {
   lockfileHash,
   manifestHash,
@@ -42,6 +43,7 @@ end
     assert.equal(lockfile.prayfile_lock, "1");
     assert.equal(spec.name, "demo/sample");
     assert.equal(manifestHash(manifest).startsWith("sha256:"), true);
+    assert.equal(manifestHash(manifest), hostManifestHash(manifest));
     assert.equal(lockfileHash(lockfile).startsWith("sha256:"), true);
     assert.equal(
       serializeLockfile(lockfile).includes('manifest_hash = "sha256:abc"'),
