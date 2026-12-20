@@ -76,6 +76,20 @@ Consumer binding for `amkisko/pressure-benchmarking`:
 - after changing a published number, identifier, or contract field, search dependents and mark them stale or update them; when a published identifier shape changes, search path helpers that pass a string id, not only those that pass a record.
 <!-- pray:9068e4a2 -->
 
+<!-- pray:b0255184 -->
+## Efficiency priorities
+
+Preserve correctness and security. Pass required tests. Then apply this order.
+
+1. Measure hot-path performance against named budgets and meet them.
+2. Minimize measured resource use within requirements.
+3. Reduce code while meeting those budgets and using no more resources.
+
+`correctness->security->performance->low code` is optional shorthand for this order.
+
+Unmeasured faster, cheaper, or smaller claims stay inference.
+<!-- pray:b0255184 -->
+
 <!-- pray:781b7711 -->
 ## Credentials and Secrets
 
@@ -168,6 +182,30 @@ Related: `dependency-issues` records upstream defects found during real work; `m
 - keep control-plane IO on a separate execution path from large data transfers;
 <!-- pray:cd3045de -->
 
+<!-- pray:ad13bd27 -->
+- test coverage must follow @spec/README.md guidelines;
+- use ruby and Rails features according to the codebase versions;
+- prefer host APIs, toolchains, and the tree's ordinary process model; keep its declared runtime; add virtualization, containerization, or emulation only for a named requirement the ordinary host execution cannot meet;
+- follow ruby and Rails coding conventions, principles, and best practices;
+- schema DDL in `db/migrate`; row backfills in `db/data_migrations`; keep `up` and `change` as schema DDL;
+- page large backfills with an id cursor or `offset`/`limit`; pass `total_records` and `processed_count`; `enqueue` the next page; when `enqueue` is absent (console `new.perform`), drain remaining pages in the same `perform`;
+- log progress as `processed_count/total_records` or `print "."`;
+- unpublished in-repo gem: gemspec next to the library, Gemfile `path:` link, version 0.x, metadata `allowed_push_host` empty so gem push fails;
+- development and test isolation: declare the path gem in `group :development, :test` so production never requires it;
+- generate the public path from the slug column when present, otherwise the primary key; lookup uuid-shaped text as primary key, then slug, then integer primary key only when the schema holds integers; do not put display names in HTTP paths;
+- do not override `Model.find` or enable global FriendlyId finders; a `belongs_to` finder must exist on the relation;
+- `path(record)` uses `to_param`; path of a raw id string does not;
+- person-facing date and datetime fields are text (or a widget bound to the product form), not native `date` or `datetime-local`, when the product locale is not the browser locale;
+- ActiveRecord `TimeZoneConverter` converts strings through `in_time_zone` before DateTime cast; a parse prepend on Date or DateTime does not see those strings unless the converter is also prepended; ISO JSON and params stay on the default caster;
+- association pickers reuse the existing admin list API with a bounded page; they do not pluck the full table into the form;
+- local app host for development, system and request specs, `default_url_options`, OAuth callbacks, Capybara app host, and curl against the running app: `https://<app>.rails.fi` or `http://rails.fi` (`rails.fi` and wildcard `*.rails.fi` resolve to `127.0.0.1`); prefer project `HOST` / `RAILS_HOST`;
+- do not use `example.com`, `example.org`, or `example.net` in fixtures, stubs, mocks, allowlists, documentation hosts, or fake email; those names resolve on the public Internet;
+- fictional remote host, external-service mock, or fake email that must not hit the local app: `<title>.<hash>` (product label plus short hex, for example `demo.7c3e9a1b` / `user@demo.7c3e9a1b`); keep house fake mail on `@rails.fi` when the address is local-app shaped;
+- keep `config.hosts`, Capybara, and mailer host on `*.rails.fi`; remove leftover `example.com` names from local allowlists;
+
+Related: `docs-conventions` names `usr/scripts` for maintainer scripts run from a checkout or CI, `usr/reports` for read-only investigation scripts, `usr/support` for support console scripts that mutate, and `usr/migrate` for schema and data migration scripts for manual running.
+<!-- pray:ad13bd27 -->
+
 <!-- pray:bf7304a6 -->
 ## Minimal implementation
 
@@ -221,6 +259,25 @@ Related: `efficiency-priorities` owns the always-on order performance then resou
 Related: `engineering-audit` boundary mode asks when those states disagree without an alarm; `io-simulation` injects the faults that cause the split.
 <!-- pray:120c3507 -->
 
+<!-- pray:9d85673c -->
+## Cache and derived state
+
+- name the authoritative state, every derived copy, and every layer that may serve a read;
+- a cache entry may disappear; if losing it breaks correctness, the store is durable state and needs a commit, recovery, and consistency contract;
+- persistence across restart does not make a cache authoritative or guarantee retention;
+- if process state and local cache files are both cleared, name the rebuild source, cursor or generation, recovery time, and source-load ceiling;
+- one durable commit point; every read revalidates against it or names the version, generation, or bounded stale window it serves;
+- every reusable result key includes all inputs that change the value or who may receive it; the same key means the same permissible result;
+- commit the primary change and its update or invalidation intent together when losing that intent would break the freshness contract;
+- consumers apply committed changes in order and idempotently; reject a fill older than the current generation and bound concurrent misses;
+- retain deletions long enough for lagging consumers and rebuilds; version keys when schema or behavior changes;
+- side effects read committed state from a cursor; they are not cache fills or steps of the write;
+- a reconciler computes desired state from configuration plus the committed log and performs one bounded unit of missing work;
+- budget admission, retention, eviction, hot-key load, miss amplification, rebuild traffic, and stored bytes.
+
+Related: the `durable-cache` skill selects the cache contract and owns HTTP response-cache details; `background-jobs` covers enqueue after commit; `engineering-audit` covers cache and worker stages; `finite-state-machines` distinguishes generation from commit.
+<!-- pray:9d85673c -->
+
 <!-- pray:26f3566a -->
 ## Branch naming
 
@@ -245,6 +302,21 @@ Examples:
 Related: `planned-release` names commitment, collection period, period label, and prepare/deliver events; its skill owns defaults, binding, and process signals. The `trunk/<title>` prefix names a candidate branch. The stable line is a separate role.
 <!-- pray:26f3566a -->
 
+<!-- pray:5523d080 -->
+## Planned release
+
+A planned release is the team's agreement to ship a named collection of work together. Compose this fragment only when the project collects that work under a shared period label and a forge milestone.
+
+- Commitment: one release id names one intended payload; membership stays explicit and queryable on the milestone.
+- Collection period: work changes are assigned into that milestone from open until prepare (cut), or until close when there is no cut.
+- Period label: default release id is `YYYYwNN` (ISO week-year, lowercase `w`, ISO week). A two-week sprint uses the last ISO week of the sprint as the milestone title.
+- Calendar event: the binding names the agreed prepare (cut) and deliver (publish) moments; they stay distinct observations unless the binding makes them the same event.
+
+The `planned-release` skill owns defaults, vocabulary, invariants, binding, lifecycle, and process signals.
+
+Related: `branch-naming` owns branch prefixes; `finite-state-machines` owns lifecycle modeling; `changelog-update` and `writing-prose` own release notes voice; `delivery-budgets` owns ship-path size and timing gates; `publish-checks` owns review hygiene before publish; `collaboration-workflow` owns where durable process notes live; `engineering-audit` reviews process integrity when auditing a release path.
+<!-- pray:5523d080 -->
+
 <!-- pray:f528eeca -->
 ## Preferred stack and tools
 
@@ -264,6 +336,61 @@ Related: `planned-release` names commitment, collection period, period label, an
 
 Related: the `preferred-stack` skill owns proximity bands and the selection procedure; `minimal-implementation` keeps scope small and repeats the tree-language match; language packs (`ruby-conventions`, `rust-conventions`, `elixir-conventions`, `kotlin-conventions`, `swift-conventions`) own how to write after the choice; `keep-the-work` covers staying on the failed place after a refusal.
 <!-- pray:f528eeca -->
+
+<!-- pray:6978f200 -->
+## Keep the work
+
+- after a refusal, stay on the place they used until they choose the next step: URL, document, screen, command, or query
+- the refusal they see must match what the platform reports; HTTP status when the place is a URL
+- an error document is internal; show the error on the requested place
+- unknown identifiers keep a real refusal; the status that leaves must match
+- leave that place only when it is no longer the identifier of the failed attempt: a moved resource (301/308 to the replacement), an auth gate with a return, a successful submit that earned a new place, or a canonical host or scheme
+- a successful GET with an alternate identifier for the same record is a moved resource; redirect show to the canonical identifier; leave POST, PATCH, and live frames on the requested place
+- keep the failed command or query visible
+- redisplay a failed form on the same place; keep passing and failing answers
+- a typed value the widget rewrote is a failed answer; redisplay the string the person typed
+- a confirm that cannot run is not consent; nested destroy must ask on that place, then stay on that place after cancel or success unless the person earned a new place
+- a catalog picker that failed to load still shows the query the person typed
+- on an acknowledged forbidden, stay and offer the next human step the product supports; rewrite to sign-in only when credentials are missing
+- warn before a session timeout and give time to extend; restore in-progress answers after re-auth
+- restore in-progress answers after a process restart the same way as after re-auth
+- a live refresh or reconnect must not wipe the work still on the place
+
+Related: `preferred-stack` states the humane design preference; `engineering-audit` asks whether a person can still operate on the place they used after a refusal.
+<!-- pray:6978f200 -->
+
+<!-- pray:c3a7a60e -->
+## Delivery budgets
+
+Every product that ships a byte-bearing artifact keeps a named size budget and a sibling build-timing signal for the same ship path. Size is delivery burden. Timing is delivery-path cost. Do not mix them in one metric series.
+
+- name each shipped artifact (store upload, container image, path inside an image, gem, wasm, static bundle);
+- fail CI when size exceeds an absolute ceiling, or (when a baseline exists) grows beyond the allowed growth over that baseline;
+- gate the metric the recipient pays for (installed or on-disk bytes versus transfer or compressed bytes); keep those as distinct series;
+- measure wall-clock build or push time for that same ship path; keep timings in a separate report kind;
+- every size or timing sample records when and where so samples compare across runners: start and finish timestamps, repository, run identity or URL, workflow, job, step, and runner class;
+- name the metric and tool explicitly (file bytes, local image size, registry or manifest compressed size, path disk usage, wall seconds);
+- update the baseline in the same change when growth is intentional; a missing baseline may skip the growth check until the first real sample, but the absolute ceiling still applies;
+- prefer one gate tool and one budget file shape across artifacts in a repository;
+- ingest (dashboard or webhook) is optional infrastructure; the local CI gate is not optional when the product ships.
+
+Skip only for trees that never become shipped bytes (pure specification or prose), and state that reason.
+
+Related: `engineering-audit` resource and budget mode audits utilization during a review; this fragment requires continuous CI budgets on the ship path. `dependency-policy` upgrade resource compare produces before/after deltas on dependency upgrades and may cite the same artifact series. `pressure-benchmarking` owns load ladders, ceiling ratchet, and pressure-cooker optimize/prove episodes. `ci-review` studies run health after the fact. `publish-checks` covers review hygiene, not byte ceilings.
+<!-- pray:c3a7a60e -->
+
+<!-- pray:d3b0d939 -->
+## IO simulation
+
+- when a product depends on live IO from an external virtual or physical service, ship a simulation of that plant that speaks the same protocol the product already uses;
+- give the simulation a control UI so a person can set the parameters that produce that IO while using the product: position, clock, amount, device state, and faults;
+- injectable faults: unavailable, slow, valid but false, stale, protocol meaning change, partition, clock disagreement, reset, freeze, drift, duplicated command, command after timeout, reconnect replay, two authorities, obsolete operator display;
+- keep the product on its production adapter; the simulation is a plant the adapter talks to;
+- point the product at a vendor station when that station already covers those parameters (testmode dashboards, device emulator extended controls);
+- a library that only answers request and response has no plant, so it does not need this workbench.
+
+Related: `engineering-audit` enumerates those boundary conditions; `finite-state-machines` models the plant lifecycle; `preferred-stack` covers humane control UI; `minimal-implementation` still requires later calibration on real hardware.
+<!-- pray:d3b0d939 -->
 
 <!-- pray:ca94e22d -->
 ## Writing and changelog prose checks
@@ -340,130 +467,3 @@ Claim `rfcs/ids/NNNN` before writing `rfcs/NNNN-slug.md`. Copy `rfcs/0000-templa
 - use the lightest trace that preserves context; design-only work needs no branch unless implementation starts; put exploration under `docs/plans`;
 - follow docs-conventions for `docs/` and `usr/`; use infer-conventions when encoding how this tree writes.
 <!-- pray:48e8a6b3 -->
-
-<!-- pray:ad13bd27 -->
-- test coverage must follow @spec/README.md guidelines;
-- use ruby and Rails features according to the codebase versions;
-- prefer host APIs, toolchains, and the tree's ordinary process model; keep its declared runtime; add virtualization, containerization, or emulation only for a named requirement the ordinary host execution cannot meet;
-- follow ruby and Rails coding conventions, principles, and best practices;
-- schema DDL in `db/migrate`; row backfills in `db/data_migrations`; keep `up` and `change` as schema DDL;
-- page large backfills with an id cursor or `offset`/`limit`; pass `total_records` and `processed_count`; `enqueue` the next page; when `enqueue` is absent (console `new.perform`), drain remaining pages in the same `perform`;
-- log progress as `processed_count/total_records` or `print "."`;
-- unpublished in-repo gem: gemspec next to the library, Gemfile `path:` link, version 0.x, metadata `allowed_push_host` empty so gem push fails;
-- development and test isolation: declare the path gem in `group :development, :test` so production never requires it;
-- generate the public path from the slug column when present, otherwise the primary key; lookup uuid-shaped text as primary key, then slug, then integer primary key only when the schema holds integers; do not put display names in HTTP paths;
-- do not override `Model.find` or enable global FriendlyId finders; a `belongs_to` finder must exist on the relation;
-- `path(record)` uses `to_param`; path of a raw id string does not;
-- person-facing date and datetime fields are text (or a widget bound to the product form), not native `date` or `datetime-local`, when the product locale is not the browser locale;
-- ActiveRecord `TimeZoneConverter` converts strings through `in_time_zone` before DateTime cast; a parse prepend on Date or DateTime does not see those strings unless the converter is also prepended; ISO JSON and params stay on the default caster;
-- association pickers reuse the existing admin list API with a bounded page; they do not pluck the full table into the form;
-- local app host for development, system and request specs, `default_url_options`, OAuth callbacks, Capybara app host, and curl against the running app: `https://<app>.rails.fi` or `http://rails.fi` (`rails.fi` and wildcard `*.rails.fi` resolve to `127.0.0.1`); prefer project `HOST` / `RAILS_HOST`;
-- do not use `example.com`, `example.org`, or `example.net` in fixtures, stubs, mocks, allowlists, documentation hosts, or fake email; those names resolve on the public Internet;
-- fictional remote host, external-service mock, or fake email that must not hit the local app: `<title>.<hash>` (product label plus short hex, for example `demo.7c3e9a1b` / `user@demo.7c3e9a1b`); keep house fake mail on `@rails.fi` when the address is local-app shaped;
-- keep `config.hosts`, Capybara, and mailer host on `*.rails.fi`; remove leftover `example.com` names from local allowlists;
-
-Related: `docs-conventions` names `usr/scripts` for maintainer scripts run from a checkout or CI, `usr/reports` for read-only investigation scripts, `usr/support` for support console scripts that mutate, and `usr/migrate` for schema and data migration scripts for manual running.
-<!-- pray:ad13bd27 -->
-
-<!-- pray:6978f200 -->
-## Keep the work
-
-- after a refusal, stay on the place they used until they choose the next step: URL, document, screen, command, or query
-- the refusal they see must match what the platform reports; HTTP status when the place is a URL
-- an error document is internal; show the error on the requested place
-- unknown identifiers keep a real refusal; the status that leaves must match
-- leave that place only when it is no longer the identifier of the failed attempt: a moved resource (301/308 to the replacement), an auth gate with a return, a successful submit that earned a new place, or a canonical host or scheme
-- a successful GET with an alternate identifier for the same record is a moved resource; redirect show to the canonical identifier; leave POST, PATCH, and live frames on the requested place
-- keep the failed command or query visible
-- redisplay a failed form on the same place; keep passing and failing answers
-- a typed value the widget rewrote is a failed answer; redisplay the string the person typed
-- a confirm that cannot run is not consent; nested destroy must ask on that place, then stay on that place after cancel or success unless the person earned a new place
-- a catalog picker that failed to load still shows the query the person typed
-- on an acknowledged forbidden, stay and offer the next human step the product supports; rewrite to sign-in only when credentials are missing
-- warn before a session timeout and give time to extend; restore in-progress answers after re-auth
-- restore in-progress answers after a process restart the same way as after re-auth
-- a live refresh or reconnect must not wipe the work still on the place
-
-Related: `preferred-stack` states the humane design preference; `engineering-audit` asks whether a person can still operate on the place they used after a refusal.
-<!-- pray:6978f200 -->
-
-<!-- pray:c3a7a60e -->
-## Delivery budgets
-
-Every product that ships a byte-bearing artifact keeps a named size budget and a sibling build-timing signal for the same ship path. Size is delivery burden. Timing is delivery-path cost. Do not mix them in one metric series.
-
-- name each shipped artifact (store upload, container image, path inside an image, gem, wasm, static bundle);
-- fail CI when size exceeds an absolute ceiling, or (when a baseline exists) grows beyond the allowed growth over that baseline;
-- gate the metric the recipient pays for (installed or on-disk bytes versus transfer or compressed bytes); keep those as distinct series;
-- measure wall-clock build or push time for that same ship path; keep timings in a separate report kind;
-- every size or timing sample records when and where so samples compare across runners: start and finish timestamps, repository, run identity or URL, workflow, job, step, and runner class;
-- name the metric and tool explicitly (file bytes, local image size, registry or manifest compressed size, path disk usage, wall seconds);
-- update the baseline in the same change when growth is intentional; a missing baseline may skip the growth check until the first real sample, but the absolute ceiling still applies;
-- prefer one gate tool and one budget file shape across artifacts in a repository;
-- ingest (dashboard or webhook) is optional infrastructure; the local CI gate is not optional when the product ships.
-
-Skip only for trees that never become shipped bytes (pure specification or prose), and state that reason.
-
-Related: `engineering-audit` resource and budget mode audits utilization during a review; this fragment requires continuous CI budgets on the ship path. `dependency-policy` upgrade resource compare produces before/after deltas on dependency upgrades and may cite the same artifact series. `pressure-benchmarking` owns load ladders, ceiling ratchet, and pressure-cooker optimize/prove episodes. `ci-review` studies run health after the fact. `publish-checks` covers review hygiene, not byte ceilings.
-<!-- pray:c3a7a60e -->
-
-<!-- pray:b0255184 -->
-## Efficiency priorities
-
-Preserve correctness and security. Pass required tests. Then apply this order.
-
-1. Measure hot-path performance against named budgets and meet them.
-2. Minimize measured resource use within requirements.
-3. Reduce code while meeting those budgets and using no more resources.
-
-`correctness->security->performance->low code` is optional shorthand for this order.
-
-Unmeasured faster, cheaper, or smaller claims stay inference.
-<!-- pray:b0255184 -->
-
-<!-- pray:9d85673c -->
-## Cache and derived state
-
-- name the authoritative state, every derived copy, and every layer that may serve a read;
-- a cache entry may disappear; if losing it breaks correctness, the store is durable state and needs a commit, recovery, and consistency contract;
-- persistence across restart does not make a cache authoritative or guarantee retention;
-- if process state and local cache files are both cleared, name the rebuild source, cursor or generation, recovery time, and source-load ceiling;
-- one durable commit point; every read revalidates against it or names the version, generation, or bounded stale window it serves;
-- every reusable result key includes all inputs that change the value or who may receive it; the same key means the same permissible result;
-- commit the primary change and its update or invalidation intent together when losing that intent would break the freshness contract;
-- consumers apply committed changes in order and idempotently; reject a fill older than the current generation and bound concurrent misses;
-- retain deletions long enough for lagging consumers and rebuilds; version keys when schema or behavior changes;
-- side effects read committed state from a cursor; they are not cache fills or steps of the write;
-- a reconciler computes desired state from configuration plus the committed log and performs one bounded unit of missing work;
-- budget admission, retention, eviction, hot-key load, miss amplification, rebuild traffic, and stored bytes.
-
-Related: the `durable-cache` skill selects the cache contract and owns HTTP response-cache details; `background-jobs` covers enqueue after commit; `engineering-audit` covers cache and worker stages; `finite-state-machines` distinguishes generation from commit.
-<!-- pray:9d85673c -->
-
-<!-- pray:5523d080 -->
-## Planned release
-
-A planned release is the team's agreement to ship a named collection of work together. Compose this fragment only when the project collects that work under a shared period label and a forge milestone.
-
-- Commitment: one release id names one intended payload; membership stays explicit and queryable on the milestone.
-- Collection period: work changes are assigned into that milestone from open until prepare (cut), or until close when there is no cut.
-- Period label: default release id is `YYYYwNN` (ISO week-year, lowercase `w`, ISO week). A two-week sprint uses the last ISO week of the sprint as the milestone title.
-- Calendar event: the binding names the agreed prepare (cut) and deliver (publish) moments; they stay distinct observations unless the binding makes them the same event.
-
-The `planned-release` skill owns defaults, vocabulary, invariants, binding, lifecycle, and process signals.
-
-Related: `branch-naming` owns branch prefixes; `finite-state-machines` owns lifecycle modeling; `changelog-update` and `writing-prose` own release notes voice; `delivery-budgets` owns ship-path size and timing gates; `publish-checks` owns review hygiene before publish; `collaboration-workflow` owns where durable process notes live; `engineering-audit` reviews process integrity when auditing a release path.
-<!-- pray:5523d080 -->
-
-<!-- pray:d3b0d939 -->
-## IO simulation
-
-- when a product depends on live IO from an external virtual or physical service, ship a simulation of that plant that speaks the same protocol the product already uses;
-- give the simulation a control UI so a person can set the parameters that produce that IO while using the product: position, clock, amount, device state, and faults;
-- injectable faults: unavailable, slow, valid but false, stale, protocol meaning change, partition, clock disagreement, reset, freeze, drift, duplicated command, command after timeout, reconnect replay, two authorities, obsolete operator display;
-- keep the product on its production adapter; the simulation is a plant the adapter talks to;
-- point the product at a vendor station when that station already covers those parameters (testmode dashboards, device emulator extended controls);
-- a library that only answers request and response has no plant, so it does not need this workbench.
-
-Related: `engineering-audit` enumerates those boundary conditions; `finite-state-machines` models the plant lifecycle; `preferred-stack` covers humane control UI; `minimal-implementation` still requires later calibration on real hardware.
-<!-- pray:d3b0d939 -->

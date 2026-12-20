@@ -1,6 +1,6 @@
 prayfile_lock = "1"
 spec = "0.1"
-generated_by = "pray 1.29.0"
+generated_by = "pray 1.30.0"
 manifest_hash = "sha256:85603948a2b26449729cf81f11dcc8d991c315669cd27dc28c7d7bcbae02926c"
 
 [[source]]
@@ -495,10 +495,21 @@ source_checksum = "sha256:1872eaa674bf9598df0617be4a216d8b1192982b90eb2718b6717c
 silenced = false
 
 [[managed_span]]
-id = "781b7711"
+id = "b0255184"
 target = "AGENTS.md"
 open_line = 79
-close_line = 102
+close_line = 91
+ideal_checksum = "sha256:d27d86f82d81633dd2f6fee37c6d00d3ee6fedddac1ae876338395a23cffa23b"
+package = "amkisko/efficiency-priorities"
+export = "efficiency-priorities"
+source_checksum = "sha256:3ac834964acd74cdb4a1977a94ccb4e9710ab796d3217ebc0fdf289236c87f41"
+silenced = false
+
+[[managed_span]]
+id = "781b7711"
+target = "AGENTS.md"
+open_line = 93
+close_line = 116
 ideal_checksum = "sha256:9efe127bcff9b4dd4d45141802870107841ca2074ebe8accd8118e08cb91a6cd"
 package = "amkisko/security"
 export = "security"
@@ -508,8 +519,8 @@ silenced = false
 [[managed_span]]
 id = "bfe6ff38"
 target = "AGENTS.md"
-open_line = 104
-close_line = 122
+open_line = 118
+close_line = 136
 ideal_checksum = "sha256:bdc75787ee3db6d70dee68eafc84207aac4b71558d086a096f6a1bb0c01e9380"
 package = "amkisko/docs-conventions"
 export = "docs-conventions"
@@ -519,8 +530,8 @@ silenced = false
 [[managed_span]]
 id = "edcc5f67"
 target = "AGENTS.md"
-open_line = 124
-close_line = 134
+open_line = 138
+close_line = 148
 ideal_checksum = "sha256:13e7c9a10bd73519fcf1ed5e86546dd7ad246a471595e535d740a6a2f9e5edc7"
 package = "amkisko/dependency-issues"
 export = "dependency-issues"
@@ -530,8 +541,8 @@ silenced = false
 [[managed_span]]
 id = "3ac5d6ce"
 target = "AGENTS.md"
-open_line = 136
-close_line = 159
+open_line = 150
+close_line = 173
 ideal_checksum = "sha256:a2d91e5747808f3c08d8f21c11741210beb2b14166f7034112c725e1e5f7ce70"
 package = "amkisko/dependency-policy"
 export = "dependency-policy"
@@ -541,8 +552,8 @@ silenced = false
 [[managed_span]]
 id = "cd3045de"
 target = "AGENTS.md"
-open_line = 161
-close_line = 169
+open_line = 175
+close_line = 183
 ideal_checksum = "sha256:586098b7d1bdd20bbdd57769ff908e7ddb528a66a98ddfb1eed139e6575c4591"
 package = "amkisko/rust-conventions"
 export = "rust-conventions"
@@ -550,10 +561,21 @@ source_checksum = "sha256:860dbf6a7abdc98251ffede785f2e521204fda1e06f8c13b3b4891
 silenced = false
 
 [[managed_span]]
+id = "ad13bd27"
+target = "AGENTS.md"
+open_line = 185
+close_line = 207
+ideal_checksum = "sha256:0d627b23e6dc38de377fe19ded52a7f93e4f60c68f712b59c325081a3760e7f1"
+package = "amkisko/ruby-conventions"
+export = "ruby-conventions"
+source_checksum = "sha256:d8ff2d8e4e1691105d71d593fe96554fa6bdc5ad7235ddbe08e0fd39a27d8805"
+silenced = false
+
+[[managed_span]]
 id = "bf7304a6"
 target = "AGENTS.md"
-open_line = 171
-close_line = 211
+open_line = 209
+close_line = 249
 ideal_checksum = "sha256:53764baaaea44c72c6631cab20169524b2edef1a70fdfd41444ef5070f81167b"
 package = "amkisko/minimal-implementation"
 export = "minimal-implementation"
@@ -563,8 +585,8 @@ silenced = false
 [[managed_span]]
 id = "120c3507"
 target = "AGENTS.md"
-open_line = 213
-close_line = 222
+open_line = 251
+close_line = 260
 ideal_checksum = "sha256:83e4bd13ba41ca8df149a3d8151c3a1a841b54f3441e85df56b1c5c576406a35"
 package = "amkisko/finite-state-machines"
 export = "finite-state-machines"
@@ -572,10 +594,21 @@ source_checksum = "sha256:29f294f1d0064ed034a2d26bec73f626efea83b75333611123e7d0
 silenced = false
 
 [[managed_span]]
+id = "9d85673c"
+target = "AGENTS.md"
+open_line = 262
+close_line = 279
+ideal_checksum = "sha256:2e09007d1add982f7617c98784c45f7e0f8e39b3fff22bdc269bf12966753899"
+package = "amkisko/durable-cache"
+export = "durable-cache"
+source_checksum = "sha256:b58b15150ccd47a0b98f482b19a73a5c23b4b7f8608a902615d8b19f66c17ea5"
+silenced = false
+
+[[managed_span]]
 id = "26f3566a"
 target = "AGENTS.md"
-open_line = 224
-close_line = 246
+open_line = 281
+close_line = 303
 ideal_checksum = "sha256:5fbb0ad8dfbdb86c22875d1714240a7263bb540eb70beeaf77eb94d5ced7369a"
 package = "amkisko/branch-naming"
 export = "branch-naming"
@@ -583,10 +616,21 @@ source_checksum = "sha256:f87e3389bf3f3590a6cdbee897ab3ab4131820327cbb42dce28567
 silenced = false
 
 [[managed_span]]
+id = "5523d080"
+target = "AGENTS.md"
+open_line = 305
+close_line = 318
+ideal_checksum = "sha256:96f7dd78dc88961a8a80e5b1fdb05f7c0f634edb27696b7e2d98e42b5402ab6d"
+package = "amkisko/planned-release"
+export = "planned-release"
+source_checksum = "sha256:c3834dc1fe14fba62390aa2473857f51a31c0e868b8ef6747a32aa27edc3afa5"
+silenced = false
+
+[[managed_span]]
 id = "f528eeca"
 target = "AGENTS.md"
-open_line = 248
-close_line = 266
+open_line = 320
+close_line = 338
 ideal_checksum = "sha256:f7c26606ce8b4d65474f06cdb900392a14ce0e4d6f69bfa528b8f82a62560314"
 package = "amkisko/preferred-stack"
 export = "preferred-stack"
@@ -594,87 +638,10 @@ source_checksum = "sha256:62b7283c17afb74faf6970cbbaa30f5385b4138da5c984a3bf8310
 silenced = false
 
 [[managed_span]]
-id = "ca94e22d"
-target = "AGENTS.md"
-open_line = 268
-close_line = 288
-ideal_checksum = "sha256:c5dd5f939292a087d8530137cc0fde15a634374823940f457ef078b9a7835271"
-package = "amkisko/writing-prose"
-export = "writing-prose"
-source_checksum = "sha256:296e428392cfbbbd219a494fac8aa947bf05649c12f254f1babd4fbb7f480631"
-silenced = false
-
-[[managed_span]]
-id = "d893ab3d"
-target = "AGENTS.md"
-open_line = 290
-close_line = 302
-ideal_checksum = "sha256:09e7deee0f8071729bc937513b7507b93f948341da890fac1a0a7f92072917f3"
-package = "amkisko/claims-audit"
-export = "claims-audit"
-source_checksum = "sha256:78adf9950b9bd2e845b9ed2cd399ab54e1d59bf7d7242fcf89b53379372e8afa"
-silenced = false
-
-[[managed_span]]
-id = "b1ea9b07"
-target = "AGENTS.md"
-open_line = 304
-close_line = 310
-ideal_checksum = "sha256:ea6994571493c1529de4dd8673b229e6f8becdb22ba026d308384065048f92bd"
-package = "amkisko/rfc-process"
-export = "rfc-process"
-source_checksum = "sha256:89d73f025fdccabad68dba8b664d1aa3ac8c2a28a33eb4d2f5d93df4ae1756f4"
-silenced = false
-
-[[managed_span]]
-id = "08c294fb"
-target = "AGENTS.md"
-open_line = 312
-close_line = 321
-ideal_checksum = "sha256:6f43a75b86be115b917739da56eae68882b2d7075d975a5e351fbdcfa4e0bed6"
-package = "amkisko/rejected-changes"
-export = "rejected-changes"
-source_checksum = "sha256:8d4e74213d4b3d179d803ff06356e79b8b74c98c997427db10bc96f0c535e0bd"
-silenced = false
-
-[[managed_span]]
-id = "2543c1cc"
-target = "AGENTS.md"
-open_line = 323
-close_line = 333
-ideal_checksum = "sha256:77744b69e76c196446274b482e9b7b061843aa90cb749418b3293dd7a7262629"
-package = "amkisko/publish-checks"
-export = "publish-checks"
-source_checksum = "sha256:f182f4d522502b0f775880fcdfa640f32c19d7eda1ff98377c9ec6e1a2af9e46"
-silenced = false
-
-[[managed_span]]
-id = "48e8a6b3"
-target = "AGENTS.md"
-open_line = 335
-close_line = 342
-ideal_checksum = "sha256:b564fbe61f2bc510a3561de964d1a4fbdb8687ef71b8f625274db35a15332c0e"
-package = "amkisko/collaboration-workflow"
-export = "collaboration-workflow"
-source_checksum = "sha256:343af47dc00164afb29a9fbf62df4e17dfb4c16eb41e91a22ff261c62e6f3c84"
-silenced = false
-
-[[managed_span]]
-id = "ad13bd27"
-target = "AGENTS.md"
-open_line = 344
-close_line = 366
-ideal_checksum = "sha256:0d627b23e6dc38de377fe19ded52a7f93e4f60c68f712b59c325081a3760e7f1"
-package = "amkisko/ruby-conventions"
-export = "ruby-conventions"
-source_checksum = "sha256:d8ff2d8e4e1691105d71d593fe96554fa6bdc5ad7235ddbe08e0fd39a27d8805"
-silenced = false
-
-[[managed_span]]
 id = "6978f200"
 target = "AGENTS.md"
-open_line = 368
-close_line = 388
+open_line = 340
+close_line = 360
 ideal_checksum = "sha256:67f9d8df6da8ac65bad13e87f5743fecc26957b5893a146281aad7e554cf18b3"
 package = "amkisko/keep-the-work"
 export = "keep-the-work"
@@ -684,8 +651,8 @@ silenced = false
 [[managed_span]]
 id = "c3a7a60e"
 target = "AGENTS.md"
-open_line = 390
-close_line = 408
+open_line = 362
+close_line = 380
 ideal_checksum = "sha256:dd37e1b7cc205351dfde9653ce16d2385c3223bcb2f3fb5f75168135c46ea283"
 package = "amkisko/delivery-budgets"
 export = "delivery-budgets"
@@ -693,47 +660,80 @@ source_checksum = "sha256:865f09ea896dcbd7ad97e802e2eedb749ec8337a85f10b7fc4c395
 silenced = false
 
 [[managed_span]]
-id = "b0255184"
-target = "AGENTS.md"
-open_line = 410
-close_line = 422
-ideal_checksum = "sha256:d27d86f82d81633dd2f6fee37c6d00d3ee6fedddac1ae876338395a23cffa23b"
-package = "amkisko/efficiency-priorities"
-export = "efficiency-priorities"
-source_checksum = "sha256:3ac834964acd74cdb4a1977a94ccb4e9710ab796d3217ebc0fdf289236c87f41"
-silenced = false
-
-[[managed_span]]
-id = "9d85673c"
-target = "AGENTS.md"
-open_line = 424
-close_line = 441
-ideal_checksum = "sha256:2e09007d1add982f7617c98784c45f7e0f8e39b3fff22bdc269bf12966753899"
-package = "amkisko/durable-cache"
-export = "durable-cache"
-source_checksum = "sha256:b58b15150ccd47a0b98f482b19a73a5c23b4b7f8608a902615d8b19f66c17ea5"
-silenced = false
-
-[[managed_span]]
-id = "5523d080"
-target = "AGENTS.md"
-open_line = 443
-close_line = 456
-ideal_checksum = "sha256:96f7dd78dc88961a8a80e5b1fdb05f7c0f634edb27696b7e2d98e42b5402ab6d"
-package = "amkisko/planned-release"
-export = "planned-release"
-source_checksum = "sha256:c3834dc1fe14fba62390aa2473857f51a31c0e868b8ef6747a32aa27edc3afa5"
-silenced = false
-
-[[managed_span]]
 id = "d3b0d939"
 target = "AGENTS.md"
-open_line = 458
-close_line = 469
+open_line = 382
+close_line = 393
 ideal_checksum = "sha256:82b697e2d88b76e3f7a0cfb99ccd9ae248bd882eb0739e7bc7a09e8fb9c05a80"
 package = "amkisko/io-simulation"
 export = "io-simulation"
 source_checksum = "sha256:516cf780a64f9227ad161cf5a141642dc66e496d3b3945a1c2e8dbaea83c1105"
+silenced = false
+
+[[managed_span]]
+id = "ca94e22d"
+target = "AGENTS.md"
+open_line = 395
+close_line = 415
+ideal_checksum = "sha256:c5dd5f939292a087d8530137cc0fde15a634374823940f457ef078b9a7835271"
+package = "amkisko/writing-prose"
+export = "writing-prose"
+source_checksum = "sha256:296e428392cfbbbd219a494fac8aa947bf05649c12f254f1babd4fbb7f480631"
+silenced = false
+
+[[managed_span]]
+id = "d893ab3d"
+target = "AGENTS.md"
+open_line = 417
+close_line = 429
+ideal_checksum = "sha256:09e7deee0f8071729bc937513b7507b93f948341da890fac1a0a7f92072917f3"
+package = "amkisko/claims-audit"
+export = "claims-audit"
+source_checksum = "sha256:78adf9950b9bd2e845b9ed2cd399ab54e1d59bf7d7242fcf89b53379372e8afa"
+silenced = false
+
+[[managed_span]]
+id = "b1ea9b07"
+target = "AGENTS.md"
+open_line = 431
+close_line = 437
+ideal_checksum = "sha256:ea6994571493c1529de4dd8673b229e6f8becdb22ba026d308384065048f92bd"
+package = "amkisko/rfc-process"
+export = "rfc-process"
+source_checksum = "sha256:89d73f025fdccabad68dba8b664d1aa3ac8c2a28a33eb4d2f5d93df4ae1756f4"
+silenced = false
+
+[[managed_span]]
+id = "08c294fb"
+target = "AGENTS.md"
+open_line = 439
+close_line = 448
+ideal_checksum = "sha256:6f43a75b86be115b917739da56eae68882b2d7075d975a5e351fbdcfa4e0bed6"
+package = "amkisko/rejected-changes"
+export = "rejected-changes"
+source_checksum = "sha256:8d4e74213d4b3d179d803ff06356e79b8b74c98c997427db10bc96f0c535e0bd"
+silenced = false
+
+[[managed_span]]
+id = "2543c1cc"
+target = "AGENTS.md"
+open_line = 450
+close_line = 460
+ideal_checksum = "sha256:77744b69e76c196446274b482e9b7b061843aa90cb749418b3293dd7a7262629"
+package = "amkisko/publish-checks"
+export = "publish-checks"
+source_checksum = "sha256:f182f4d522502b0f775880fcdfa640f32c19d7eda1ff98377c9ec6e1a2af9e46"
+silenced = false
+
+[[managed_span]]
+id = "48e8a6b3"
+target = "AGENTS.md"
+open_line = 462
+close_line = 469
+ideal_checksum = "sha256:b564fbe61f2bc510a3561de964d1a4fbdb8687ef71b8f625274db35a15332c0e"
+package = "amkisko/collaboration-workflow"
+export = "collaboration-workflow"
+source_checksum = "sha256:343af47dc00164afb29a9fbf62df4e17dfb4c16eb41e91a22ff261c62e6f3c84"
 silenced = false
 
 [[provisioned]]
