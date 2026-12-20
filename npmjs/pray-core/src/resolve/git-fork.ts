@@ -111,8 +111,13 @@ export function resolveGitFork(
     const transition = base
       ? `refreshing ${base.lock.commit} to ${selected.lock.commit}`
       : `importing ${selected.lock.commit}`;
+    const hint = base
+      ? ""
+      : adoptionHint(
+          `${declaration.path.replace(/\/+$/, "")}/${upstream.into}`,
+        );
     throw PrayError.resolution(
-      `upstream merge conflict for ${declaration.name} while ${transition} in ${details}`,
+      `upstream merge conflict for ${declaration.name} while ${transition} in ${details}${hint}`,
     );
   }
 
@@ -195,4 +200,8 @@ export function declaredGitFork(projectRoot: string, path: string): boolean {
       ).toString("utf8"),
     ).gitUpstream,
   );
+}
+
+function adoptionHint(directory: string): string {
+  return `. To adopt an edited copy, pin \`commit:\` to the revision it came from, move ${directory} aside, run \`pray install\`, replace ${directory} with your copy, remove the files it lacks from \`spec.files\`, and run \`pray install\` again`;
 }

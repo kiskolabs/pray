@@ -23,7 +23,8 @@ module Pray
       paths = before.keys | after.keys
       local = local_files(root, paths)
       line_merged = []
-      merged = merge_files(declaration.name, before, after, local, base&.lock&.commit, selected.lock.commit, line_merged)
+      merged = merge_files(declaration.name, before, after, local, base&.lock&.commit, selected.lock.commit, line_merged,
+        directory: "#{declaration.path.chomp("/")}/#{upstream.into}")
 
       files, next_spec = combined_files(root, spec, paths, merged, unchanged, local, spec_text)
       Result.new(selected.lock, files, Changes.new(spec_path, spec_text.b, local, files, line_merged, before, after, next_spec))
@@ -40,13 +41,20 @@ module Pray
       [files, PackageSpecRender.render_package_spec(spec).b]
     end
 
-    def merge_files(name, before, after, local, base, selected, line_merged)
+    def merge_files(name, before, after, local, base, selected, line_merged, directory:)
       merged, conflicts = Upstream.merge_file_trees(before, after, local, line_merged: line_merged)
       return merged if conflicts.empty?
 
       details = Upstream.format_fork_entries(conflicts, "conflicts", &:describe)
       transition = base ? "refreshing #{base} to #{selected}" : "importing #{selected}"
-      raise Error.resolution("upstream merge conflict for #{name} while #{transition} in #{details}")
+      hint = base ? "" : adoption_hint(directory)
+      raise Error.resolution("upstream merge conflict for #{name} while #{transition} in #{details}#{hint}")
+    end
+
+    def adoption_hint(directory)
+      ". To adopt an edited copy, pin `commit:` to the revision it came from, move #{directory} aside, " \
+        "run `pray install`, replace #{directory} with your copy, remove the files it lacks from `spec.files`, " \
+        "and run `pray install` again"
     end
 
     def select_snapshots(upstream, name, previous, refresh, offline)

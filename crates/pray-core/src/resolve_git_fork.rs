@@ -112,8 +112,12 @@ pub(super) fn resolve_git_fork(
             || format!("importing {selected}"),
             |base| format!("refreshing {} to {selected}", base.lock.commit),
         );
+        let hint = match (&base, &declaration.path) {
+            (None, Some(path)) => adoption_hint(path, &upstream.into),
+            _ => String::new(),
+        };
         PrayError::Resolution(format!(
-            "upstream merge conflict for {name} while {transition} in {paths}"
+            "upstream merge conflict for {name} while {transition} in {paths}{hint}"
         ))
     })?;
     let mut final_files =
@@ -150,6 +154,13 @@ pub(super) fn resolve_git_fork(
         files: Some(final_files),
         changes: Some(changes),
     }))
+}
+
+fn adoption_hint(package_path: &str, into: &str) -> String {
+    let directory = format!("{}/{into}", package_path.trim_end_matches('/'));
+    format!(
+        ". To adopt an edited copy, pin `commit:` to the revision it came from, move {directory} aside, run `pray install`, replace {directory} with your copy, remove the files it lacks from `spec.files`, and run `pray install` again"
+    )
 }
 
 fn mapped_files(upstream: &GitUpstream, files: &Files) -> Files {

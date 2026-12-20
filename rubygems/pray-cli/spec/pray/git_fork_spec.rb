@@ -172,6 +172,19 @@ RSpec.describe "Git path forks" do
     expect([File.binread(mapped), File.binread(lock_path)]).to eq(before)
   end
 
+  it "refuses an edited copy on first import and names the steps that adopt it" do
+    mapped = File.join(@project, "fork/vendor/review")
+    FileUtils.mkdir_p(mapped)
+    File.write(File.join(mapped, "SKILL.md"), "Preexisting local skill.\n")
+    expect(cli("install", success: false)).to include(
+      "while importing", "vendor/review/SKILL.md",
+      "To adopt an edited copy, pin `commit:` to the revision it came from",
+      "move fork/vendor/review aside, run `pray install`, replace fork/vendor/review with your copy",
+      "remove the files it lacks from `spec.files`, and run `pray install` again"
+    )
+    expect(File.exist?(File.join(@project, "Prayfile.lock"))).to be false
+  end
+
   it "imports into an origin cache that has commits but omits their blobs" do
     git(@origin, "config", "uploadpack.allowFilter", "true")
     url = "file://#{@origin}"

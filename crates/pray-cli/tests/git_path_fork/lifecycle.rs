@@ -40,16 +40,6 @@ fn malformed_pins_are_rejected_before_fetching() {
 }
 
 #[test]
-fn initial_import_preserves_a_preexisting_edit() {
-    let project = Project::new();
-    fs::create_dir_all(project.root.join("fork/vendor/review")).unwrap();
-    project.write(GUIDE, "Preexisting local skill.\n");
-    let before = project.snapshot();
-    project.failure(&["install"], &["SKILL.md"]);
-    assert_eq!(project.snapshot(), before);
-}
-
-#[test]
 fn branch_update_combines_independent_edits() {
     let project = Project::new();
     project.success(&["install"]);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the steps to adopt an edited copy when the first Git fork import refuses preexisting files that differ from the imported revision (RFC-0123).
+
 ## 1.32.0 (2026-12-22)
 
 - Show package resolution, Git transfers and cache waits in the Rust, Ruby and TypeScript CLIs. Use `-v` to see progress outside a terminal. Keep update results until writes succeed.

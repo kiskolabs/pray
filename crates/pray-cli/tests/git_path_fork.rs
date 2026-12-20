@@ -1,3 +1,5 @@
+#[path = "git_path_fork/adoption.rs"]
+mod adoption;
 #[path = "support/git_trace.rs"]
 mod git_trace;
 #[path = "install_support.rs"]
