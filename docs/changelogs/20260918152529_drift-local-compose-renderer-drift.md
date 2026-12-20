@@ -2,9 +2,8 @@
 
 ## Participants
 
-vesan
-
-Andrei Makarov
+Vesa Vänskä (@vesan)
+Andrei Makarov (@amkisko)
 
 ## Decisions
 

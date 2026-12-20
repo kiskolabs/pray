@@ -2,8 +2,8 @@
 
 ## Participants
 
-- Andrei Makarov
-- vesan (GitHub reporter)
+- Andrei Makarov (@amkisko)
+- Vesa Vänskä (@vesan) (GitHub reporter)
 
 ## Decisions
 
