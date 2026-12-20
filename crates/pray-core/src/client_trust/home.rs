@@ -3,16 +3,41 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub fn user_home_directory() -> Option<PathBuf> {
+    nonempty_env_path("HOME")
+        .or_else(|| nonempty_env_path("USERPROFILE"))
+        .or_else(home_from_drive_and_path)
+}
+
 pub fn persistent_pray_home() -> PrayResult<PathBuf> {
     if let Ok(path) = std::env::var("PRAY_USER_HOME") {
         if !path.trim().is_empty() {
             return Ok(PathBuf::from(path));
         }
     }
-    let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| {
-        PrayError::Unsupported("cannot determine home directory from HOME".into())
-    })?;
+    let home = user_home_directory()
+        .ok_or_else(|| PrayError::Unsupported("cannot determine home directory".into()))?;
     Ok(home.join(".pray"))
+}
+
+fn nonempty_env_path(name: &str) -> Option<PathBuf> {
+    let value = std::env::var_os(name)?;
+    if value.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(value))
+    }
+}
+
+fn home_from_drive_and_path() -> Option<PathBuf> {
+    let drive = std::env::var_os("HOMEDRIVE")?;
+    let path = std::env::var_os("HOMEPATH")?;
+    if drive.is_empty() || path.is_empty() {
+        return None;
+    }
+    let mut combined = drive;
+    combined.push(path);
+    Some(PathBuf::from(combined))
 }
 
 pub fn effective_trust_home() -> PrayResult<PathBuf> {

@@ -23,6 +23,9 @@ pub(crate) fn prepare_pray_ssh_host_keys(
     use crate::client_trust::{effective_trust_home, gate_pray_ssh_host};
     use crate::ssh_client::parse_pray_ssh_url;
 
+    if sources.iter().all(|source| source.kind != "pray_ssh") {
+        return Ok(BTreeMap::new());
+    }
     let home = effective_trust_home()?;
     let mut host_keys = BTreeMap::new();
     for source in sources {

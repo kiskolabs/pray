@@ -177,7 +177,7 @@ fn version_check_cache_root() -> Option<PathBuf> {
     if let Ok(home) = env::var("PRAY_HOME") {
         return Some(PathBuf::from(home).join("cache"));
     }
-    env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache").join("pray"))
+    pray_core::client_trust::user_home_directory().map(|home| home.join(".cache").join("pray"))
 }
 
 fn unix_timestamp() -> PrayResult<u64> {

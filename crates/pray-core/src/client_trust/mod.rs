@@ -23,6 +23,7 @@ pub use feed::{
 pub use git::{is_remote_git_url, repository_signing_keys, trust_git_env};
 pub use home::{
     copy_trust_state, effective_trust_home, persistent_pray_home, prepare_ephemeral_home,
+    user_home_directory,
 };
 pub use import_registry::{fetch_ssh_publishers, import_registry_trust, ImportRegistryResult};
 pub use package_sign::enforce_require_signed_packages;

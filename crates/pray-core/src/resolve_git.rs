@@ -14,7 +14,7 @@ pub(crate) fn global_cache_root() -> Option<PathBuf> {
     if let Ok(home) = std::env::var("PRAY_HOME") {
         return Some(PathBuf::from(home).join("cache"));
     }
-    std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache").join("pray"))
+    crate::client_trust::user_home_directory().map(|home| home.join(".cache").join("pray"))
 }
 
 pub(crate) fn global_git_cache_directory(clone_url: &str) -> Option<PathBuf> {

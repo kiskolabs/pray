@@ -46,7 +46,7 @@ pub fn user_config_path() -> Option<PathBuf> {
 }
 
 fn home_directory() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from)
+    crate::client_trust::user_home_directory()
 }
 
 #[cfg(test)]

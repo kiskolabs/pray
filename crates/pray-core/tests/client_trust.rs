@@ -1,9 +1,10 @@
 use pray_core::client_trust::{
-    add_allowed_signing_key, list_policy, load_policy, save_policy, show_policy_toml,
-    ClientTrustPolicy, ClientTrustRule, TrustListScope,
+    add_allowed_signing_key, list_policy, load_policy, persistent_pray_home, save_policy,
+    show_policy_toml, ClientTrustPolicy, ClientTrustRule, TrustListScope,
 };
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
 
 #[test]
 fn trust_show_and_list_round_trip_policy() {
@@ -41,6 +42,33 @@ fn trust_policy_persists_via_toml_round_trip() {
     assert!(loaded.default.require_signed_commit);
 
     let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn persistent_pray_home_uses_userprofile_when_home_is_missing() {
+    if std::env::var_os("PRAY_TEST_HOME_FALLBACK").is_some() {
+        let expected =
+            PathBuf::from(std::env::var_os("USERPROFILE").expect("USERPROFILE")).join(".pray");
+        assert_eq!(persistent_pray_home().expect("home"), expected);
+        return;
+    }
+
+    let profile = temp_trust_home();
+    let status = Command::new(std::env::current_exe().expect("test binary"))
+        .args([
+            "--exact",
+            "persistent_pray_home_uses_userprofile_when_home_is_missing",
+            "--nocapture",
+        ])
+        .env_remove("HOME")
+        .env_remove("PRAY_HOME")
+        .env_remove("PRAY_USER_HOME")
+        .env("USERPROFILE", &profile)
+        .env("PRAY_TEST_HOME_FALLBACK", "1")
+        .status()
+        .expect("spawn");
+    let _ = fs::remove_dir_all(&profile);
+    assert!(status.success());
 }
 
 fn temp_trust_home() -> PathBuf {
