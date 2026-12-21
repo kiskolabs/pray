@@ -56,13 +56,13 @@ jobs:
             *) echo "::error::pray drift could not run (exit $status) - infrastructure, not drift."; exit 1 ;;
           esac
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-llvm-cov
       - name: Rust coverage floor
         run: cargo llvm-cov --workspace --lcov --output-path lcov.info --fail-under-lines 65
       - name: Install cargo-mutants
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-mutants
       - name: Mutation smoke on manifest and archive boundaries
@@ -70,7 +70,7 @@ jobs:
           cargo mutants -p pray-core --timeout 60 --jobs 2
           -f 'manifest_validate.rs' -f 'package_archive.rs'
           -F '(manifest_validate.rs.*replace != with ==|package_archive.rs:12:36: replace > with ==)'
-      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         continue-on-error: true
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -79,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: "4.0.7"
           bundler-cache: true
@@ -117,7 +117,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: "4.0.7"
           bundler-cache: true
