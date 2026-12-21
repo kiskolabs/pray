@@ -48,7 +48,7 @@ export function renderLegacyCompose(
         exportName,
         target,
         output,
-        project.manifest.symbols ?? {},
+        project.manifest,
       );
     }
   }
@@ -86,7 +86,7 @@ function appendUnboundLocals(
       local,
       target,
       output,
-      project.manifest.symbols ?? {},
+      project.manifest,
     );
   }
 }

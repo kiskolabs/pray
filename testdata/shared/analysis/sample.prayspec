@@ -1,0 +1,8 @@
+Package::Specification.new do |spec|
+  spec.name = "sample/analysis"
+  spec.version = "1.0.0"
+  spec.files = ["docs/empty", "docs/prose", "docs/terms", "docs/other"]
+  spec.exports = {
+    "notes" => { type: "folder", path: "docs", except: ["other"] }
+  }
+end

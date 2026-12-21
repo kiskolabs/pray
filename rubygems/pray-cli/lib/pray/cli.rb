@@ -11,6 +11,7 @@ require_relative "cli/suggest"
 require_relative "cli/helpers"
 require_relative "cli/commands/init"
 require_relative "cli/commands/init_prayer_manifest"
+require_relative "cli/commands/analyze"
 require_relative "cli/commands/init_prayer"
 require_relative "cli/commands/workflow"
 require_relative "cli/commands/upstream"
@@ -52,7 +53,7 @@ module Pray
 
       check = case name
       when :render then flags[:check]
-      when :verify, :drift then true
+      when :verify, :drift, :analyze then true
       end
       if check
         Transaction.check(Invocation.invocation_context.project_root) { dispatch(command) }
@@ -103,6 +104,7 @@ module Pray
 
     def dispatch(command)
       case command
+      in [:analyze, args] then analyze_command(args)
       in [:manifest] then manifest_command
       in [:init, targets] then init_command(targets)
       in [:prayer_init, name, directory] then prayer_init_command(name, directory)
@@ -130,7 +132,7 @@ module Pray
       in [:search, search_args] then search_command(**search_args)
       in [:outdated, arguments] then outdated_command(arguments)
       in [:explain, name] then explain_command(name)
-      in [:vendor] then raise Error.unsupported("vendor is not implemented yet in pray-cli Ruby")
+      in [:vendor] then vendor_command
       in [:clean, options] then clean_command(**options)
       in [:tree] then tree_command
       in [:trust_list, options] then trust_list_command(**options)

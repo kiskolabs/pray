@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -9,6 +9,11 @@ import {
   serializeLockfile,
 } from "../../pray-core/dist/index.js";
 import { sha256Prefixed } from "../../pray-core/dist/hashing.js";
+
+const profile = process.argv[2]?.replace(/^--profile-stage=/, "");
+if (profile !== undefined && !["setup", "parse", "resolve", "render", "lock"].includes(profile)) {
+  throw new Error("unknown compatibility stage");
+}
 
 const ITERATIONS = Number(process.env.PRAY_BENCH_ITERATIONS ?? "500");
 const WARMUP = Number(process.env.PRAY_BENCH_WARMUP ?? "20");
@@ -33,7 +38,12 @@ function buildManifest() {
   return `${lines.join("\n")}\nend\n`;
 }
 
+const inputs = process.env.PRAY_BENCH_INPUTS === "1";
+const shared = (file) => readFileSync(new URL("../../../testdata/shared/inputs/" + file, import.meta.url), "utf8");
+const body = inputs ? shared("pressure.txt") : "A\n";
+
 function buildPrayspec(name) {
+  if (inputs) return shared("pressure.prayspec").replace("sample/base", name);
   return `Package::Specification.new do |spec|
   spec.name = "${name}"
   spec.version = "1.0.0"
@@ -112,21 +122,29 @@ try {
     const [, path] = packageIdentity(index);
     mkdirSync(join(root, path, "exports"), { recursive: true });
     writeFileSync(join(root, path, "package.prayspec"), PRAYSPECS[index]);
-    writeFileSync(join(root, path, "exports/a.md"), "A\n");
+    writeFileSync(join(root, path, "exports/a.md"), body);
   }
   const project = await resolveProject(manifestPath);
   const rendered = renderProject(project);
   const benchmarkStarted = process.hrtime.bigint();
   const cpuStarted = process.cpuUsage();
-  printMeasurement("parse", measure(() => parseManifest(MANIFEST)));
-  printMeasurement("resolve", await measureAsync(() => resolveProject(manifestPath)));
-  printMeasurement("render", measure(() => renderProject(project)));
-  printMeasurement("lock", measure(() => serializeLock(project, rendered)));
+  if (profile === undefined || profile === "parse") {
+    printMeasurement("parse", measure(() => parseManifest(MANIFEST)));
+  }
+  if (profile === undefined || profile === "resolve") {
+    printMeasurement("resolve", await measureAsync(() => resolveProject(manifestPath)));
+  }
+  if (profile === undefined || profile === "render") {
+    printMeasurement("render", measure(() => renderProject(project)));
+  }
+  if (profile === undefined || profile === "lock") {
+    printMeasurement("lock", measure(() => serializeLock(project, rendered)));
+  }
   const renderedBytes = rendered.map((target) => target.content).join("");
   const inputBytes =
     Buffer.byteLength(MANIFEST) +
     PRAYSPECS.reduce((sum, spec) => sum + Buffer.byteLength(spec), 0) +
-    2 * PACKAGE_COUNT;
+    Buffer.byteLength(body) * PACKAGE_COUNT;
   console.log(
     `fixture packages=${PACKAGE_COUNT} input_bytes=${inputBytes} output_bytes=${Buffer.byteLength(renderedBytes)} output_sha256=${sha256Prefixed(renderedBytes)}`,
   );

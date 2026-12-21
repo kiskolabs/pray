@@ -53,7 +53,9 @@ module Pray
         when /\Agroup (.+)\z/
           apply_group(manifest, Regexp.last_match(1))
         when "pray do", "template do"
-          parse_symbols_block(manifest)
+          read_binds(manifest.symbols)
+        when /\Asymbols (.+)\z/
+          parse_symbols_policy(manifest, Regexp.last_match(1))
         when /\A(?:compose|output) (.+)\z/
           apply_compose_or_output(manifest, statement, Regexp.last_match(1))
         when /\A(?:tree|folder|skills) (.+)\z/
@@ -73,6 +75,15 @@ module Pray
         else
           raise Error.parse("manifest", "unrecognized statement: #{statement}")
         end
+      end
+
+      def parse_symbols_policy(manifest, rest)
+        args, options = parse_call(rest)
+        policy = options["policy"]&.as_string
+        unless !manifest.symbols_policy && args.empty? && options.size == 1 && %w[strict legacy declared].include?(policy)
+          raise Error.parse("manifest", "invalid symbols policy")
+        end
+        manifest.symbols_policy = policy
       end
 
       def apply_legacy_target(manifest, statement, rest, allow_target)

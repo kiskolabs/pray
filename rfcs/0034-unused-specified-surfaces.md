@@ -10,6 +10,8 @@
 
 ## Summary
 
+RFC 0127 adds symbols_policy and scoped binds alongside render and symbols. The render policy cannot relax publisher input checks.
+
 Strike specified-but-unshipped render and package surfaces. Destination DSL maps paths. Do not load adapters. Do not add export roles or render modes. Writes ignore nothing that the parser still accepts.
 
 ## Motivation

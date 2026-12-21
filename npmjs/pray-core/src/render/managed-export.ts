@@ -1,12 +1,12 @@
 import { PrayError } from "../errors.js";
 import { checksumManagedSpanContent, markerId } from "../hashing.js";
+import { substitute } from "../input-render.js";
 import {
   LOCAL_EMBED_PACKAGE,
   type ManagedSpanRecord,
 } from "../lockfile/types.js";
-import type { ManifestTarget } from "../manifest/types.js";
+import type { Manifest, ManifestTarget } from "../manifest/types.js";
 import type { ResolvedLocalFile, ResolvedPackage } from "../resolve/types.js";
-import { substitutePraySymbols } from "../substitute.js";
 import type { ContentBuilder } from "./content-builder.js";
 
 export function shouldInlineExport(
@@ -28,7 +28,7 @@ export function appendManagedExport(
   exportName: string,
   target: ManifestTarget,
   output: string,
-  symbols: Record<string, string>,
+  manifest: Manifest,
 ): void {
   const raw = packageEntry.exportBodies.get(exportName);
   if (raw === undefined) {
@@ -42,7 +42,7 @@ export function appendManagedExport(
       `package ${packageEntry.declaration.name} is missing cached export ${exportName}`,
     );
   }
-  const body = substitutePraySymbols(raw, symbols);
+  const body = substitute(raw, manifest, packageEntry.spec, exportName, output);
   appendManagedSpan(
     builder,
     managedSpans,
@@ -61,12 +61,18 @@ export function appendManagedLocal(
   local: ResolvedLocalFile,
   target: ManifestTarget,
   output: string,
-  symbols: Record<string, string>,
+  manifest: Manifest,
 ): void {
   if (local.content.length === 0 && local.optional) {
     return;
   }
-  const body = substitutePraySymbols(local.content, symbols);
+  const body = substitute(
+    local.content,
+    manifest,
+    undefined,
+    local.manifestPath,
+    output,
+  );
   appendManagedSpan(
     builder,
     managedSpans,

@@ -33,6 +33,14 @@ pub fn render_package_spec(spec: &PackageSpec) -> String {
         spec.prayfile_version.as_deref(),
     );
     push_array(&mut lines, "files", &spec.files);
+    for (field, map) in [("types", &spec.types), ("inputs", &spec.inputs)] {
+        if let Some(map) = map {
+            lines.push(format!(
+                "  spec.{field} = {}",
+                serde_json::to_string(map).expect("input data")
+            ));
+        }
+    }
     maps::push_exports(&mut lines, &spec.exports);
     maps::push_skills(&mut lines, &spec.skills);
     maps::push_templates(&mut lines, &spec.templates);

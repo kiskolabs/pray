@@ -141,6 +141,7 @@ function requireEnvironmentValue(
 
 function isTopLevelCommand(token: string): boolean {
   return [
+    "analyze",
     "manifest",
     "init",
     "prayer",

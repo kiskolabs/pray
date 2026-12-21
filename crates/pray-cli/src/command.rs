@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 pub(crate) enum Command {
+    Analyze(Vec<String>),
     Manifest,
     Init {
         targets: Vec<String>,

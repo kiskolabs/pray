@@ -3,6 +3,8 @@
 require "perfect_toml"
 require_relative "lockfile_serialize"
 require_relative "lockfile_cache"
+require_relative "lockfile_paths"
+require_relative "lockfile_validation"
 
 module Pray
   LOCAL_EMBED_PACKAGE = "local"
@@ -52,7 +54,7 @@ module Pray
     end
 
     def serialized
-      LockfileIO.lockfile_to_toml(canonicalized)
+      LockfileIO.lockfile_to_toml(self)
     end
 
     def file_hash
@@ -60,7 +62,9 @@ module Pray
     end
 
     def equivalent_to?(other)
-      generated_by && other.generated_by && canonicalized == other.canonicalized.tap { |copy| copy.generated_by = generated_by }
+      return false if generated_by.to_s.empty? || other.generated_by.to_s.empty?
+
+      canonicalized == other.canonicalized.tap { |copy| copy.generated_by = generated_by }
     end
   end
 
@@ -135,7 +139,7 @@ module Pray
 
     def parse_lockfile(text, complete: false)
       data = PerfectTOML.parse(text)
-      LockfileSerialize.validate_records(data, complete || data.key?("generated_by"))
+      LockfileValidation.validate_records(data, complete || data.key?("generated_by"))
       from_hash(data)
     rescue PerfectTOML::ParseError => error
       raise Error.parse("lockfile", error.message)
@@ -159,7 +163,7 @@ module Pray
 
     def write_lockfile_if_changed(path, lockfile)
       serialized = serialize_lockfile(lockfile)
-      if File.exist?(path) && File.binread(path) == serialized
+      if File.exist?(path) && File.binread(path) == serialized.b
         return
       end
 
@@ -172,6 +176,7 @@ module Pray
 
     def build_lockfile(manifest_hash, environment, project_root, manifest_sources, manifest_targets, rendered, packages, source_revisions, source_host_keys, project = nil)
       rendered = Render.layout_rendered_targets(project, rendered, project.previous_lockfile) if project
+      prefix = project_prefix(project_root)
       lockfile = Lockfile.new(
         manifest_hash: manifest_hash,
         environment: environment,
@@ -185,14 +190,15 @@ module Pray
           )
         end,
         package: packages.map do |package|
+          relative = relative_lockfile_path(project_root, package.root, prefix)
           LockedPackage.new(
             name: package.declaration.name,
             version: package.spec.recorded_version,
             source: package.declaration.source,
-            path: relative_lockfile_path(project_root, package.root),
+            path: relative,
             tree_hash: package.tree_hash,
             artifact_hash: package.artifact_hash,
-            artifact: normalize_lockfile_artifact(project_root, package.artifact, package.root),
+            artifact: normalize_lockfile_artifact(project_root, package.artifact, package.root, relative),
             exports: package.selected_exports,
             dependencies: package.spec.dependencies.map(&:name),
             signer_fingerprint: package.signer_fingerprint,
@@ -265,34 +271,6 @@ module Pray
           )
         end
       )
-    end
-
-    def relative_lockfile_path(project_root, path)
-      absolute = Pathname(path).absolute? ? Pathname(path) : Pathname(project_root).join(path)
-      normalized_root = Pathname(project_root).cleanpath
-      normalized_absolute = absolute.cleanpath
-      relative = normalized_absolute.relative_path_from(normalized_root)
-      format_relative_lockfile_path(relative)
-    rescue ArgumentError
-      format_relative_lockfile_path(Pathname(path).cleanpath)
-    end
-
-    def format_relative_lockfile_path(relative)
-      text = relative.to_s.tr("\\", "/")
-      (text == "." || text.start_with?("./")) ? text : "./#{text}"
-    end
-
-    def normalize_lockfile_artifact(project_root, artifact, package_root)
-      return artifact unless artifact.start_with?("path:")
-
-      path_text = artifact.delete_prefix("path:")
-      path = Pathname(path_text)
-      relative = if path.absolute?
-        relative_lockfile_path(project_root, path)
-      else
-        relative_lockfile_path(project_root, package_root)
-      end
-      "path:#{relative}"
     end
   end
 

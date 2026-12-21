@@ -12,6 +12,9 @@ pub(super) fn push_exports(lines: &mut Vec<String>, exports: &BTreeMap<String, P
             format!("type: {}", quote(&export.kind)),
             format!("path: {}", quote(&export.path)),
         ];
+        if let Some(inputs) = &export.inputs {
+            fields.push(format!("inputs: [{}]", string_array(inputs)));
+        }
         if let Some(summary) = &export.summary {
             fields.push(format!("summary: {}", quote(summary)));
         }

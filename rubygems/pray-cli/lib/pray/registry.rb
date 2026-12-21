@@ -62,12 +62,7 @@ module Pray
       registry_latest_version = registry_latest_version_label(metadata)
       selected = select_package_version(metadata, declaration.constraint, preferred_version, strict: strict)
       require_integrity_fields!(declaration.name, selected)
-      cache_directory = registry_cache_directory(
-        project_root,
-        source_url,
-        declaration.name,
-        selected.version
-      )
+      cache_directory = local_package_directory(project_root, source_url, declaration, selected, offline)
 
       if cache_ready?(cache_directory, selected)
         return RegistryPackageResolution.new(
@@ -105,12 +100,7 @@ module Pray
       registry_latest_version = registry_latest_version_label(metadata)
       selected = select_package_version(metadata, declaration.constraint, preferred_version, strict: strict)
       require_integrity_fields!(declaration.name, selected)
-      cache_directory = registry_cache_directory(
-        project_root,
-        source_key,
-        declaration.name,
-        selected.version
-      )
+      cache_directory = local_package_directory(project_root, source_key, declaration, selected, offline)
 
       if cache_ready?(cache_directory, selected)
         return RegistryPackageResolution.new(

@@ -33,6 +33,13 @@ pub(super) fn collect_tree_files(
         if except.iter().any(|entry| entry == relative) {
             continue;
         }
+        matched = true;
+        let declaration = &package.declaration;
+        if (!declaration.only.is_empty() && !declaration.only.contains(relative))
+            || declaration.except.contains(relative)
+        {
+            continue;
+        }
         let source = source_root.join(relative);
         let pending = pending_git_file(package, &source);
         if pending.is_none() && !source.is_file() {
@@ -49,7 +56,6 @@ pub(super) fn collect_tree_files(
             export: export.to_string(),
             pending,
         });
-        matched = true;
     }
 
     if !matched && only.is_empty() && except.is_empty() {

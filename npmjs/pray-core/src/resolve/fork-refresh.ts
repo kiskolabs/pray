@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { PrayError } from "../errors.js";
 import { renderPackageSpec } from "../package-spec/render.js";
 import { treeHashFromFileBytes } from "../package-spec/tree-hash.js";
@@ -15,6 +16,21 @@ import {
   upstreamMergeConflictMessage,
 } from "./upstream-merge.js";
 
+export function sameInputs(local: PackageSpec, base: PackageSpec) {
+  if (
+    !isDeepStrictEqual(local.inputs, base.inputs) ||
+    !isDeepStrictEqual(local.types, base.types)
+  )
+    return false;
+  if (!local.inputs && !local.types) return true;
+  return (
+    local.exports.size === base.exports.size &&
+    [...local.exports].every(([key, entry]) =>
+      isDeepStrictEqual(entry.inputs, base.exports.get(key)?.inputs),
+    )
+  );
+}
+
 export function forkSpecAfterRefresh(
   local: PackageSpec,
   newUpstream: PackageSpec,
@@ -24,6 +40,8 @@ export function forkSpecAfterRefresh(
   return {
     ...local,
     files: [...mergedContentPaths],
+    types: cleanReplica ? newUpstream.types : local.types,
+    inputs: cleanReplica ? newUpstream.inputs : local.inputs,
     exports: cleanReplica ? new Map(newUpstream.exports) : local.exports,
     templates: cleanReplica ? new Map(newUpstream.templates) : local.templates,
     upstream: local.upstream
@@ -93,7 +111,8 @@ export function planRefresh(
       forkSpecAfterRefresh(
         spec,
         selected.spec,
-        isCleanReplica(base, before),
+        isCleanReplica(base, before) &&
+          (!previous || sameInputs(spec, previous.spec)),
         [...after.keys()].sort((a, b) =>
           Buffer.compare(Buffer.from(a), Buffer.from(b)),
         ),

@@ -13,44 +13,80 @@ const DEFAULT_ITERATIONS: usize = 500;
 const DEFAULT_WARMUP: usize = 20;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let selection = std::env::args().nth(1);
+    let stage = selection
+        .as_deref()
+        .map(|arg| arg.strip_prefix("--profile-stage=").unwrap_or(""));
+    if !matches!(
+        stage,
+        None | Some("setup" | "parse" | "resolve" | "render" | "lock")
+    ) {
+        return Err("unknown compatibility stage".into());
+    }
+    let enabled = |name| stage.is_none_or(|selected| selected == name);
     let iterations = env_usize("PRAY_BENCH_ITERATIONS", DEFAULT_ITERATIONS, false)?;
     let warmup = env_usize("PRAY_BENCH_WARMUP", DEFAULT_WARMUP, true)?;
     let package_count = env_usize("PRAY_BENCH_PACKAGES", 1, false)?;
+    let checkpoint = || (stage == Some("setup")).then(|| peak_rss_bytes().unwrap_or_default());
+    let start = checkpoint();
     let temp = tempfile::tempdir()?;
     let root = temp.path();
     let (manifest, input_bytes) = write_fixture(root, package_count)?;
     let manifest_path = root.join("Prayfile");
+    let fixture = checkpoint();
     let project = resolve_project(&manifest_path)?;
+    let resolved = checkpoint();
     let rendered = render_project(&project)?;
+    if let (Some(start), Some(fixture), Some(resolved), Some(rendered)) =
+        (start, fixture, resolved, checkpoint())
+    {
+        println!("peaks start={start} fixture={fixture} resolved={resolved} rendered={rendered}");
+    }
     let benchmark_started = Instant::now();
     let cpu_started = cpu_time_nanos();
-    let parse = measure(iterations, warmup, || {
-        black_box(parse_manifest(black_box(&manifest)).expect("parse"));
+    let parse = enabled("parse").then(|| {
+        measure(iterations, warmup, || {
+            black_box(parse_manifest(black_box(&manifest)).expect("parse"));
+        })
     });
-    let resolve = measure(iterations, warmup, || {
-        black_box(resolve_project(black_box(&manifest_path)).expect("resolve"));
+    let resolve = enabled("resolve").then(|| {
+        measure(iterations, warmup, || {
+            black_box(resolve_project(black_box(&manifest_path)).expect("resolve"));
+        })
     });
-    let render = measure(iterations, warmup, || {
-        black_box(render_project(black_box(&project)).expect("render"));
+    let render = enabled("render").then(|| {
+        measure(iterations, warmup, || {
+            black_box(render_project(black_box(&project)).expect("render"));
+        })
     });
-    let lock = measure(iterations, warmup, || {
-        let lockfile = build_lockfile(
-            project.manifest_hash.clone(),
-            project.environment.clone(),
-            &project.project_root,
-            &project.manifest.sources,
-            &project.manifest.targets,
-            &rendered,
-            &project.packages,
-            &project.source_revisions,
-            &project.source_host_keys,
-        );
-        black_box(serialize_lockfile(&lockfile).expect("lock"));
+    let lock = enabled("lock").then(|| {
+        measure(iterations, warmup, || {
+            let lockfile = build_lockfile(
+                project.manifest_hash.clone(),
+                project.environment.clone(),
+                &project.project_root,
+                &project.manifest.sources,
+                &project.manifest.targets,
+                &rendered,
+                &project.packages,
+                &project.source_revisions,
+                &project.source_host_keys,
+            );
+            black_box(serialize_lockfile(&lockfile).expect("lock"));
+        })
     });
-    print_measurement("parse", &parse);
-    print_measurement("resolve", &resolve);
-    print_measurement("render", &render);
-    print_measurement("lock", &lock);
+    if let Some(value) = parse {
+        print_measurement("parse", &value);
+    }
+    if let Some(value) = resolve {
+        print_measurement("resolve", &value);
+    }
+    if let Some(value) = render {
+        print_measurement("render", &value);
+    }
+    if let Some(value) = lock {
+        print_measurement("lock", &value);
+    }
     let rendered_bytes = rendered
         .iter()
         .map(|target| target.content.as_str())

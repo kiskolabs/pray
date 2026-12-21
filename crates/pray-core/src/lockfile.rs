@@ -119,14 +119,17 @@ impl Lockfile {
     }
 
     pub fn equivalent_to(&self, other: &Self) -> bool {
+        if self.generated_by.is_empty() || other.generated_by.is_empty() {
+            return false;
+        }
         let mut other = other.canonicalized();
         other.generated_by.clone_from(&self.generated_by);
-        self == &other
+        self == &other || self.canonicalized() == other
     }
 }
 
-pub fn lockfiles_equivalent(canonical: &Lockfile, other: &Lockfile) -> bool {
-    canonical.equivalent_to(other)
+pub fn lockfiles_equivalent(left: &Lockfile, right: &Lockfile) -> bool {
+    left.equivalent_to(right)
 }
 
 pub fn write_lockfile_if_changed(path: &Path, lockfile: &Lockfile) -> PrayResult<()> {
@@ -157,6 +160,16 @@ pub fn parse_lockfile(text: &str) -> PrayResult<Lockfile> {
         return Err(PrayError::Parse {
             kind: "lockfile",
             message: "generated_by must be nonempty".into(),
+        });
+    }
+    if lockfile
+        .managed_span
+        .iter()
+        .any(|span| span.open_line == 0 || span.close_line <= span.open_line)
+    {
+        return Err(PrayError::Parse {
+            kind: "lockfile",
+            message: "marker lines must start at 1 or later and close after opening".into(),
         });
     }
     if lockfile

@@ -7,7 +7,7 @@ module Pray
     def append_managed_local(builder, managed_spans, local, target, output, symbols)
       return if local.content.empty? && local.optional
 
-      body = Substitute.substitute_pray_symbols(local.content, symbols)
+      body = InputRender.substitute(local.content, symbols, nil, local.manifest_path, output)
       append_managed_span(
         builder,
         managed_spans,
@@ -27,7 +27,7 @@ module Pray
         raise Error.render("package #{package.declaration.name} is missing cached export #{export}")
       end
 
-      body = Substitute.substitute_pray_symbols(body, symbols)
+      body = InputRender.substitute(body, symbols, package.spec, export, output)
       append_managed_span(
         builder,
         managed_spans,

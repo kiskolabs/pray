@@ -1,4 +1,4 @@
-use crate::{lockfile::Lockfile, render, resolve::resolve_project};
+use crate::{lockfile::build_lockfile, render, resolve::resolve_project};
 use std::{cell::Cell, fs, path::Path};
 
 thread_local! {
@@ -55,10 +55,18 @@ end
         fs::write(root.join("package/note"), "old").unwrap();
         let project = resolve_project(&manifest).unwrap();
         render::write_rendered_targets(&project, &[]).unwrap();
-        let previous = Lockfile {
-            provisioned: render::provisioned_lock_records(&project).unwrap(),
-            ..Default::default()
-        };
+        let mut previous = build_lockfile(
+            project.manifest_hash.clone(),
+            None,
+            &root,
+            &project.manifest.sources,
+            &project.manifest.targets,
+            &[],
+            &project.packages,
+            &project.source_revisions,
+            &project.source_host_keys,
+        );
+        previous.provisioned = render::provisioned_lock_records(&project).unwrap();
         let lock = root.join("Prayfile.lock");
         let bytes = previous.serialized().unwrap();
         fs::write(&lock, &bytes).unwrap();

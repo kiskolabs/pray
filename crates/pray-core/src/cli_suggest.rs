@@ -5,6 +5,7 @@ pub const TOP_LEVEL_COMMANDS: &[&str] = &[
     "completion",
     "confess",
     "doctor",
+    "analyze",
     "drift",
     "explain",
     "fmt",

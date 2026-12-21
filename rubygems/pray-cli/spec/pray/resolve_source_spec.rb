@@ -74,7 +74,7 @@ RSpec.describe Pray::ResolveSource do
             spec.name = "amkisko/rules"
             spec.version = "1.0.0"
             spec.files = ["exports/rules.md"]
-            spec.exports = {"rules" => {"path" => "exports/rules.md", "kind" => "fragment"}}
+            spec.exports = {"rules" => {"path" => "exports/rules.md", "type" => "fragment"}}
           end
         PRAYSPEC
       )

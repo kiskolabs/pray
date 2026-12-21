@@ -4,6 +4,15 @@ module Pray
   module Render
     module_function
 
+    def expected_file(project, file)
+      bytes = file.bytes || File.binread(file.source)
+      text = bytes.dup.force_encoding(Encoding::UTF_8)
+      return bytes unless text.valid_encoding?
+
+      package = project.packages.find { |p| p.spec.name == file.package }
+      InputRender.substitute(text, project.manifest, package.spec, file.export, file.path)
+    end
+
     def expected_provisioned_bytes(source, symbols, planned_bytes = nil)
       bytes = planned_bytes || File.binread(source)
       text = bytes.dup.force_encoding(Encoding::UTF_8)
@@ -92,10 +101,9 @@ module Pray
           skill_files,
           [],
           [],
-          package.declaration.name,
+          package,
           skill_name,
-          planned,
-          fork: package.git_fork_changes && package
+          planned
         )
       end
     end
@@ -128,10 +136,9 @@ module Pray
             indexed_files,
             export.only || [],
             export.except || [],
-            package.declaration.name,
+            package,
             export_name,
-            planned,
-            fork: package.git_fork_changes && package
+            planned
           )
         when "file"
           next if package.declaration.file
@@ -156,8 +163,12 @@ module Pray
       File.basename(export_path.delete_suffix("/")).empty? ? export_name : File.basename(export_path.delete_suffix("/"))
     end
 
-    def collect_tree_files(project, source_root, destination_root, relative_files, only, except, package_name, export_name, planned, fork: nil)
-      raise Error.render("folder source directory missing: #{source_root}") unless fork || File.directory?(source_root)
+    def included_leaf?(declaration, relative)
+      (declaration.only.empty? || declaration.only.include?(relative)) && !declaration.except.include?(relative)
+    end
+
+    def collect_tree_files(project, source_root, destination_root, relative_files, only, except, package, export_name, planned)
+      raise Error.render("folder source directory missing: #{source_root}") unless package.git_fork_changes || File.directory?(source_root)
       raise Error.render("no files listed in package manifest for #{source_root}") if relative_files.empty?
 
       relative_root = relative_project_path(project, destination_root)
@@ -166,8 +177,12 @@ module Pray
         next if !only.empty? && !only.include?(relative)
         next if except.include?(relative)
 
+        matched = true
+        declaration = package.declaration
+        next unless included_leaf?(declaration, relative)
+
         source = File.join(source_root, relative)
-        bytes = fork.git_fork_changes.after[source.delete_prefix("#{fork.root}/")] if fork
+        bytes = package.git_fork_changes&.after&.[](source.delete_prefix("#{package.root}/"))
         raise Error.render("provisioned file missing: #{source}") unless bytes || File.file?(source)
 
         destination = Pathname(File.join(relative_root, relative)).cleanpath.to_s
@@ -175,10 +190,9 @@ module Pray
           path: destination,
           source: source,
           bytes: bytes,
-          package: package_name,
+          package: declaration.name,
           export: export_name
         )
-        matched = true
       end
 
       if !matched && only.empty? && except.empty?

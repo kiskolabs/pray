@@ -3,6 +3,7 @@ pub(crate) const WORKFLOW_COMMANDS: &[&str] = &[
     "plan [--remote]                        dry-run of install: dest after patch",
     "apply                                  apply the current plan",
     "verify [--strict]                      dest managed spans versus Prayfile.lock",
+    "analyze [--prayspec FILE]             measure installed text or local exports",
     "drift [--semantic]                     dest versus lock, then dest versus a fresh render",
     "render [--check]                       write dest and Prayfile.lock from current inputs",
     "format|fmt                             rewrite Prayfile to recommended destination DSL",
@@ -103,6 +104,7 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
              Without --strict, orphan-marker warnings print to stderr but exit 0.\n\
              With --strict, any finding fails with exit code 6.",
         ),
+        "analyze" => Some("measure installed text or local exports\n\nUsage: pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv]\n\nUse --frequency for complete rankings. CSV and JSONL select them automatically.\nUse --format counts to omit text, paths and case names from successful reports."),
         "drift" => Some(
             "compare dest versus Prayfile.lock, then dest versus a fresh render\n\n\
              Usage: pray drift [--semantic]\n\n\

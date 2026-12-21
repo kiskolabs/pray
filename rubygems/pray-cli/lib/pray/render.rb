@@ -34,7 +34,7 @@ module Pray
     def render_scoped_compose(project, target, output)
       builder = ContentBuilder.new
       append_header(builder, project, target, output)
-      symbols = project.manifest.symbols || {}
+      symbols = project.manifest
       managed_spans = []
       locals_by_path = project.local_files.to_h { |local| [local.manifest_path, local] }
       packages_by_name = project.packages.to_h { |package| [package.declaration.name, package] }
@@ -72,7 +72,7 @@ module Pray
         builder.append_line("## Additional instructions")
         builder.append_empty_line
       end
-      symbols = project.manifest.symbols || {}
+      symbols = project.manifest
       managed_spans = []
       unbound_locals.each do |local|
         next if local.content.empty? && local.optional

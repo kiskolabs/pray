@@ -10,6 +10,8 @@
 
 ## Summary
 
+RFC 0127 defines optional types and inputs and requires an exact inputs list on every contracted export.
+
 A package is a static text tree with a `*.prayspec`, named exports, optional provisioned folders, a `*.praypkg` archive, and a normalized tree hash. Parse is declaration-only.
 
 ## Motivation
@@ -149,7 +151,7 @@ Allowed methods:
 ```text
 name= version= summary= description= authors= maintainers= license=
 homepage= source_code_uri= changelog_uri= prayfile_version= files=
-exports= skills= templates= adapters= targets= metadata=
+exports= types= inputs= skills= templates= adapters= targets= metadata=
 add_dependency add_optional_dependency upstream
 ```
 `upstream` is provenance for a path fork (RFC 0114). It is not `add_dependency`.

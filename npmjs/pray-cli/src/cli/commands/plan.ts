@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { localSummaryLines } from "pray-core/apply-report.js";
 import { PrayError } from "pray-core/errors.js";
+import { inputPlan } from "pray-core/input-plan.js";
 import { buildLockfile, readLockfile } from "pray-core/lockfile/index.js";
 import {
   provisionedDestinationStatus,
@@ -46,6 +47,8 @@ export async function runPlanCommand(argumentsList: string[]): Promise<void> {
   });
   const destinations = provisionedDestinationStatuses(project, previous);
   process.stdout.write("Plan\n");
+  for (const line of inputPlan(project, rendered))
+    process.stdout.write(line + "\n");
   for (const line of localSummaryLines(previous, project)) {
     process.stdout.write(`${line}\n`);
   }

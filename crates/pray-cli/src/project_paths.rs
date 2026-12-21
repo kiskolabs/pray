@@ -95,6 +95,7 @@ pub(crate) fn run_project_command<T>(
         | Command::Render { check: true }
         | Command::Update { dry_run: true, .. }
         | Command::Verify { .. }
+        | Command::Analyze(_)
         | Command::Drift { .. } => {
             pray_core::transaction::check(&invocation::project_root(), || execute(command))
         }

@@ -160,7 +160,8 @@ fn apply_one_path_upstream(
             )));
         }
     };
-    let clean = is_clean_replica(&old_content, &local_content);
+    let clean = is_clean_replica(&old_content, &local_content)
+        && same_inputs(&package.spec, &old_package.spec);
     write_content_files(&package.root, &old_content, &merged.files)?;
     rewrite_fork_spec(
         &package.root,
@@ -175,6 +176,21 @@ fn apply_one_path_upstream(
             .insert(package.declaration.name.clone(), merged.line_merged);
     }
     Ok(true)
+}
+
+fn same_inputs(
+    local: &crate::package_spec::PackageSpec,
+    base: &crate::package_spec::PackageSpec,
+) -> bool {
+    local.types == base.types
+        && local.inputs == base.inputs
+        && (local.inputs.is_none() && local.types.is_none()
+            || local.exports.len() == base.exports.len()
+                && local.exports.iter().all(|(name, export)| {
+                    base.exports
+                        .get(name)
+                        .is_some_and(|e| e.inputs == export.inputs)
+                }))
 }
 
 fn materialize_empty_path_fork(

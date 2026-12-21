@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { PrayError } from "../errors.js";
 import type { Lockfile } from "../lockfile/types.js";
 import type { ResolvedProject } from "../resolve/types.js";
+import { provisionedDestinationStatuses } from "./dest.js";
 import { readRegularBytes } from "./destination-io.js";
 import { layoutRenderedTargets } from "./project.js";
 import type { RenderedTarget } from "./types.js";
@@ -11,6 +12,13 @@ export function ensureRenderedTargetsCurrent(
   rendered: RenderedTarget[],
   previousLockfile?: Lockfile,
 ): void {
+  for (const [file, status] of provisionedDestinationStatuses(
+    project,
+    previousLockfile,
+  )) {
+    if (status !== "unchanged")
+      throw PrayError.render(file.path + " is missing or stale");
+  }
   for (const target of layoutRenderedTargets(
     project,
     rendered,

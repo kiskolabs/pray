@@ -18,12 +18,20 @@ module Pray
         "packages" => manifest.packages.map { |package| package_fields(package) },
         "local" => manifest.local.map { |entry| local_fields(entry) }
       }
-      fields["symbols"] = manifest.symbols.sort.to_h unless manifest.symbols.empty?
       unless (manifest.publish_remotes || []).empty?
         fields["publish_remotes"] = manifest.publish_remotes.map { |remote| publish_remote_fields(remote) }
       end
+      fields["symbols"] = manifest.symbols.sort.to_h unless manifest.symbols.empty?
+      fields["symbols_policy"] = manifest.symbols_policy if manifest.symbols_policy
+      %w[prayer_binds export_binds local_binds].each do |field|
+        fields[field] = sorted(manifest[field]) unless manifest[field].empty?
+      end
       fields["render"] = render_fields(manifest.render)
       fields
+    end
+
+    def sorted(value)
+      value.is_a?(Hash) ? value.sort.to_h.transform_values { |item| sorted(item) } : value
     end
 
     def publish_remote_fields(remote)
@@ -86,6 +94,8 @@ module Pray
         "tarball" => package.tarball,
         "oci" => package.oci
       }
+      fields["only"] = package.only unless package.only.empty?
+      fields["except"] = package.except unless package.except.empty?
       fields["file"] = package.file if package.file
       fields["roles"] = package.roles unless package.roles.nil? || package.roles.empty?
       fields["bound"] = true if package.bound

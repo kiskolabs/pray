@@ -3,6 +3,7 @@ const WORKFLOW_COMMANDS = [
   "plan [--remote]                        dry-run of install: dest after patch",
   "apply                                  apply the current plan",
   "verify [--strict]                      dest managed spans versus Prayfile.lock",
+  "analyze [--prayspec FILE]             measure installed text or local exports",
   "drift [--semantic]                     dest versus lock, then dest versus a fresh render",
   "render [--check]                       write dest and Prayfile.lock from current inputs",
   "format|fmt                             rewrite Prayfile to recommended destination DSL",
@@ -77,6 +78,8 @@ const COMMAND_HELP: Record<string, string> = {
     "Use pray drift to compare dest with a fresh render. Use pray plan to preview a write.\n\n" +
     "Without --strict, orphan-marker warnings print to stderr but exit 0.\n" +
     "With --strict, any finding fails with exit code 6.",
+  analyze:
+    "measure installed text or local exports\n\nUsage: pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv]\n\nUse --frequency for complete rankings. CSV and JSONL select them automatically.\nUse --format counts to omit text, paths and case names from successful reports.",
   drift:
     "compare dest versus Prayfile.lock, then dest versus a fresh render\n\n" +
     "Usage: pray drift [--semantic]\n\n" +

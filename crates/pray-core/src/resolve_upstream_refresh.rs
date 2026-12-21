@@ -24,6 +24,7 @@ pub(in crate::resolve) fn plan_refresh(
     } else {
         verified_content(selected, pin)?
     };
+    let mut same_contract = true;
     let base = match old {
         Some(locked) if locked.version == pin.version => {
             ensure_locked_upstream_matches(locked, pin)?;
@@ -35,6 +36,7 @@ pub(in crate::resolve) fn plan_refresh(
                 &format!("= {}", locked.version),
                 locked.source.as_deref(),
             )?;
+            same_contract = same_inputs(spec, &package.spec);
             verified_content(&package, locked)?
         }
         None => Files::new(),
@@ -64,7 +66,7 @@ pub(in crate::resolve) fn plan_refresh(
         *spec = fork_spec_after_refresh(
             spec,
             &selected.spec,
-            is_clean_replica(&base, &local),
+            same_contract && is_clean_replica(&base, &local),
             &merged.files.keys().cloned().collect::<Vec<_>>(),
         );
         spec.validate_relative_paths()?;

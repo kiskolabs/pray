@@ -47,6 +47,10 @@ export function formatPackageDeclaration(
   if (packageEntry.targets.length > 0) {
     parts.push(`targets: [${formatStringKeywordList(packageEntry.targets)}]`);
   }
+  for (const key of ["only", "except"] as const) {
+    if (packageEntry[key])
+      parts.push(key + ": " + JSON.stringify(packageEntry[key]));
+  }
   if (packageEntry.features.length > 0) {
     parts.push(`features: [${formatStringKeywordList(packageEntry.features)}]`);
   }

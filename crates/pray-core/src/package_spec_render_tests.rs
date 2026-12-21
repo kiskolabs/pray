@@ -18,6 +18,8 @@ fn complete_spec() -> PackageSpec {
         changelog_uri: Some("https://pray-package.c93d427e/changelog".to_string()),
         prayfile_version: Some("1".to_string()),
         files: vec!["a.md".to_string()],
+        inputs: Some(BTreeMap::new()),
+        types: Some(BTreeMap::new()),
         exports: BTreeMap::from([(
             "a".to_string(),
             PackageExport {
@@ -26,6 +28,7 @@ fn complete_spec() -> PackageSpec {
                 summary: Some("A".to_string()),
                 only: vec!["tool_a".to_string()],
                 except: vec!["tool_b".to_string()],
+                inputs: Some(vec![]),
                 default_path: Some("A.md".to_string()),
             },
         )]),

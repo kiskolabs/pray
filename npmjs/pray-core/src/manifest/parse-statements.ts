@@ -1,4 +1,3 @@
-import { normalizeVersionConstraint } from "../constraint.js";
 import type { SourceKind } from "../domain/types.js";
 import { PrayError } from "../errors.js";
 import {
@@ -16,21 +15,15 @@ import {
   stringFromValue,
 } from "../literal/call-parser.js";
 import { parseLiteral } from "../literal/parser.js";
-import {
-  literalAsBool,
-  literalAsInteger,
-  literalAsString,
-} from "../literal/types.js";
+import { literalAsBool, literalAsInteger } from "../literal/types.js";
 import {
   DEPRECATED_OUTPUT,
   DEPRECATED_SKILLS,
   noteDeprecatedKeyword,
 } from "./deprecation.js";
 import type {
-  ExportRole,
   Manifest,
   ManifestLocal,
-  ManifestPackage,
   ManifestSource,
   ManifestTarget,
 } from "./types.js";
@@ -188,86 +181,7 @@ export function parseGroupHeader(rest: string): {
   };
 }
 
-export function parsePackageDecl(rest: string): ManifestPackage {
-  const { values, keywords } = parseCall(rest);
-  if (values.length === 0) {
-    throw PrayError.parse(PARSE_CONTEXT, "agent missing name");
-  }
-  const name = requirePositionalString(values, 0, PARSE_CONTEXT);
-  const constraint = values[1]
-    ? normalizeVersionConstraint(stringFromValue(values[1], PARSE_CONTEXT))
-    : "*";
-  const exports = keywordArray(keywords, "exports");
-  if (keywords.has("export")) {
-    const single = literalAsString(
-      keywordValue(keywords, "export", PARSE_CONTEXT),
-    );
-    if (single && !exports.includes(single)) {
-      exports.push(single);
-    }
-  }
-  const file = keywords.has("file")
-    ? literalAsString(keywordValue(keywords, "file", PARSE_CONTEXT))
-    : undefined;
-  const roles: ExportRole[] = file ? ["file"] : [];
-  return {
-    name,
-    constraint,
-    source: keywords.has("source")
-      ? stringFromValue(
-          keywordValue(keywords, "source", PARSE_CONTEXT),
-          PARSE_CONTEXT,
-        )
-      : undefined,
-    exports,
-    targets: keywordArray(keywords, "targets"),
-    features: keywordArray(keywords, "features"),
-    groups: [],
-    optional: keywords.has("optional")
-      ? (literalAsBool(keywordValue(keywords, "optional", PARSE_CONTEXT)) ??
-        false)
-      : false,
-    path: keywords.has("path")
-      ? stringFromValue(
-          keywordValue(keywords, "path", PARSE_CONTEXT),
-          PARSE_CONTEXT,
-        )
-      : undefined,
-    git: keywords.has("git")
-      ? stringFromValue(
-          keywordValue(keywords, "git", PARSE_CONTEXT),
-          PARSE_CONTEXT,
-        )
-      : undefined,
-    tag: keywords.has("tag")
-      ? stringFromValue(
-          keywordValue(keywords, "tag", PARSE_CONTEXT),
-          PARSE_CONTEXT,
-        )
-      : undefined,
-    rev: keywords.has("rev")
-      ? stringFromValue(
-          keywordValue(keywords, "rev", PARSE_CONTEXT),
-          PARSE_CONTEXT,
-        )
-      : undefined,
-    tarball: keywords.has("tarball")
-      ? stringFromValue(
-          keywordValue(keywords, "tarball", PARSE_CONTEXT),
-          PARSE_CONTEXT,
-        )
-      : undefined,
-    oci: keywords.has("oci")
-      ? stringFromValue(
-          keywordValue(keywords, "oci", PARSE_CONTEXT),
-          PARSE_CONTEXT,
-        )
-      : undefined,
-    file,
-    roles,
-    bound: false,
-  };
-}
+export { parsePackageDecl } from "./parse-package.js";
 
 export function parseLocalDecl(rest: string): ManifestLocal {
   const { values, keywords } = parseCall(rest);

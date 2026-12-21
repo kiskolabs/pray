@@ -10,6 +10,8 @@
 
 ## Summary
 
+Clean replica refresh copies RFC 0127 types, inputs and export input lists together. Preserve the local contract on a dirty fork.
+
 A path fork with `spec.upstream` copies upstream content files into the path tree on first install or update when that tree has no content yet. Later `pray update` still merges as RFC 0114. Extra local overlay files stay. `pray outdated` lists fork files that differ from the locked upstream.
 
 ## Motivation

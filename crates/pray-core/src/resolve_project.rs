@@ -18,14 +18,10 @@ pub fn resolve_manifest_in_context(
 ) -> PrayResult<ResolvedProject> {
     let user_config = crate::config::load_user_config()?;
     let lockfile_path = project_root.join("Prayfile.lock");
-    let lockfile_hints = if lockfile_path.is_file() {
-        match crate::lockfile::read_lockfile(&lockfile_path) {
-            Ok(lockfile) => Some(lockfile),
-            Err(error @ PrayError::Integrity(_)) => return Err(error),
-            Err(_) => None,
-        }
-    } else {
-        None
+    let lockfile_hints = match crate::lockfile::read_lockfile(&lockfile_path) {
+        Ok(lockfile) => Some(lockfile),
+        Err(PrayError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
     };
     crate::environment::validate_environment(&manifest, options.environment.as_deref())?;
     let manifest_hash = manifest.manifest_hash()?;
@@ -105,6 +101,9 @@ pub fn resolve_manifest_in_context(
         }
     };
 
+    if let Some(error) = outcome.contract_error {
+        return Err(error);
+    }
     if !outcome.errors.is_empty() {
         let message = outcome.errors.join("\n");
         return Err(if outcome.saw_network_error {

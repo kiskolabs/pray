@@ -6,7 +6,7 @@ import { findPrayspecFile } from "../package-spec/discovery.js";
 import { renderPackageSpec } from "../package-spec/render.js";
 import { writeProjectFile } from "../transaction/index.js";
 import type { ResolveOptions } from "./context.js";
-import { forkSpecAfterRefresh } from "./fork-refresh.js";
+import { forkSpecAfterRefresh, sameInputs } from "./fork-refresh.js";
 import { HostSourceSet } from "./host-sources.js";
 import { resolvePackage } from "./project.js";
 import { sourceMap } from "./source-map.js";
@@ -159,7 +159,8 @@ async function applyOnePathUpstream(
   writeRefreshedSpec(
     packageEntry,
     newPackage,
-    isCleanReplica(oldContent, localContent),
+    isCleanReplica(oldContent, localContent) &&
+      sameInputs(packageEntry.spec, oldPackage.spec),
     [...merged.keys()],
   );
   if (lineMerged?.length)

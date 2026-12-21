@@ -135,6 +135,11 @@ async function resolvePass(
         }
       }
     } catch (error) {
+      if (
+        error instanceof PrayError &&
+        (error.kind === "parse" || error.kind === "render")
+      )
+        throw error;
       const message = `${name}: ${error instanceof Error ? error.message : String(error)}`;
       if (error instanceof NoRegistryVersion) {
         unavailable.push(name);

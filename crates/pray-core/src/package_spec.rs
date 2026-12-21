@@ -35,6 +35,10 @@ pub struct PackageSpec {
     pub changelog_uri: Option<String>,
     pub prayfile_version: Option<String>,
     pub files: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub types: Option<crate::manifest::Binds>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inputs: Option<crate::manifest::Binds>,
     pub exports: BTreeMap<String, PackageExport>,
     pub skills: BTreeMap<String, PackageSkill>,
     pub templates: BTreeMap<String, PackageTemplate>,
@@ -61,6 +65,8 @@ pub struct PackageExport {
     pub except: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inputs: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -105,6 +111,7 @@ impl<'a> BlockParser<'a> {
             if statement == "end" {
                 let package = spec.into_canonicalized();
                 package.validate_relative_paths()?;
+                crate::inputs::validate(&package)?;
                 crate::package_relation::validate(&package.related)?;
                 return Ok(package);
             }
@@ -182,6 +189,12 @@ impl<'a> BlockParser<'a> {
             "files" => spec.files = array_of_strings(value)?,
             "targets" => spec.targets = array_of_strings(value)?,
             "related" => spec.related = array_of_strings(value)?,
+            "types" if spec.types.is_none() => {
+                spec.types = Some(crate::inputs::definitions(value)?)
+            }
+            "inputs" if spec.inputs.is_none() => {
+                spec.inputs = Some(crate::inputs::definitions(value)?)
+            }
             "exports" => spec.exports = parse_exports(value)?,
             "skills" => spec.skills = parse_skills(value)?,
             "templates" => spec.templates = parse_templates(value)?,

@@ -22,6 +22,39 @@ pray plan
 pray apply
 pray verify
 .fi
+.SH PRAYER INPUTS
+Use a project block to supply shared strings for ((pray:key)) placeholders.
+.nf
+pray do
+  contact "support@demo.7c3e9a1b"
+end
+.fi
+.PP
+Publishers may declare spec.types and spec.inputs in a prayspec.
+Each contracted export lists its exact inputs.
+A nested export block overrides its prayer block, then the project block,
+then the publisher default. A local compose entry can override project strings.
+Use quoted strings, true or false, integers and flat arrays.
+Use ((literal:pray:key)) to emit a placeholder unchanged.
+.PP
+The symbols policy accepts :legacy (default), :declared and :strict.
+Strict rejects unknown keys and placeholders without a publisher contract.
+Every policy checks declared inputs. Plan shows the winning scope.
+Malformed declarations exit 2, missing or invalid values exit 5,
+and verification findings exit 6.
+.SH TEXT ANALYSIS
+.nf
+pray analyze [\-\-json | \-\-format json|text] [\-\-config FILE]
+pray analyze \-\-prayspec FILE [\-\-config FILE]
+.fi
+.PP
+Measure the current locked destinations, including local edits.
+For a local prayspec, measure the literal exports or specify named input
+cases in a JSON configuration. Paths are relative to the project root.
+The default JSON report includes words and phrases.
+Set "redact" to true to omit ranked terms.
+Filenames and case names remain visible.
+Use text format for counts only.
 .SH OPTIONS
 .TP
 .BI \-\-path " PATH"

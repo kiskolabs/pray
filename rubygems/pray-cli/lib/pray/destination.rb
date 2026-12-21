@@ -70,6 +70,13 @@ module Pray
         raise Error.manifest("package #{package.name} declared with conflicting sources")
       end
 
+      %i[only except].each do |filter|
+        if existing[filter].empty?
+          existing[filter] = package[filter]
+        elsif !package[filter].empty? && existing[filter] != package[filter]
+          raise Error.manifest("conflicting folder filters for #{package.name}")
+        end
+      end
       package.exports.each do |export|
         existing.exports << export unless existing.exports.include?(export)
       end

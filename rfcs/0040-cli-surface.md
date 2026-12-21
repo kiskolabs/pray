@@ -32,7 +32,7 @@ The former snapshot command list omitted unlock, upgrade, login, token, search, 
 
 ### 50. CLI command set
 
-Primary: `init`, `add`, `install`, `update`, `plan`, `apply`, `render`, `format`/`fmt`, `verify`, `drift`, `package`, `publish`, `yank`, `confess`, `serve`, `vendor`, `clean`.
+Primary: `init`, `add`, `install`, `update`, `plan`, `apply`, `render`, `format`/`fmt`, `verify`, `drift`, `analyze`, `package`, `publish`, `yank`, `confess`, `serve`, `vendor`, `clean`.
 
 Also useful: `remove`, `unlock`, `tree`, `list`, `outdated`, `explain`, `manifest`, `search`, `login`, `token`, `trust`, `sync`, `upgrade`, `completion`, `version`, `prayer init`, `repo init`.
 
@@ -49,6 +49,7 @@ Also useful: `remove`, `unlock`, `tree`, `list`, `outdated`, `explain`, `manifes
 - render: regenerate or check targets; does not replace apply for lock refresh unless documented
 - format / fmt: rewrite Prayfile to `compose` / `tree` / `pray ..., file:`; normalize markers in lock targets
 - verify: read-only managed-span, integrity, cache, signature checks
+- `analyze` measures installed text or local exports under named input cases (RFC 0128)
 - drift: custom implementation, removed prayers, position/renderer drift, orphan markers
 - package / publish: build `.praypkg`; sign and upload. `publish` uses Prayfile remotes when dest flags are omitted (RFC 0118). `--to NAME` selects a remote. `--dry-run` prints dests and writes nothing. Path-owned packages only.
 - confess: signed acceptance/rejection feedback

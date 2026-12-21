@@ -99,6 +99,7 @@ module Pray
       preview = Plan.build_materialization_preview(
         project, rendered, lockfile, lockfile_path, previous_lockfile
       )
+      InputRender.plan(project, rendered).each { |line| puts line }
       Plan.print_materialization_report(preview, :plan)
     end
 

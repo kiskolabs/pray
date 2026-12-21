@@ -70,6 +70,19 @@ pub(crate) fn upsert_package_at(
                 package.name
             )));
         }
+        for (current, added) in [
+            (&mut existing.only, package.only),
+            (&mut existing.except, package.except),
+        ] {
+            if current.is_empty() {
+                *current = added;
+            } else if !added.is_empty() && *current != added {
+                return Err(PrayError::Manifest(format!(
+                    "conflicting folder filters for {}",
+                    package.name
+                )));
+            }
+        }
         for export in package.exports {
             if !existing.exports.contains(&export) {
                 existing.exports.push(export);

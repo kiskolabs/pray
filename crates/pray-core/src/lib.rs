@@ -1,3 +1,4 @@
+pub mod analysis;
 pub mod auth;
 #[cfg(feature = "auth")]
 mod auth_store;
@@ -25,6 +26,9 @@ mod git_upstream_cache;
 mod git_upstream_command;
 mod git_upstream_tree;
 pub mod hashing;
+mod input_pattern;
+mod input_render;
+mod inputs;
 pub mod literal;
 pub mod local_prayer;
 pub mod lockfile;

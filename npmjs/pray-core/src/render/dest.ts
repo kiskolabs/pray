@@ -22,7 +22,7 @@ import {
 } from "./destination-io.js";
 import { ensureSafeDestinationAncestors } from "./path-guard.js";
 import {
-  expectedProvisionedBytes,
+  expectedFile,
   type PlannedProvisionedFile,
   plannedProvisionedFiles,
 } from "./provisioned.js";
@@ -31,11 +31,7 @@ export function provisionedLockRecords(
   project: ResolvedProject,
 ): ProvisionedFileRecord[] {
   return plannedProvisionedFiles(project).map((file) => {
-    const expected = expectedProvisionedBytes(
-      file.source,
-      project.manifest.symbols ?? {},
-      file.bytes,
-    );
+    const expected = expectedFile(project, file);
     return {
       path: file.path.replaceAll("\\", "/"),
       content_hash: sha256Prefixed(expected),
@@ -79,11 +75,7 @@ export function provisionedDestinationStatus(
 ): ProvisionedDestinationStatus {
   validateDestinationPath(file.path);
   ensureSafeDestinationAncestors(project.projectRoot, file.path, file.path);
-  const expected = expectedProvisionedBytes(
-    file.source,
-    project.manifest.symbols ?? {},
-    file.bytes,
-  );
+  const expected = expectedFile(project, file);
   return classifyDestination(
     resolve(project.projectRoot, file.path),
     file.path,
@@ -145,11 +137,7 @@ function writeLeaf(
   validateDestinationPath(file.path);
   ensureSafeDestinationAncestors(project.projectRoot, file.path, file.path);
   const destination = resolve(project.projectRoot, file.path);
-  const expected = expectedProvisionedBytes(
-    file.source,
-    project.manifest.symbols ?? {},
-    file.bytes,
-  );
+  const expected = expectedFile(project, file);
   const record = previous.get(file.path.replaceAll("\\", "/"));
   const status = classifyDestination(destination, file.path, expected, record);
   if (status === "write") {

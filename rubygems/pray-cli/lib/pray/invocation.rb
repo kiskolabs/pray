@@ -8,7 +8,7 @@ module Pray
 
     def initialize(arguments)
       options, remaining = parse_global_options(arguments)
-      self.context = ProjectContext.from_options(options)
+      self.context = ProjectContext.from_options(options, preserve_manifest_path: remaining.first == "analyze")
       remaining
     end
 
@@ -105,7 +105,7 @@ module Pray
 
     def top_level_command?(token)
       %w[
-        manifest init prayer repo install add remove update unlock render plan apply verify drift
+        manifest analyze init prayer repo install add remove update unlock render plan apply verify drift
         format fmt package publish login serve confess list outdated explain vendor clean tree sync trust upstream
         version -V --version -h --help help
       ].include?(token)

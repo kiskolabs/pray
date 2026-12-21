@@ -10,6 +10,8 @@
 
 ## Summary
 
+Include RFC 0127 scoped binds, typed symbols and policy in the canonical manifest hash.
+
 Declared packages become Prayfile.lock through version constraints, source kinds, hash verification, install flags, update, and remove. Resolution is the supply-chain boundary.
 
 ## Motivation

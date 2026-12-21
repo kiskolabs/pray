@@ -1,4 +1,5 @@
 import { PrayError } from "../errors.js";
+import { type Definitions, data, validateInputs } from "../inputs.js";
 import { stringFromLiteral } from "../literal/call-parser.js";
 import { prepareParserLines } from "../literal/lines.js";
 import { parseLiteralMap } from "../literal/parser.js";
@@ -66,6 +67,7 @@ class BlockParser {
       if (statement === "end") {
         const packageSpec = canonicalPackageSpec(spec);
         validateRelativePaths(packageSpec);
+        validateInputs(packageSpec);
         return packageSpec;
       }
       this.applyStatement(spec, statement);
@@ -172,6 +174,15 @@ class BlockParser {
         return;
       case "related":
         spec.related = arrayOfStrings(value);
+        return;
+      case "types":
+      case "inputs":
+        if (spec[field])
+          throw PrayError.parse("prayspec", "duplicate " + field);
+        spec[field] = data({
+          kind: "map",
+          value: parseLiteralMap(value),
+        }) as Definitions;
         return;
       case "exports":
         spec.exports = parseExports(value);

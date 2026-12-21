@@ -183,6 +183,41 @@ For this project, the prayer analogy includes language used for orientation: ask
 
 The technical purpose is to make the selected language, its form, and its provenance auditable. The intended influence includes judgment, refusal, style, formatting, and action.
 
+## Passing values to prayers
+
+A UTF-8 export can use `((pray:contact))`. Declare shared strings in a project block. A prayer with an input contract can override a project value, and each export can override the prayer value.
+
+```manifest
+symbols policy: :declared
+pray do
+  contact "support@demo.7c3e9a1b"
+end
+pray "sample/security", path: "packages/security", file: "SECURITY.md" do
+  public_report false
+  export "notice" do
+    contact "security@demo.7c3e9a1b"
+  end
+end
+```
+
+The publisher declares the arguments in the prayspec. For this example the source must use both placeholders.
+
+```manifest
+spec.inputs = {
+  "contact" => { type: "Email", required: true },
+  "public_report" => { type: "Boolean", default: true }
+}
+spec.exports = {
+  "notice" => { type: "file", path: "notice.md", inputs: ["contact", "public_report"] }
+}
+```
+
+Omit the type for a string. Use `spec.types` for enums, lists or constrained scalars. A default applies only when no binding wins. Every used placeholder needs a value, including optional ones. Run `pray plan` to review which keys use defaults. Keep secrets out of bindings and public defaults.
+
+Older packages use project strings under both `:legacy` (the default) and `:declared`. A local file inside compose may use its own `pray "./notes.md" do` block to override project strings. Only the destination copy changes. Use `:strict` to reject uncontracted placeholders and unknown keys. All policies enforce declared schemas. Write `((literal:pray:contact))` for a literal token.
+
+Malformed declarations exit 2. A missing value, type mismatch or invalid default exits 5. Verification findings exit 6. See [RFC 0127](rfcs/0127-prayer-input-contract.md) and the [working example](fixtures/render/inputs/Prayfile).
+
 ## Does Prayfile execute package code?
 
 No.
@@ -514,7 +549,7 @@ Prayfile separates detection from materialization.
 
 ### Adopt an existing instruction file
 
-These safeguards and the JSON preview below are checkout features. The published 1.29.0 CLIs predate them. Check the installed CLI with `pray help update`. Keep an independent backup before the first install with any version.
+These safeguards and the JSON preview below require pray 1.30.0 or later. Check the installed CLI with `pray help update`. Keep an independent backup before the first install with any version.
 
 For an existing `AGENTS.md`, save the original outside the project. Move the text you want to maintain into a new local file such as `.agents/project.md`. Reference it with `pray ".agents/project.md"` inside `compose "AGENTS.md" do`. Keep the destination absent until you have reviewed `pray plan`. Run `pray install`, compare the result with your backup and run `pray verify --strict`. Commit the recipe, local file and lock together.
 
@@ -596,6 +631,25 @@ pray install --frozen
 pray verify --strict
 git diff
 ```
+
+### `pray analyze`
+
+Measure installed context with `pray analyze --format text`. Use `pray analyze --json` for per-file and combined word counts, sentence lengths, repeated phrases, duplicate locations, lexical diversity and distinctive terms. JSON includes text by default. Set `"redact": true` in the analysis configuration to hide term lists.
+
+Use `pray analyze --frequency` for complete word, sentence and phrase rankings. Export directly with `pray analyze --format csv` or `pray analyze --format jsonl`. [Frequency settings](docs/text-analysis.md#export-frequency-tables) select multiple phrase lengths, occurrence bounds, original spellings and source locations. Keep these files private.
+
+From a source checkout, pipe JSONL into the [local context map](docs/context-map.md) to compare skill combinations, inspect possible instruction conflicts and review measured task outcomes.
+
+Use `pray analyze --format counts` to omit text, paths and case names from successful output. Keep diagnostics private. To review long repetitions locally, try `pray analyze --config testdata/shared/analysis/review.json` in this checkout. Matching text alone does not establish that a rule can be removed.
+
+Publishers can compare [input cases](testdata/shared/analysis/cases.json) without installing a package.
+
+```sh
+pray analyze --prayspec fixtures/render/inputs/packages/base/base.prayspec \
+  --config testdata/shared/analysis/cases.json --format text
+```
+
+See the [analysis guide](docs/text-analysis.md) for all settings, limitations and examples, and [RFC 0128](rfcs/0128-text-analysis.md) for the report contract.
 
 ### Offline destination reports for maintainers
 

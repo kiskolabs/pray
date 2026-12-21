@@ -11,6 +11,7 @@ pub(crate) struct ResolveAllOutcome {
     pub packages: Vec<ResolvedPackage>,
     pub errors: Vec<String>,
     pub saw_network_error: bool,
+    pub contract_error: Option<PrayError>,
     unavailable: Vec<String>,
 }
 
@@ -129,6 +130,7 @@ impl ResolveQueue {
         let mut attempted = HashSet::new();
         let mut errors = Vec::new();
         let mut saw_network_error = false;
+        let mut contract_error = None;
         let mut unavailable = Vec::new();
         let rebuilding = !order.is_empty();
         while let Some(name) = order.pop_front().or_else(|| self.order.pop_front()) {
@@ -170,6 +172,11 @@ impl ResolveQueue {
                 }
                 Err(error) => {
                     let message = format!("{name}: {error}");
+                    if matches!(error, PrayError::Render(_) | PrayError::Parse { .. }) {
+                        errors.push(message);
+                        contract_error = Some(error);
+                        break;
+                    }
                     if no_candidate(&error, declaration) {
                         search
                             .misses
@@ -187,6 +194,7 @@ impl ResolveQueue {
             packages: order_packages(manifest_packages, resolved_by_name),
             errors,
             saw_network_error,
+            contract_error,
             unavailable,
         }
     }

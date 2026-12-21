@@ -18,7 +18,7 @@ module Pray
       paths = content_paths(spec.files)
       adopt = !locked && !paths.empty?
       incoming = adopt ? {} : verified_files(selected, pin)
-      base = base_files(locked, pin, incoming) { |old| yield(old) }
+      base, same_contract = base_files(spec, locked, pin, incoming) { |old| yield(old) }
       local = GitFork.local_files(root, paths | base.keys | incoming.keys)
       lines = []
       merged, conflicts = merge_file_trees(base, incoming, local, line_merged: lines)
@@ -29,7 +29,7 @@ module Pray
       end
       rewrite = !adopt && (locked&.version != pin.version || paths.empty?)
       if rewrite
-        spec = refreshed_spec(spec, selected, base, local, merged)
+        spec = refreshed_spec(spec, selected, same_contract && clean_replica?(base, local), merged)
       end
       next_spec = if rewrite || options.upstream_constraints.key?(spec.name)
         PackageSpecRender.render_package_spec(spec).b
@@ -40,20 +40,21 @@ module Pray
       [spec, GitFork::Result.new(nil, merged, changes)]
     end
 
-    def refreshed_spec(spec, selected, base, local, merged)
-      updated = PackageSpecRender.fork_spec_after_refresh(spec, selected.spec, clean_replica?(base, local), merged.keys.sort)
+    def refreshed_spec(spec, selected, clean, merged)
+      updated = PackageSpecRender.fork_spec_after_refresh(spec, selected.spec, clean, merged.keys.sort)
       updated.validate_relative_paths!
       updated
     end
 
-    def base_files(locked, pin, incoming)
+    def base_files(spec, locked, pin, incoming)
       if locked && locked.version == pin.version
         ensure_locked_match!(locked, pin)
-        incoming
+        [incoming, true]
       elsif locked
-        verified_files(yield(locked), locked)
+        previous = yield(locked)
+        [verified_files(previous, locked), PackageSpecRender.same_inputs?(spec, previous.spec)]
       else
-        {}
+        [{}, true]
       end
     end
 

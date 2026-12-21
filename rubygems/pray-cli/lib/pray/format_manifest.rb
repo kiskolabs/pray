@@ -49,7 +49,7 @@ module Pray
       else
         deep_clone_manifest(manifest)
       end
-      omit_context_resolved_exports(recommended)
+      omit_context_resolved_exports(recommended, hints)
       omit_default_sources(recommended)
       recommended
     end
@@ -80,7 +80,8 @@ module Pray
         packages: manifest.packages.map { |package| clone_package(package) },
         local: manifest.local.map { |local| local.dup },
         publish_remotes: (manifest.publish_remotes || []).map(&:dup),
-        symbols: manifest.symbols.dup,
+        symbols: manifest.symbols.dup, symbols_policy: manifest.symbols_policy,
+        prayer_binds: manifest.prayer_binds, export_binds: manifest.export_binds, local_binds: manifest.local_binds,
         render: manifest.render.dup
       )
 
@@ -160,8 +161,10 @@ module Pray
       end
     end
 
-    def omit_context_resolved_exports(manifest)
+    def omit_context_resolved_exports(manifest, hints)
       manifest.packages.each do |package|
+        next unless Array(hints[package.name]&.exports).empty?
+
         package.exports.clear if package.bound && package.exports.length <= 1
       end
     end
@@ -224,19 +227,10 @@ module Pray
     end
 
     def ambiguous_exports_for_roles(selected_exports, exports, roles)
-      ambiguous = []
-      roles.each do |role|
-        matching = selected_exports.select do |export_name|
-          export = exports[export_name]
-          export && Destination.export_kind_matches_role?(export.kind, role)
-        end
-        next unless matching.length > 1
-
-        matching.each do |export_name|
-          ambiguous << export_name unless ambiguous.include?(export_name)
-        end
+      ambiguous = roles.any? do |role|
+        exports.values.count { |export| Destination.export_kind_matches_role?(export.kind, role) } > 1
       end
-      ambiguous
+      ambiguous ? selected_exports.dup : []
     end
 
     def deep_clone_manifest(manifest)

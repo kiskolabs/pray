@@ -48,6 +48,7 @@ impl PackageSpec {
     pub fn tree_hash_for_root(&self, root: &std::path::Path) -> PrayResult<String> {
         self.validate_relative_paths()?;
         let file_bytes = crate::resolve_exports::load_package_file_bytes(root, self)?;
+        crate::input_render::scan(self, &file_bytes)?;
         Self::tree_hash_from_file_bytes(&file_bytes)
     }
 

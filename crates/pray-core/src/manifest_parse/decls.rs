@@ -161,7 +161,23 @@ pub(super) fn package_from_call(
     if file.is_some() {
         roles.push(ExportRole::File);
     }
+    let filter = |key| -> PrayResult<Vec<String>> {
+        let paths = keyword_array(&keywords, key);
+        if let Some(value) = keywords.get(key) {
+            if paths.is_empty()
+                || paths.iter().any(String::is_empty)
+                || value.as_array().is_none_or(|a| a.len() != paths.len())
+            {
+                return Err(super::binds::invalid(format!(
+                    "{key} requires a nonempty array of paths"
+                )));
+            }
+        }
+        Ok(paths)
+    };
     Ok(ManifestPackage {
+        only: filter("only")?,
+        except: filter("except")?,
         name,
         constraint,
         source: keywords

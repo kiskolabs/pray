@@ -28,7 +28,11 @@ module Pray
         raise Error.manifest("package #{name} not found")
       end
 
-      Transaction.write_file(manifest_path_value, remove_manifest_statement(manifest_text, name))
+      updated = remove_manifest_statement(manifest_text, name)
+      unless Pray.parse_manifest(updated).packages == manifest.packages.reject { |p| p.name == name }
+        raise Error.manifest("could not isolate package declaration")
+      end
+      Transaction.write_file(manifest_path_value, updated)
       install_command({locked: false, frozen: false, offline: false})
     end
 

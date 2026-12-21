@@ -20,6 +20,7 @@ export function parseLockfile(text: string): Lockfile {
 
 /** True when two lockfiles agree on all canonical fields except the producer. */
 export function lockfilesEquivalent(left: Lockfile, right: Lockfile): boolean {
+  if (!left.generated_by || !right.generated_by) return false;
   return (
     serializeLockfile(left) ===
     serializeLockfile({ ...right, generated_by: left.generated_by })

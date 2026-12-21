@@ -6,7 +6,7 @@ module Pray
       TOP_LEVEL_COMMANDS = %w[
         add apply clean confess drift explain fmt format help init install list login manifest
         outdated package plan prayer publish remove render repo serve sync tree trust unlock upstream
-        update vendor verify version
+        analyze update vendor verify version
       ].freeze
 
       module_function

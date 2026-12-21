@@ -34,6 +34,29 @@ module Pray
       end
     end
 
+    def vendor_directory(project_root, name, version)
+      PathSafety.validate_registry_cache_identity!(name, version)
+      relative = File.join(".pray/vendor", name.tr("/", "-"), version)
+      RenderDest.ensure_safe_destination_ancestors!(project_root, File.join(relative, "metadata.json"), relative)
+      File.join(project_root, relative)
+    end
+
+    def local_package_directory(root, source, declaration, selected, offline)
+      cache = registry_cache_directory(root, source, declaration.name, selected.version)
+      return cache unless offline
+
+      vendor = vendor_directory(root, declaration.name, selected.version)
+      return cache unless File.directory?(vendor)
+
+      spec = Pray.parse_package_spec(File.read(Resolve.find_prayspec_file(vendor)))
+      validate_package_identity!(vendor, declaration, selected, spec)
+      unless spec.tree_hash_for_root(vendor) == selected.tree_hash
+        raise Error.integrity("vendored package tree hash mismatch for #{declaration.name} #{selected.version}")
+      end
+      Trust.verify_publisher_fingerprint!(source, selected)
+      vendor
+    end
+
     def cache_ready?(cache_directory, selected)
       return false unless File.directory?(cache_directory)
 

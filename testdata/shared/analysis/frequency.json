@@ -1,0 +1,11 @@
+{
+  "frequency": {
+    "units": ["words", "sentences", "phrases"],
+    "ngrams": [2, 3, 4, 5],
+    "min_count": 1,
+    "max_count": null,
+    "limit": null,
+    "originals": true,
+    "locations": true
+  }
+}

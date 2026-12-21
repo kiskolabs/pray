@@ -18,12 +18,31 @@ pub struct PlannedProvisionedFile {
 }
 
 impl PlannedProvisionedFile {
+    pub(crate) fn source_bytes(&self) -> PrayResult<Vec<u8>> {
+        Ok(match &self.pending {
+            Some(bytes) => bytes.to_vec(),
+            None => fs::read(&self.source)?,
+        })
+    }
+
     pub(crate) fn expected_bytes(&self, project: &ResolvedProject) -> PrayResult<Vec<u8>> {
-        let symbols = &project.manifest.symbols;
-        match &self.pending {
-            Some(bytes) => substitute_bytes(bytes.to_vec(), symbols),
-            None => expected_provisioned_bytes(&self.source, symbols),
-        }
+        let bytes = self.source_bytes()?;
+        let Ok(text) = std::str::from_utf8(&bytes) else {
+            return Ok(bytes);
+        };
+        let package = project
+            .packages
+            .iter()
+            .find(|p| p.spec.name == self.package)
+            .ok_or_else(|| PrayError::Render(format!("missing package {}", self.package)))?;
+        Ok(crate::input_render::substitute(
+            text,
+            &project.manifest,
+            Some(&package.spec),
+            &self.export,
+            &self.path,
+        )?
+        .into_bytes())
     }
 }
 

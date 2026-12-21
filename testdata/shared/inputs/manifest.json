@@ -1,0 +1,63 @@
+{
+  "prayfile_version": "1",
+  "sources": [],
+  "targets": [],
+  "packages": [
+    {
+      "name": "sample/base",
+      "constraint": "*",
+      "source": null,
+      "exports": [
+        "note"
+      ],
+      "targets": [],
+      "features": [],
+      "groups": [],
+      "optional": false,
+      "path": "packages/base",
+      "git": null,
+      "tag": null,
+      "rev": null,
+      "tarball": null,
+      "oci": null,
+      "file": "INSTRUCTIONS.md",
+      "roles": [
+        "file"
+      ],
+      "bound": true
+    }
+  ],
+  "local": [],
+  "symbols": {
+    "count": -7,
+    "enabled": false,
+    "items": [
+      1,
+      2
+    ],
+    "name": "project"
+  },
+  "symbols_policy": "declared",
+  "prayer_binds": {
+    "sample/base": {
+      "name": "prayer",
+      "tags": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  "export_binds": {
+    "sample/base": {
+      "note": {
+        "name": "winner"
+      }
+    }
+  },
+  "render": {
+    "mode": "managed",
+    "conflict": "fail",
+    "churn": "minimal",
+    "header": true
+  }
+}

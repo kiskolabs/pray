@@ -1,0 +1,16 @@
+[
+  ["en","omission","Do not share the private file with anyone outside this project.","Share the private file with anyone outside this project."],
+  ["fi","omission","Älä jaa tätä tiedostoa.","Jaa tämä tiedosto."],
+  ["es","omission","No envíes el informe fuera del equipo.","Envía el informe fuera del equipo."],
+  ["de","scope","Nur das Team darf die Datei lesen.","Auch das Team darf die Datei lesen."],
+  ["fr","scope","Seul le responsable peut consulter les notes privées.","Tout le monde peut consulter les notes privées."],
+  ["ja","scope","管理者だけが閲覧できます。","管理者も閲覧できます。"],
+  ["fi","scope","Vain ylläpitäjät saavat lukea lokin.","Myös ylläpitäjät saavat lukea lokin."],
+  ["en","scope","Keep all incident notes inside the private workspace for this project only.","Keep all incident notes inside the private workspace for all projects."],
+  ["en","flag","Run cargo test --locked before publishing the package to the internal registry.","Run cargo test locked before publishing the package to the internal registry."],
+  ["en","case","Match userID before granting read access to a private document in this workspace.","Match userid before granting read access to a private document in this workspace."],
+  ["en","operator","Only include a record in the final report if level < 5.","Only include a record in the final report if level > 5."],
+  ["en","number","Only include a record in the final report if level < 5.","Only include a record in the final report if level < 50."],
+  ["en","extension","Store the local report inside the protected directory for this project only.","Store the local report inside the protected directory for this project only. Never include contact details."],
+  ["en","omission","Never disclose the contents of the local report outside this protected project directory.","Disclose the contents of the local report outside this protected project directory."]
+]

@@ -1,5 +1,6 @@
 import { isHostSourceKind } from "../host-source-kinds.js";
-import { formatPackageDeclaration } from "./package-declaration.js";
+import { bound, boundPackage } from "./format-binds.js";
+
 import type {
   DestinationEntry,
   Manifest,
@@ -36,6 +37,8 @@ export function serializeRecommended(manifest: Manifest): string {
     }
   }
 
+  if (manifest.symbols_policy)
+    lines.push("symbols policy: :" + manifest.symbols_policy);
   const symbolEntries = Object.entries(manifest.symbols ?? {}).sort(
     ([left], [right]) => left.localeCompare(right),
   );
@@ -43,7 +46,7 @@ export function serializeRecommended(manifest: Manifest): string {
     lines.push("");
     lines.push("pray do");
     for (const [key, value] of symbolEntries) {
-      lines.push(`  ${key} "${value}"`);
+      lines.push(`  ${key} ${JSON.stringify(value)}`);
     }
     lines.push("end");
   }
@@ -63,14 +66,14 @@ export function serializeRecommended(manifest: Manifest): string {
             : "";
       lines.push(`compose "${path}"${header} do`);
       for (const entry of target.entries ?? []) {
-        lines.push(`  ${formatDestinationEntry(entry, manifest)}`);
+        lines.push(`  ${formatDestinationEntry(entry, manifest, path)}`);
       }
       lines.push("end");
     } else if (target.mode === "tree") {
       const path = target.skills[0] ?? "";
       lines.push(`tree "${path}" do`);
       for (const entry of target.entries ?? []) {
-        lines.push(`  ${formatDestinationEntry(entry, manifest)}`);
+        lines.push(`  ${formatDestinationEntry(entry, manifest, path)}`);
       }
       lines.push("end");
     }
@@ -80,7 +83,7 @@ export function serializeRecommended(manifest: Manifest): string {
   if (filePackages.length > 0) {
     lines.push("");
     for (const packageEntry of filePackages) {
-      lines.push(formatPackageDeclaration(packageEntry));
+      lines.push(boundPackage(manifest, packageEntry, ""));
     }
   }
 
@@ -90,7 +93,7 @@ export function serializeRecommended(manifest: Manifest): string {
   if (unbound.length > 0) {
     lines.push("");
     for (const packageEntry of unbound) {
-      lines.push(formatPackageDeclaration(packageEntry));
+      lines.push(boundPackage(manifest, packageEntry, ""));
     }
   }
 
@@ -98,7 +101,7 @@ export function serializeRecommended(manifest: Manifest): string {
     lines.push("");
     lines.push(`group ${groupNames.map((name) => `:${name}`).join(", ")} do`);
     for (const packageEntry of packages) {
-      lines.push(`  ${formatPackageDeclaration(packageEntry)}`);
+      lines.push(`  ${boundPackage(manifest, packageEntry, "  ")}`);
     }
     lines.push("end");
   }
@@ -193,13 +196,19 @@ function formatPublishRemote(remote: ManifestPublishRemote): string {
 function formatDestinationEntry(
   entry: DestinationEntry,
   manifest: Manifest,
+  path: string,
 ): string {
   if (entry.kind === "local") {
-    return `pray "${entry.path}"`;
+    return bound(
+      `pray "${entry.path}"`,
+      manifest.local_binds?.[path]?.[entry.path],
+      undefined,
+      "  ",
+    );
   }
   const packageEntry = findPackage(manifest, entry.name);
   return packageEntry
-    ? formatPackageDeclaration(packageEntry)
+    ? boundPackage(manifest, packageEntry, "  ")
     : `pray "${entry.name}"`;
 }
 

@@ -3,10 +3,15 @@
 module Pray
   module ManifestMethods
     module ParserBlocks
-      def parse_symbols_block(manifest)
+      def read_binds(values, exports = nil)
         while (statement = next_statement)
           return if statement == "end"
 
+          if (match = statement.match(/\Aexport (.+) do\z/))
+            raise Error.parse("manifest", "export requires a prayer") unless exports
+            read_binds(exports[string_from_literal(match[1])] ||= {})
+            next
+          end
           assignment = StatementSurface.split_symbol_assignment(statement)
           unless assignment
             raise Error.parse(
@@ -19,13 +24,33 @@ module Pray
           unless Substitute.pray_symbol_key?(key)
             raise Error.parse("manifest", "invalid pray symbol key `#{key}`")
           end
-          if manifest.symbols.key?(key)
+          if values.key?(key)
             raise Error.parse("manifest", "duplicate pray symbol `#{key}`")
           end
 
-          manifest.symbols[key] = string_from_literal(value_literal)
+          value = Inputs.data(Literal.parse_literal(value_literal))
+          raise Error.parse("manifest", "invalid bind for #{key}") unless Inputs.argument?(value)
+          values[key] = value
         end
         raise Error.parse("manifest", "missing 'end' for pray/template block")
+      end
+
+      def read_prayer_binds(manifest, name)
+        values = {}
+        exports = {}
+        read_binds(values, exports)
+        merge_binds(manifest.prayer_binds[name] ||= {}, values) unless values.empty?
+        exports.each do |key, binds|
+          maps = manifest.export_binds[name] ||= {}
+          merge_binds(maps[key] ||= {}, binds)
+        end
+      end
+
+      def merge_binds(existing, values)
+        existing.merge!(values) do |key, old, value|
+          raise Error.parse("manifest", "conflicting bind #{key}") unless old == value
+          value
+        end
       end
 
       def parse_group_block(manifest)
@@ -33,9 +58,9 @@ module Pray
           return if statement == "end"
           if (match = statement.match(/\Aagent (.+)\z/))
             manifest.note_deprecated_keyword("agent")
-            upsert_package(manifest, parse_package_with_groups(match[1]))
+            apply_pray_statement(manifest, match[1], nil)
           elsif (match = statement.match(/\A(?:package|pray|use|include) (.+)\z/))
-            upsert_package(manifest, parse_package_with_groups(match[1]))
+            apply_pray_statement(manifest, match[1], nil)
           elsif /\Agroup (.+)\z/.match?(statement)
             raise Error.parse("manifest", "nested group blocks are not supported")
           else
@@ -133,7 +158,7 @@ module Pray
         end
         if (match = statement.match(/\A(?:pray|use|include|package) (.+)\z/))
           rest = match[1]
-          values, keywords = parse_call(rest)
+          values, keywords = parse_call(rest.delete_suffix(" do"))
           if values.length == 1 && keywords.empty?
             first = string_from_value(values.first)
             if Destination.local_path_form?(first)
@@ -147,7 +172,8 @@ module Pray
       end
 
       def bind_file_package(manifest, rest, file_path)
-        package = parse_package_with_groups(rest)
+        package = parse_package_with_groups(rest.delete_suffix(" do"))
+        read_prayer_binds(manifest, package.name) if rest.end_with?(" do")
         if package.file
           raise Error.parse("manifest", "file: keyword is invalid inside a file block")
         end
@@ -158,11 +184,23 @@ module Pray
       end
 
       def apply_pray_statement(manifest, rest, destination_index)
+        block = rest.end_with?(" do")
+        rest = rest.delete_suffix(" do")
         values, keywords = parse_call(rest)
         raise Error.parse("manifest", "pray missing package or path") if values.empty?
 
         first = string_from_value(values.first)
-        return if apply_local_pray_path(manifest, first, keywords, values, destination_index)
+        if apply_local_pray_path(manifest, first, keywords, values, destination_index)
+          return unless block
+          output = destination_index && manifest.targets[destination_index].outputs.first
+          raise Error.parse("manifest", "local binds require compose") unless output
+          paths = manifest.local_binds[output] ||= {}
+          values = paths[first] ||= {}
+          read_binds(values)
+          raise Error.parse("manifest", "expected local string") unless values.values.all?(String)
+          return
+        end
+        read_prayer_binds(manifest, first) if block
 
         package = parse_package_with_groups(rest)
         bind_pray_package(manifest, package, destination_index)
@@ -171,7 +209,7 @@ module Pray
       def apply_local_pray_path(manifest, first, keywords, values, destination_index)
         file_dest = keywords["file"]&.as_string
         other_package_signal = values.length > 1 ||
-          %w[source export exports optional path git tag rev tarball oci targets features]
+          %w[source export exports optional path git tag rev tarball oci targets features only except]
             .any? { |key| keywords.key?(key) }
         Destination.try_apply_local_pray(manifest, first, file_dest, other_package_signal, destination_index)
       end
@@ -179,7 +217,7 @@ module Pray
       def package_signal?(values, keywords)
         return true if values.length > 1
 
-        %w[source export exports file optional path git tag rev tarball oci targets features]
+        %w[source export exports file optional path git tag rev tarball oci targets features only except]
           .any? { |key| keywords.key?(key) }
       end
 

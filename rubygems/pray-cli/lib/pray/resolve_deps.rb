@@ -75,6 +75,7 @@ module Pray
         selected[name] = package
         enqueue_edges(package, selected, sources, pending, constraints, queue)
       rescue Error, Errno::ENOENT, Errno::ENOTDIR => error
+        raise if error.is_a?(Error) && %i[parse render].include?(error.category)
         errors << "#{name}: #{error.message}"
         if error.is_a?(Registry::NoVersion)
           misses[name] = [declaration, errors.last]

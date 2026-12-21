@@ -1,4 +1,6 @@
 import type { PackageExportKind } from "../domain/types.js";
+export type Definitions = Record<string, Record<string, unknown>>;
+
 import type { LiteralValue } from "../literal/types.js";
 import { canonicalRelated } from "./related.js";
 
@@ -9,6 +11,7 @@ export interface PackageExport {
   only?: string[];
   except?: string[];
   defaultPath?: string;
+  inputs?: string[];
 }
 
 export interface PackageSkill {
@@ -45,6 +48,8 @@ export interface PackageSpec {
   changelogUri?: string;
   prayfileVersion?: string;
   files: string[];
+  types?: Definitions;
+  inputs?: Definitions;
   exports: Map<string, PackageExport>;
   skills: Map<string, PackageSkill>;
   templates: Map<string, PackageTemplate>;

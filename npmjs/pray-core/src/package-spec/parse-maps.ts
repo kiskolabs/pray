@@ -54,6 +54,23 @@ export function parseExports(value: string): Map<string, PackageExport> {
     if (!entry) {
       throw PrayError.parse(PARSE_CONTEXT, `export ${name} must be a map`);
     }
+    for (const key of entry.keys()) {
+      if (
+        ![
+          "type",
+          "path",
+          "only",
+          "except",
+          "summary",
+          "default_path",
+          "inputs",
+        ].includes(key)
+      )
+        throw PrayError.parse(PARSE_CONTEXT, "unknown export field " + key);
+    }
+    const items = entry.get("inputs");
+    if (items && items.kind !== "array")
+      throw PrayError.parse(PARSE_CONTEXT, "expected input list");
     const path = mapString(entry, "path");
     if (!path) {
       throw PrayError.parse(PARSE_CONTEXT, `export ${name} missing path`);
@@ -62,6 +79,9 @@ export function parseExports(value: string): Map<string, PackageExport> {
     const except = mapStringArray(entry, "except");
     const defaultPath = mapString(entry, "default_path");
     exports.set(name, {
+      ...(items
+        ? { inputs: items.value.map((v) => stringFromValue(v, PARSE_CONTEXT)) }
+        : {}),
       kind: (mapString(entry, "type") ?? "fragment") as PackageExportKind,
       path,
       ...(mapString(entry, "summary")

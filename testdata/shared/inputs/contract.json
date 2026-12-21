@@ -1,0 +1,70 @@
+{
+  "types": {
+    "Tags": {
+      "kind": "list",
+      "of": "String",
+      "join": ", "
+    },
+    "Level": {
+      "kind": "enum",
+      "values": [
+        "low",
+        "high"
+      ]
+    },
+    "Code": {
+      "kind": "scalar",
+      "base": "String",
+      "pattern": "^[A-Z]+$",
+      "min_length": 2,
+      "max_length": 4
+    }
+  },
+  "inputs": {
+    "name": {},
+    "enabled": {
+      "type": "Boolean"
+    },
+    "count": {
+      "type": "Int"
+    },
+    "tags": {
+      "type": "Tags"
+    },
+    "items": {
+      "type": "[Int!]"
+    },
+    "level": {
+      "type": "Level",
+      "required": true,
+      "default": "low"
+    },
+    "code": {
+      "type": "Code",
+      "default": "OK"
+    },
+    "absent": {
+      "type": "[String]"
+    },
+    "empty": {
+      "default": ""
+    },
+    "none": {
+      "type": "[String]",
+      "default": []
+    }
+  },
+  "exports": {
+    "note": [
+      "name",
+      "enabled",
+      "count",
+      "tags",
+      "items",
+      "level",
+      "code",
+      "empty",
+      "none"
+    ]
+  }
+}

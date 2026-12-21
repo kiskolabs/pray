@@ -3,6 +3,7 @@ import { basename, resolve } from "node:path";
 import { validateEnvironment } from "../environment.js";
 import { PrayError } from "../errors.js";
 import type { prepareGitSources } from "../git/sources.js";
+import { scan } from "../input-render.js";
 import { readLockfile } from "../lockfile/index.js";
 import { defaultLockfilePath } from "../lockfile/paths.js";
 import type { Lockfile } from "../lockfile/types.js";
@@ -253,6 +254,7 @@ export async function resolvePackage(
   const files =
     upstream?.changes?.after ?? fork?.files ?? readPackageFiles(root, spec);
   const selectedExports = selectExports(declaration, spec);
+  scan(spec, files);
   const treeHash = treeHashFromFileBytes(files);
   const exportBodies = loadExportBodies(spec, selectedExports, files);
   const skillFiles = buildSkillFileIndex(spec);

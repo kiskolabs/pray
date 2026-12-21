@@ -1,0 +1,15 @@
+{
+  "window": 50,
+  "cases": [
+    {
+      "name": "minimal",
+      "exports": ["note"],
+      "binds": {"name": "Review", "enabled": false, "count": 1, "tags": [], "items": []}
+    },
+    {
+      "name": "release",
+      "exports": ["note"],
+      "binds": {"name": "Review the release", "enabled": true, "count": 3, "tags": ["docs", "cli"], "items": [1, 2], "level": "high"}
+    }
+  ]
+}

@@ -93,9 +93,6 @@ module Pray
           raise Error.verify("missing Prayfile.lock; run install first")
         end
         existing = previous_lockfile
-        unless Pray.lockfiles_equivalent?(existing, next_lockfile)
-          raise Error.verify("lockfile needs update; rerun install to refresh Prayfile.lock")
-        end
         if frozen
           rendered.each do |target|
             path = File.join(project.project_root, target.path)
@@ -111,8 +108,11 @@ module Pray
 
             raise Error.render("Provisioned file `#{file.path}` is missing or stale. Run `pray plan` to inspect the change.")
           end
-          return
         end
+        unless Pray.lockfiles_equivalent?(existing, next_lockfile)
+          raise Error.verify("lockfile needs update; rerun install to refresh Prayfile.lock")
+        end
+        return if frozen
       end
 
       GitFork.apply(project, line_merges: line_merges) unless locked

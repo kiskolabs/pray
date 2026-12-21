@@ -100,6 +100,7 @@ pub(in crate::resolve) fn resolve_package(
         Some(files) => files,
         None => load_package_file_bytes(&root, &spec)?,
     };
+    crate::input_render::scan(&spec, &file_bytes)?;
     let tree_hash = PackageSpec::tree_hash_from_file_bytes(&file_bytes)?;
     let export_bodies = load_export_bodies(&file_bytes, &spec, &selected_exports)?;
     let skill_files = build_skill_file_index(&spec);

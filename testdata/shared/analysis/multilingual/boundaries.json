@@ -1,0 +1,58 @@
+{
+  "en": [
+    ["[Run] [tests].", " [Report] [failures]."],
+    ["[Don't] [publish] [the] [package]."],
+    ["[Wait] [2.5] [seconds].", " [Then] [retry]."],
+    ["[Read] [src/main.rs] [first]."],
+    ["[Use] [cargo] [test] [--locked].", "\n[Keep] [API_KEY] [private]."],
+    ["[Check] [the] [docs], [e.g.] [the] [guide]."]
+  ],
+  "fi": [
+    ["[Aja] [testit].", " [Kerro] [virheistä]."],
+    ["[Älä] [julkaise] [pakettia]."],
+    ["[Odota] [2,5] [sekuntia].", " [Yritä] [uudelleen]."],
+    ["[Lue] [src/main.rs] [ensin]."],
+    ["[Säilytä] [API_KEY].", "\n[Käytä] [--locked]-[valitsinta]."],
+    ["[Tarkista] [esim.] [ohjeet] [ja] [testit]."]
+  ],
+  "es": [
+    ["[Ejecuta] [las] [pruebas].", " [Informa] [de] [los] [errores]."],
+    ["¿[Falló] [la] [prueba]?", " ¡[Detén] [la] [publicación]!"],
+    ["[Espera] [2,5] [segundos].", " [Reintenta]."],
+    ["[Lee] [src/main.rs] [primero]."],
+    ["[Usa] [--locked].", "\n[Protege] [API_KEY]."],
+    ["[Comprueba] [la] [versión] [v1.2] [antes] [de] [publicar]."]
+  ],
+  "ar": [
+    ["[شغّل] [الاختبارات].", " [سجّل] [الأخطاء]."],
+    ["[هل] [فشل] [الاختبار]؟", " [أوقف] [النشر]."],
+    ["[انتظر] [٢] [ثوانٍ].", " [ثم] [حاول] [مجدداً]."],
+    ["[اقرأ] [src/main.rs] [أولاً]."],
+    ["[استخدم] [--locked].", "\n[احمِ] [API_KEY]."],
+    ["[لا] [تنشر] [الحزمة] [قبل] [المراجعة]."]
+  ],
+  "zh": [
+    ["[运行][测试]。", "[报告][错误]。"],
+    ["[不要][发布][软件包]。"],
+    ["[等待][2.5][秒]。", "[然后][重试]。"],
+    ["[先][读取][src/main.rs]。"],
+    ["[使用][--locked]。", "\n[保护][API_KEY]。"],
+    ["[测试][失败][了][吗]？", "[立即][停止]！"]
+  ],
+  "ja": [
+    ["[テスト][を][実行][する]。", "[結果][を][報告][する]。"],
+    ["[公開][し][ない]。"],
+    ["[2.5][秒][待つ]。", "[再試行][する]。"],
+    ["[最初][に][src/main.rs][を][読む]。"],
+    ["[--locked][を][使う]。", "\n[API_KEY][を][守る]。"],
+    ["[失敗][し][た][か]？", "[中止][する]。"]
+  ],
+  "th": [
+    ["[รัน][การ][ทดสอบ]", "\n[รายงาน][ผล]"],
+    ["[ห้าม][เผยแพร่][แพ็กเกจ]"],
+    ["[รอ] [2.5] [วินาที]", "\n[ลอง][ใหม่]"],
+    ["[อ่าน] [src/main.rs] [ก่อน]"],
+    ["[ใช้] [--locked]", "\n[ป้องกัน] [API_KEY]"],
+    ["[ตรวจ][ไฟล์][ก่อน][บันทึก]"]
+  ]
+}

@@ -68,3 +68,17 @@ pub(super) fn destination_header_keyword(
         message: "header must be true or false".to_string(),
     })
 }
+
+pub(super) fn symbols(manifest: &mut crate::manifest::Manifest, rest: &str) -> PrayResult<()> {
+    let (args, keys) = parse_call(rest)?;
+    let policy = keys.get("policy").and_then(|v| v.as_string());
+    if !args.is_empty()
+        || keys.len() != 1
+        || manifest.symbols_policy.is_some()
+        || !matches!(policy, Some("legacy" | "strict" | "declared"))
+    {
+        return Err(super::binds::invalid("invalid symbols policy"));
+    }
+    manifest.symbols_policy = policy.map(str::to_string);
+    Ok(())
+}

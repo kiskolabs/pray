@@ -77,7 +77,7 @@ export async function materializeProject(
     (options.locked || options.frozen) &&
     !existsSync(defaultLockfilePath(transactionRoot))
   ) {
-    throw PrayError.resolution(
+    throw PrayError.verify(
       `Prayfile.lock is required under ${options.frozen ? "--frozen" : "--locked"}. Run pray install to create it.`,
     );
   }
@@ -162,6 +162,13 @@ async function materializeWithOptions(
     previousLockfile && lockfilesEquivalent(previousLockfile, nextLockfile);
   if (options.locked || options.frozen) {
     const flag = options.frozen ? "--frozen" : "--locked";
+    if (
+      options.frozen &&
+      previousLockfile &&
+      previousLockfile.manifest_hash !== project.manifestHash
+    ) {
+      ensureRenderedTargetsCurrent(project, rendered, previousLockfile);
+    }
     if (!unchanged || !previousLockfile) {
       throw PrayError.resolution(
         `Prayfile.lock would change under ${flag}. Run pray install to update it.`,

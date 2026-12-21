@@ -69,7 +69,7 @@ function appendLocalEntry(
     local,
     target,
     output,
-    project.manifest.symbols ?? {},
+    project.manifest,
   );
 }
 
@@ -100,7 +100,7 @@ function appendPackageEntry(
       exportName,
       target,
       output,
-      project.manifest.symbols ?? {},
+      project.manifest,
     );
   }
 }

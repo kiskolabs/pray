@@ -187,14 +187,25 @@ function parseManagedSpans(value: unknown): ManagedSpanRecord[] {
   return value.map((entry, index) => parseManagedSpan(entry, index));
 }
 
+function lineNumber(value: unknown, field: string, context: string): number {
+  const line = requireNumber(value, field, context);
+  if (!Number.isSafeInteger(line) || line < 1)
+    throw PrayError.parse(context, `${field} must be a positive safe integer`);
+  return line;
+}
+
 function parseManagedSpan(value: unknown, index: number): ManagedSpanRecord {
   const context = `${CONTEXT}.managed_span[${index}]`;
   const record = requireRecord(value, context);
+  const open_line = lineNumber(record.open_line, "open_line", context);
+  const close_line = lineNumber(record.close_line, "close_line", context);
+  if (close_line <= open_line)
+    throw PrayError.parse(context, "close_line must follow open_line");
   return {
     id: requireString(record.id, "id", context),
     target: requireString(record.target, "target", context),
-    open_line: requireNumber(record.open_line, "open_line", context),
-    close_line: requireNumber(record.close_line, "close_line", context),
+    open_line,
+    close_line,
     ideal_checksum: requireString(
       record.ideal_checksum,
       "ideal_checksum",

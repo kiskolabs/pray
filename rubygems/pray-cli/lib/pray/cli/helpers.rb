@@ -57,6 +57,9 @@ module Pray
     end
 
     def ensure_rendered_outputs_current(project, rendered)
+      RenderDest.validate_destinations!(project, project.previous_lockfile).each do |file, status|
+        raise Error.render("#{file.path} is missing or stale") unless status == :unchanged
+      end
       rendered.each do |target|
         path = File.join(project.project_root, target.path)
         retired = RenderReconcile.retired_span_checksums(project.previous_lockfile, target)
@@ -90,14 +93,17 @@ module Pray
         %(package "#{name}"),
         %(package '#{name}')
       ]
-      index = lines.index do |line|
-        trimmed = line.lstrip
-        prefixes.any? { |prefix| trimmed.start_with?(prefix) }
-      end
-      if index
-        lines.delete_at(index)
-        lines.delete_at(index) if index < lines.length && lines[index].strip.empty?
-        lines.delete_at(index - 1) if index.positive? && lines[index - 1].strip.empty?
+      depth = 0
+      lines = lines.flat_map do |line|
+        statements = StatementSurface.expand_statement_surface(Literal.strip_line_comment(line))
+        next [line] if depth.zero? && statements.none? { |s| s.start_with?(*prefixes) }
+
+        statements.reject do |statement|
+          next false if depth.zero? && !statement.start_with?(*prefixes)
+          depth += 1 if statement.end_with?(" do")
+          depth -= 1 if statement == "end"
+          true
+        end
       end
       output = lines.join("\n")
       output += "\n" unless output.end_with?("\n")

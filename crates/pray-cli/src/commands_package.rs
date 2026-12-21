@@ -111,9 +111,21 @@ pub(crate) fn login_command(
 pub(crate) fn vendor_command() -> PrayResult<()> {
     let project = resolve_project(&manifest_path())?;
     for package in &project.packages {
-        let output_directory =
-            vendor_package_path(&package.declaration.name, &package.spec.version);
-        materialize_package_directory(package, &output_directory)?;
+        let name = &package.declaration.name;
+        let version = &package.spec.version;
+        pray_core::paths::validate_registry_cache_identity(name, version)?;
+        let mut output_directory = project.project_root.clone();
+        for part in vendor_package_path(name, version).components() {
+            output_directory.push(part);
+            if output_directory.is_symlink() {
+                return Err(PrayError::Integrity(format!(
+                    "refusing symbolic link in vendor path for {name}"
+                )));
+            }
+        }
+        if package.root != output_directory {
+            materialize_package_directory(package, &output_directory)?;
+        }
     }
     Ok(())
 }

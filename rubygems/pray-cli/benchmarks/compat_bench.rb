@@ -6,6 +6,9 @@ require "fiddle/import"
 require "rbconfig"
 require_relative "../lib/pray"
 
+PROFILE = ARGV.first&.delete_prefix("--profile-stage=")
+abort "unknown compatibility stage" if PROFILE && !%w[setup parse resolve render lock].include?(PROFILE)
+
 ITERATIONS = Integer(ENV.fetch("PRAY_BENCH_ITERATIONS", "500"))
 WARMUP = Integer(ENV.fetch("PRAY_BENCH_WARMUP", "20"))
 PACKAGE_COUNT = Integer(ENV.fetch("PRAY_BENCH_PACKAGES", "1"))
@@ -28,7 +31,13 @@ def build_manifest
   "#{lines.join("\n")}\nend\n"
 end
 
+INPUT_ROOT = File.expand_path("../../../testdata/shared/inputs", __dir__)
+INPUTS = ENV["PRAY_BENCH_INPUTS"] == "1"
+BODY = INPUTS ? File.read(File.join(INPUT_ROOT, "pressure.txt")) : "A\n"
+
 def build_prayspec(name)
+  return File.read(File.join(INPUT_ROOT, "pressure.prayspec")).sub("sample/base", name) if INPUTS
+
   <<~SPEC
     Package::Specification.new do |spec|
       spec.name = "#{name}"
@@ -101,18 +110,18 @@ Dir.mktmpdir("pray-compat-bench") do |root|
     _, path = package_identity(index)
     FileUtils.mkdir_p(File.join(root, path, "exports"))
     File.write(File.join(root, path, "package.prayspec"), PRAYSPECS.fetch(index))
-    File.write(File.join(root, path, "exports/a.md"), "A\n")
+    File.write(File.join(root, path, "exports/a.md"), BODY)
   end
   project = Pray.resolve_project(manifest_path)
   rendered = Pray.render_project(project)
   benchmark_started = Process.clock_gettime(CLOCK, :nanosecond)
   cpu_started = Process.times
-  print_measurement("parse", measure { Pray.parse_manifest(MANIFEST) })
-  print_measurement("resolve", measure { Pray.resolve_project(manifest_path) })
-  print_measurement("render", measure { Pray.render_project(project) })
-  print_measurement("lock", measure { serialize_lock(project, rendered) })
+  print_measurement("parse", measure { Pray.parse_manifest(MANIFEST) }) if !PROFILE || PROFILE == "parse"
+  print_measurement("resolve", measure { Pray.resolve_project(manifest_path) }) if !PROFILE || PROFILE == "resolve"
+  print_measurement("render", measure { Pray.render_project(project) }) if !PROFILE || PROFILE == "render"
+  print_measurement("lock", measure { serialize_lock(project, rendered) }) if !PROFILE || PROFILE == "lock"
   rendered_bytes = rendered.map(&:content).join
-  input_bytes = MANIFEST.bytesize + PRAYSPECS.sum(&:bytesize) + (2 * PACKAGE_COUNT)
+  input_bytes = MANIFEST.bytesize + PRAYSPECS.sum(&:bytesize) + (BODY.bytesize * PACKAGE_COUNT)
   puts "fixture packages=#{PACKAGE_COUNT} input_bytes=#{input_bytes} output_bytes=#{rendered_bytes.bytesize} " \
     "output_sha256=#{Pray::Hashing.sha256_prefixed(rendered_bytes)}"
   cpu_finished = Process.times

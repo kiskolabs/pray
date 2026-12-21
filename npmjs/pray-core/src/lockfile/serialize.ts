@@ -9,7 +9,7 @@ import type {
 import { canonicalLockfile } from "./types.js";
 
 function formatString(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  return JSON.stringify(value).replaceAll("\x7f", "\\u007F");
 }
 
 function formatStringArray(values: string[]): string {

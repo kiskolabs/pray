@@ -54,6 +54,9 @@ pub(crate) fn plan_command(remote: bool) -> PrayResult<()> {
         &lockfile_path(),
         previous_lockfile.as_ref(),
     )?;
+    for line in pray_core::render::input_plan(&project, &rendered)? {
+        crate::cli_output::data_line(&line)?;
+    }
     print_materialization_report(&preview, MaterializationMode::Plan);
     Ok(())
 }

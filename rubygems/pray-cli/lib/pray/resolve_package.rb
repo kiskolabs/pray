@@ -38,6 +38,7 @@ module Pray
       )
       selected_exports = select_exports(declaration, spec)
       file_bytes = fork&.files || load_package_file_bytes(root, spec)
+      InputRender.scan(spec, file_bytes)
       tree_hash = PackageSpec.tree_hash_from_file_bytes(file_bytes)
       export_bodies = load_export_bodies(file_bytes, spec, selected_exports)
       skill_files = build_skill_file_index(spec)

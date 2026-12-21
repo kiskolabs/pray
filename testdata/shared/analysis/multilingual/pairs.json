@@ -1,0 +1,44 @@
+{
+  "en": [
+    ["Wait 5 seconds before retrying the build.", "Wait 5 seconds before retrying the build!", "Wait 60 seconds before retrying the build.", "Wait 5 seconds before retrying the build. Save the log."],
+    ["Do not publish the package before review.", "Before review, do not publish the package.", "Do publish the package before review.", "Do not publish the package before review. Ask for approval."],
+    ["Run cargo test --locked before merging.", "Please run cargo test --locked before merging.", "Run cargo test locked before merging.", "Run cargo test --locked before merging. Record the result."],
+    ["Stop the import if count < limit.", "If count < limit, halt the import.", "Stop the import if count > limit.", "Stop the import if count < limit. Print the count."]
+  ],
+  "fi": [
+    ["Odota 5 sekuntia ennen uutta yritystä.", "Odota 5 sekuntia ennen uutta yritystä!", "Odota 60 sekuntia ennen uutta yritystä.", "Odota 5 sekuntia ennen uutta yritystä. Tallenna loki."],
+    ["Älä julkaise pakettia ennen tarkistusta.", "Ennen tarkistusta älä julkaise pakettia.", "Julkaise paketti ennen tarkistusta.", "Älä julkaise pakettia ennen tarkistusta. Pyydä lupa."],
+    ["Aja cargo test --locked ennen yhdistämistä.", "Aja komento cargo test --locked ennen yhdistämistä.", "Aja cargo test locked ennen yhdistämistä.", "Aja cargo test --locked ennen yhdistämistä. Kirjaa tulos."],
+    ["Keskeytä tuonti, jos count < limit.", "Jos count < limit, pysäytä tuonti.", "Keskeytä tuonti, jos count > limit.", "Keskeytä tuonti, jos count < limit. Tulosta lukumäärä."]
+  ],
+  "es": [
+    ["Espera 5 segundos antes de reintentar.", "¡Espera 5 segundos antes de reintentar!", "Espera 60 segundos antes de reintentar.", "Espera 5 segundos antes de reintentar. Guarda el registro."],
+    ["No publiques el paquete antes de la revisión.", "Antes de la revisión, no publiques el paquete.", "Publica el paquete antes de la revisión.", "No publiques el paquete antes de la revisión. Solicita permiso."],
+    ["Ejecuta cargo test --locked antes de la fusión.", "Ejecuta el comando cargo test --locked antes de la fusión.", "Ejecuta cargo test locked antes de la fusión.", "Ejecuta cargo test --locked antes de la fusión. Anota el resultado."],
+    ["Detén la importación si count < limit.", "Si count < limit, interrumpe la importación.", "Detén la importación si count > limit.", "Detén la importación si count < limit. Muestra el recuento."]
+  ],
+  "ar": [
+    ["انتظر ٥ ثوانٍ قبل المحاولة التالية.", "انتظر ٥ ثوانٍ قبل المحاولة التالية!", "انتظر ٦٠ ثانية قبل المحاولة التالية.", "انتظر ٥ ثوانٍ قبل المحاولة التالية. احفظ السجل."],
+    ["لا تنشر الحزمة قبل المراجعة.", "قبل المراجعة، لا تنشر الحزمة.", "انشر الحزمة قبل المراجعة.", "لا تنشر الحزمة قبل المراجعة. اطلب الموافقة."],
+    ["نفّذ cargo test --locked قبل الدمج.", "نفّذ الأمر cargo test --locked قبل الدمج.", "نفّذ cargo test locked قبل الدمج.", "نفّذ cargo test --locked قبل الدمج. سجّل النتيجة."],
+    ["أوقف الاستيراد إذا كان count < limit.", "إذا كان count < limit فأوقف الاستيراد.", "أوقف الاستيراد إذا كان count > limit.", "أوقف الاستيراد إذا كان count < limit. اطبع العدد."]
+  ],
+  "zh": [
+    ["等待5秒后重试。", "等待5秒后重试！", "等待60秒后重试。", "等待5秒后重试。保存日志。"],
+    ["审核前不要发布软件包。", "不要在审核前发布软件包。", "审核前发布软件包。", "审核前不要发布软件包。请求批准。"],
+    ["合并前运行 cargo test --locked。", "合并前请运行 cargo test --locked。", "合并前运行 cargo test locked。", "合并前运行 cargo test --locked。记录结果。"],
+    ["如果 count < limit，停止导入。", "当 count < limit 时，中止导入。", "如果 count > limit，停止导入。", "如果 count < limit，停止导入。输出数量。"]
+  ],
+  "ja": [
+    ["5秒待ってから再試行する。", "5秒待ってから再試行する！", "60秒待ってから再試行する。", "5秒待ってから再試行する。ログを保存する。"],
+    ["レビュー前にパッケージを公開しない。", "パッケージをレビュー前に公開しない。", "レビュー前にパッケージを公開する。", "レビュー前にパッケージを公開しない。承認を求める。"],
+    ["マージ前に cargo test --locked を実行する。", "マージ前にコマンド cargo test --locked を実行する。", "マージ前に cargo test locked を実行する。", "マージ前に cargo test --locked を実行する。結果を記録する。"],
+    ["count < limit ならインポートを停止する。", "インポートは count < limit なら中止する。", "count > limit ならインポートを停止する。", "count < limit ならインポートを停止する。件数を表示する。"]
+  ],
+  "th": [
+    ["รอ 5 วินาทีก่อนลองใหม่", "รอ 5 วินาทีก่อนลองใหม่!", "รอ 60 วินาทีก่อนลองใหม่", "รอ 5 วินาทีก่อนลองใหม่ บันทึกข้อมูล"],
+    ["ห้ามเผยแพร่แพ็กเกจก่อนตรวจสอบ", "ก่อนตรวจสอบห้ามเผยแพร่แพ็กเกจ", "เผยแพร่แพ็กเกจก่อนตรวจสอบ", "ห้ามเผยแพร่แพ็กเกจก่อนตรวจสอบ ขออนุมัติ"],
+    ["รัน cargo test --locked ก่อนรวมโค้ด", "รันคำสั่ง cargo test --locked ก่อนรวมโค้ด", "รัน cargo test locked ก่อนรวมโค้ด", "รัน cargo test --locked ก่อนรวมโค้ด บันทึกผล"],
+    ["หยุดการนำเข้าถ้า count < limit", "ถ้า count < limit ให้หยุดการนำเข้า", "หยุดการนำเข้าถ้า count > limit", "หยุดการนำเข้าถ้า count < limit แสดงจำนวน"]
+  ]
+}

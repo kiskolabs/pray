@@ -419,11 +419,17 @@ pray "sample/base", "~> 1.0"
     .expect("manifest parses");
 
     assert_eq!(
-        manifest.symbols.get("support_email").map(String::as_str),
+        manifest
+            .symbols
+            .get("support_email")
+            .and_then(serde_json::Value::as_str),
         Some("contact@pray-fixture.7c3e9a1b")
     );
     assert_eq!(
-        manifest.symbols.get("security_email").map(String::as_str),
+        manifest
+            .symbols
+            .get("security_email")
+            .and_then(serde_json::Value::as_str),
         Some("security@pray-fixture.7c3e9a1b")
     );
 }
@@ -463,11 +469,17 @@ compose("AGENTS.md"){
     .expect("manifest parses");
 
     assert_eq!(
-        manifest.symbols.get("support_email").map(String::as_str),
+        manifest
+            .symbols
+            .get("support_email")
+            .and_then(serde_json::Value::as_str),
         Some("contact@pray-fixture.7c3e9a1b")
     );
     assert_eq!(
-        manifest.symbols.get("security_email").map(String::as_str),
+        manifest
+            .symbols
+            .get("security_email")
+            .and_then(serde_json::Value::as_str),
         Some("security@pray-fixture.7c3e9a1b")
     );
     assert_eq!(manifest.targets.len(), 1);
@@ -487,11 +499,17 @@ pray do; support_email("a@pray-fixture.7c3e9a1b"); security_email("b@pray-fixtur
     .expect("manifest parses");
 
     assert_eq!(
-        manifest.symbols.get("support_email").map(String::as_str),
+        manifest
+            .symbols
+            .get("support_email")
+            .and_then(serde_json::Value::as_str),
         Some("a@pray-fixture.7c3e9a1b")
     );
     assert_eq!(
-        manifest.symbols.get("security_email").map(String::as_str),
+        manifest
+            .symbols
+            .get("security_email")
+            .and_then(serde_json::Value::as_str),
         Some("b@pray-fixture.7c3e9a1b")
     );
 }

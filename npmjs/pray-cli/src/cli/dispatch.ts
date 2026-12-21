@@ -17,6 +17,7 @@ import {
   vendorProject,
 } from "pray-core/vendor/index.js";
 import { driftProject, verifyProject } from "pray-core/verify/project.js";
+import { runAnalyze } from "./commands/analyze.js";
 import { parseCleanArguments } from "./commands/clean.js";
 import {
   runConfess,
@@ -67,6 +68,9 @@ export async function dispatchCommand(
     case "-h":
     case "--help":
       process.stdout.write(conciseHelpText());
+      return 0;
+    case "analyze":
+      await runAnalyze(rest);
       return 0;
     case "manifest":
       await printManifest();

@@ -1,0 +1,14 @@
+[
+  ["branch-naming","bugfix or chore","Which branch prefix is used for a bugfix or chore?",["fix/","patch/","feature/","trunk/"],1],
+  ["branch-naming","release candidate","Which branch prefix is used for a release candidate?",["trunk/","plan/","release/","candidate/"],0],
+  ["planned-release","last ISO week","Which week names a two-week sprint milestone?",["The first week","Next week","The last ISO week","The start of the month"],2],
+  ["planned-release","YYYYwNN","Which format is the default release period label?",["vX.Y.Z","YYYY-MM","YYYY-QN","YYYYwNN"],3],
+  ["efficiency-priorities","Minimize measured resource use","After meeting the hot-path performance budget, what comes next?",["Reduce source lines","Minimize measured resource use","Add caching","Change runtimes"],1],
+  ["delivery-budgets","absolute ceiling","What size check still applies if no growth baseline exists?",["Only growth","No check","The absolute ceiling","Only upload time"],2],
+  ["delivery-budgets","wall-clock build","What timing signal accompanies shipped artifact size?",["Wall-clock build or push time","Unit test count","CPU temperature","Download retries"],0],
+  ["durable-cache","older than the current generation","How should a fill older than the current cache generation be handled?",["Accept unconditionally","Replace the cursor","Merge blindly","Reject it"],3],
+  ["durable-cache","source-load ceiling","Which limit should be named when process state and local caches are both cleared?",["File name length","Source-load ceiling","Number of reviewers","Merge queue depth"],1],
+  ["minimal-implementation","feasibility number","Before implementing an unproven method, what evidence should be obtained?",["A small runnable feasibility check","A version bump","A full rewrite","A screenshot"],0],
+  ["dependency-policy","pins the resolved graph","What pins the resolved dependency graph for CI and developers?",["Manifest","Registry","Version range","Lockfile"],3],
+  ["finite-state-machines","model the event as a record","How should an event be modeled when who and when matter?",["Boolean","Counter","Record","Timestamp alone"],2]
+]

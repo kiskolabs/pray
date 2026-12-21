@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { PrayError } from "../errors.js";
 import { normalizeLineEndings } from "../hashing.js";
+import { checkExtras } from "../input-render.js";
 import type { Lockfile } from "../lockfile/types.js";
 import { targetMode, targetScoped } from "../manifest/destination.js";
 import type { ManifestTarget } from "../manifest/types.js";
@@ -17,6 +18,7 @@ import {
 import { renderLegacyCompose } from "./legacy.js";
 import { relocateManagedSpans } from "./patch.js";
 import { ensureSafeDestinationAncestors } from "./path-guard.js";
+import { expectedFile, plannedProvisionedFiles } from "./provisioned.js";
 import { retiredSpanChecksums } from "./reconcile.js";
 import {
   layoutRenderedContent,
@@ -27,6 +29,9 @@ import type { RenderedTarget } from "./types.js";
 
 /** Render all destination targets for a resolved project in memory. */
 export function renderProject(project: ResolvedProject): RenderedTarget[] {
+  checkExtras(project);
+  for (const file of plannedProvisionedFiles(project))
+    expectedFile(project, file);
   const rendered: RenderedTarget[] = [];
   for (const target of project.manifest.targets) {
     for (const output of target.outputs) {
@@ -130,5 +135,4 @@ function renderTarget(
   return renderLegacyCompose(project, target, output);
 }
 
-export { plannedProvisionedFiles } from "./provisioned.js";
-export { normalizeLineEndings };
+export { normalizeLineEndings, plannedProvisionedFiles };

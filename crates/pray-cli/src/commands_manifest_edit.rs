@@ -42,10 +42,20 @@ pub(crate) fn remove_command(name: String) -> PrayResult<()> {
         return Err(PrayError::Manifest(format!("package {name} not found")));
     }
 
-    pray_core::transaction::write_file(
-        &manifest_path,
-        remove_manifest_statement(&manifest_text, &name),
-    )?;
+    let updated = remove_manifest_statement(&manifest_text, &name);
+    let after = parse_manifest(&updated)?;
+    if after.packages.iter().any(|p| p.name == name)
+        || manifest
+            .packages
+            .iter()
+            .filter(|p| p.name != name)
+            .ne(after.packages.iter())
+    {
+        return Err(PrayError::Manifest(
+            "could not isolate package declaration".into(),
+        ));
+    }
+    pray_core::transaction::write_file(&manifest_path, updated)?;
     install_command(false, false, ResolveOptions::default(), false)?;
     Ok(())
 }
@@ -78,18 +88,26 @@ fn remove_manifest_statement(text: &str, name: &str) -> String {
         format!("package \"{name}\""),
         format!("package '{name}'"),
     ];
-    let mut lines: Vec<String> = text.lines().map(|line| line.to_string()).collect();
-    if let Some(index) = lines.iter().position(|line| {
-        let trimmed = line.trim_start();
-        prefixes
-            .iter()
-            .any(|prefix| trimmed.starts_with(prefix.as_str()))
-    }) {
-        lines.remove(index);
-        if index < lines.len() && lines[index].trim().is_empty() {
-            lines.remove(index);
-        } else if index > 0 && lines[index - 1].trim().is_empty() {
-            lines.remove(index - 1);
+    let mut depth = 0usize;
+    let mut lines = Vec::new();
+    for line in text.lines() {
+        let plain = pray_core::literal::strip_line_comment(line);
+        let statements = pray_core::statement_surface::expand_statement_surface(&plain);
+        let matches = |s: &str| prefixes.iter().any(|prefix| s.starts_with(prefix));
+        if depth == 0 && !statements.iter().any(|s| matches(s)) {
+            lines.push(line.to_string());
+            continue;
+        }
+        for statement in statements {
+            if depth == 0 && !matches(&statement) {
+                lines.push(statement);
+                continue;
+            }
+            if statement.ends_with(" do") {
+                depth += 1;
+            } else if statement == "end" {
+                depth = depth.saturating_sub(1);
+            }
         }
     }
     let mut output = lines.join("\n");

@@ -87,7 +87,7 @@ pray "sample/rules", "~> 1.0", path: "packages/rules", file: "rules.txt"
 
     it(`${flag} rejects a missing lock before creating outputs`, async () => {
       setup();
-      assert.equal(await runCli(["install", flag]), 3);
+      assert.equal(await runCli(["install", flag]), 6);
       assert.deepEqual(snapshot(outputs), [undefined, undefined, undefined]);
     });
 

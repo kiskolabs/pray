@@ -76,6 +76,24 @@
         "minLength": 1
       }
     },
+    "types": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": { "enum": ["String", "Boolean", "Int"] } },
+      "additionalProperties": { "$ref": "#/$defs/inputType" }
+    },
+    "inputs": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9._/-]+$" },
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "type": { "type": "string", "minLength": 1 },
+          "required": { "type": "boolean" },
+          "default": { "$ref": "#/$defs/inputValue" },
+          "summary": { "type": "string" }
+        }
+      }
+    },
     "exports": {
       "type": "object",
       "additionalProperties": {
@@ -144,7 +162,42 @@
       }
     }
   },
+  "if": { "anyOf": [{ "required": ["types"] }, { "required": ["inputs"] }] },
+  "then": { "properties": { "exports": { "additionalProperties": { "required": ["inputs"] } } } },
+  "else": { "properties": { "exports": { "additionalProperties": { "not": { "required": ["inputs"] } } } } },
   "$defs": {
+    "inputScalar": {
+      "oneOf": [
+        { "type": ["boolean", "string"] },
+        { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 }
+      ]
+    },
+    "inputValue": {
+      "oneOf": [
+        { "$ref": "#/$defs/inputScalar" },
+        { "type": "array", "items": { "$ref": "#/$defs/inputScalar" } }
+      ]
+    },
+    "inputType": {
+      "type": "object", "unevaluatedProperties": false,
+      "properties": { "summary": { "type": "string" } },
+      "oneOf": [
+        { "required": ["kind", "base"], "properties": {
+          "kind": { "const": "scalar" }, "base": { "enum": ["String", "Boolean", "Int", "Email", "Url"] },
+          "pattern": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[ -~]+$" },
+          "min_length": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+          "max_length": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+        } },
+        { "required": ["kind", "of"], "properties": {
+          "kind": { "const": "list" }, "of": { "type": "string", "minLength": 1 }, "join": { "type": "string" }
+        } },
+        { "required": ["kind", "values"], "properties": {
+          "kind": { "const": "enum" },
+          "values": { "type": "array", "minItems": 1, "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" } }
+        } }
+      ]
+    },
     "packageExport": {
       "type": "object",
       "additionalProperties": false,
@@ -162,6 +215,7 @@
           "type": ["string", "null"],
           "minLength": 1
         },
+        "inputs": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9._/-]+$" } },
         "only": {
           "type": "array",
           "items": {

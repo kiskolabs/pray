@@ -110,3 +110,29 @@ end
 generators.check(:dot_project_paths, input: name, examples: ["pkg"]) do |_segment, check|
   check.assert(:rejected, pray_rejected_path?("."))
 end
+
+generators.check(:prayer_inputs, input: generators.tuple(name, spaces), examples: [["alpha", 1]]) do |pair, check|
+  value, number = pair
+  root = File.expand_path("../../../fixtures/render/inputs", __dir__)
+  text = File.read("#{root}/Prayfile").sub("winner", value).sub("-7", number.to_s)
+  schema = File.read("#{root}/packages/base/base.prayspec").sub('"name" => {}', '"name" => {default: "fallback"}')
+  spec = Pray.parse_package_spec(schema)
+  manifest = Pray.parse_manifest(Pray::FormatManifest.format_recommended(Pray.parse_manifest(text), {}))
+  render = ->(source) { Pray::InputRender.substitute(source, manifest, spec, "note", "out") }
+  [value, "prayer", "project", "fallback"].each_with_index do |expected, index|
+    check.assert(:precedence, render.call("((pray:name))") == expected)
+    [manifest.export_binds, manifest.prayer_binds, manifest.symbols][index]&.delete((index == 2) ? "name" : "sample/base")
+  end
+  result = render.call("((pray:count)) ((pray:items)) ((pray:level))")
+  check.assert(:scalar_and_list, result == "#{number} [1,2] low")
+  check.assert(:stable, render.call(result) == result)
+  check.assert(:literal, render.call("((literal:pray:name))") == "((pray:name))")
+  manifest.symbols["count"] = number.to_s
+  %w[legacy declared strict].each do |policy|
+    manifest.symbols_policy = policy
+    render.call("((pray:count))")
+    check.assert(:reject_string_number, false)
+  rescue Pray::Error => error
+    check.assert(:reject_string_number, error.exit_code == 5)
+  end
+end

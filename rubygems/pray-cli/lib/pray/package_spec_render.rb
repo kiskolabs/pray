@@ -4,10 +4,19 @@ module Pray
   module PackageSpecRender
     module_function
 
+    def same_inputs?(local, base)
+      return false unless local.inputs == base.inputs && local.types == base.types
+      return true unless local.inputs || local.types
+
+      local.exports.transform_values(&:inputs) == base.exports.transform_values(&:inputs)
+    end
+
     def fork_spec_after_refresh(local, new_upstream, clean_replica, merged_content_paths)
       spec = local.dup
       spec.files = merged_content_paths.dup
       if clean_replica
+        spec.inputs = new_upstream.inputs
+        spec.types = new_upstream.types
         spec.exports = new_upstream.exports.dup
         spec.templates = new_upstream.templates.dup
       end
@@ -46,6 +55,8 @@ module Pray
 
     def push_content_fields(lines, spec)
       push_array(lines, "files", spec.files)
+      lines << "  spec.types = #{JSON.generate(spec.types)}" if spec.types
+      lines << "  spec.inputs = #{JSON.generate(spec.inputs)}" if spec.inputs
       push_exports(lines, spec.exports)
       push_named_paths(lines, "skills", spec.skills)
       push_named_paths(lines, "templates", spec.templates)
@@ -94,6 +105,7 @@ module Pray
         fields << "summary: #{quote(export.summary)}" if export.summary
         fields << "only: [#{string_array(export.only)}]" unless export.only.nil? || export.only.empty?
         fields << "except: [#{string_array(export.except)}]" unless export.except.nil? || export.except.empty?
+        fields << "inputs: #{JSON.generate(export.inputs)}" if export.inputs
         fields << "default_path: #{quote(export.default_path)}" if export.default_path
         lines << "    #{quote(name)} => { #{fields.join(", ")} },"
       end

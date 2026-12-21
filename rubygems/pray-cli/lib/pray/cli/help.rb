@@ -8,11 +8,11 @@ module Pray
         "plan [--remote]                        dry-run of install: dest after patch",
         "apply                                  apply the current plan",
         "verify [--strict]                      dest managed spans versus Prayfile.lock",
+        "analyze [--prayspec FILE]             measure installed text or local exports",
         "drift [--semantic]                     dest versus lock, then dest versus a fresh render",
         "render [--check]                       write dest from current inputs",
         "format, fmt                            rewrite Prayfile to recommended destination DSL"
       ].freeze
-
       PACKAGE_COMMANDS = [
         "add <name> [constraint] [--path PATH]  declare a package in Prayfile",
         "remove <name>                          remove a package from Prayfile",
@@ -21,7 +21,6 @@ module Pray
         "vendor                                 copy resolved packages locally",
         "clean                                  remove local cache and vendor trees"
       ].freeze
-
       DISTRIBUTION_COMMANDS = [
         "publish [--root PATH|--server URL|--to NAME] [--dry-run]",
         "login --server URL --email EMAIL",
@@ -29,11 +28,9 @@ module Pray
         "sync [--root PATH] [--peer URL ...]",
         "confess <package> | --from-lock SPAN_ID [--accepted|--rejected]"
       ].freeze
-
       TRUST_COMMANDS = [
         "trust list|show|add-key|remove-key|set-signed|set-allow|import-repo|import-registry|check"
       ].freeze
-
       INSPECT_COMMANDS = [
         "list                                   list declared packages",
         "search <query> [--source|--root|--url]  find packages in a distribution index",
@@ -42,7 +39,6 @@ module Pray
         "explain <package>                      show why a package was selected",
         "tree                                   print the dependency tree"
       ].freeze
-
       META_COMMANDS = [
         "init [--targets tool_a,tool_b]         create a starter Prayfile",
         "prayer init [name] [--path DIR]       scaffold a local prayer",
@@ -51,7 +47,6 @@ module Pray
         "package                                build a distributable prayer archive",
         "version | -V | --version               print the pray CLI version"
       ].freeze
-
       GLOBAL_OPTIONS = [
         "--no-input            disable prompts",
         "-q, --quiet           suppress non-error status stdout",
@@ -59,7 +54,6 @@ module Pray
         "--rm                  use an ephemeral home directory",
         "--trust [--global]    import trust on first use"
       ].freeze
-
       COMMAND_HELP = {
         "install" => <<~TEXT.strip,
           keep locked package versions and re-embed listed local compose sources
@@ -88,6 +82,7 @@ module Pray
           Without --strict, orphan-marker warnings print to stderr but exit 0.
           With --strict, any finding fails with exit code 6.
         TEXT
+        "analyze" => "measure installed text or local exports\n\nUsage: pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv]\n\nUse --frequency for complete rankings. CSV and JSONL select them automatically.\nUse --format counts to omit text, paths and case names from successful reports.",
         "drift" => <<~TEXT.strip,
           compare dest versus Prayfile.lock, then dest versus a fresh render
 

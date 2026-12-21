@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 1.31.0 (2026-12-20)
+
+- Declare typed inputs and defaults in a prayspec. Bind strings, booleans, integers and lists. Override project values for a prayer or one export (RFC 0127).
+- Override project strings for one local compose file. Write `((literal:pray:key))` to keep a placeholder unchanged.
+- Narrow a tree prayer with `only:` and `except:` paths.
+- Inspect which input values take precedence with `pray plan`. Accept `symbols policy: :legacy`, `:declared` and `:strict`. Enable `:strict` to reject undeclared placeholders and unknown keys.
+- Reject joined list values over 8 MiB, including publisher defaults.
+- Reject duplicate keys in literal maps and duplicate symbol bindings.
+- Preserve prayer, export and local bindings when running `pray format`. Keep a selected file export when a package has two compatible file exports.
+- Copy input types and defaults on a clean path-fork refresh. Preserve local input declarations on a dirty fork.
+- Analyze installed instructions and local edits with `pray analyze`. Choose word, sentence, diversity, phrase, duplicate and keyword reports (RFC 0128).
+- Configure analysis modules, ranking limits and stop words with `pray analyze --config FILE`.
+- Compare named input cases before installation with `pray analyze --prayspec FILE --config FILE`.
+- Include ranked text in the default analysis JSON. Use `--format text` for a count summary. Use `--format counts` to omit text, paths and case names from successful reports. Use `"redact": true` to hide ranked terms while retaining paths and locations.
+- Export word, sentence and phrase frequencies in JSON, JSONL or CSV with `pray analyze --frequency`, `--format jsonl` or `--format csv`. Include original spellings, per-file counts and every occurrence. Reject `"redact": true` in a frequency export.
+- Filter repeated sentences by word count, rank by excess words and check whether all original forms match exactly.
+- Preserve the following package when `pray remove` deletes a block with a trailing comment.
+- Preserve the complete report when piping large JSON results to another command.
+
 ## 1.30.0 (2026-12-19)
 
 - Preview updates with `pray update --dry-run --diff` and apply the reviewed plan only with `--expect ID` (RFC-0125).

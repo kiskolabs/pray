@@ -46,6 +46,11 @@ pub fn format_package_declaration(package: &ManifestPackage) -> String {
             format_string_keyword_list(&package.targets)
         ));
     }
+    for (key, paths) in [("only", &package.only), ("except", &package.except)] {
+        if !paths.is_empty() {
+            parts.push(format!("{key}: {}", serde_json::json!(paths)));
+        }
+    }
     if !package.features.is_empty() {
         parts.push(format!(
             "features: [{}]",

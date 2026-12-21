@@ -26,6 +26,8 @@ export function renderPackageSpec(spec: PackageSpec): string {
   pushOptional(lines, "changelog_uri", spec.changelogUri);
   pushOptional(lines, "prayfile_version", spec.prayfileVersion);
   pushArray(lines, "files", spec.files);
+  if (spec.types) lines.push("  spec.types = " + JSON.stringify(spec.types));
+  if (spec.inputs) lines.push("  spec.inputs = " + JSON.stringify(spec.inputs));
   pushExports(lines, spec.exports);
   pushNamedPaths(lines, "skills", spec.skills);
   pushNamedPaths(lines, "templates", spec.templates);
@@ -106,6 +108,8 @@ function pushExports(
     if (exportEntry.except && exportEntry.except.length > 0) {
       fields.push(`except: [${stringArray(exportEntry.except)}]`);
     }
+    if (exportEntry.inputs)
+      fields.push("inputs: " + JSON.stringify(exportEntry.inputs));
     if (exportEntry.defaultPath !== undefined) {
       fields.push(`default_path: ${quote(exportEntry.defaultPath)}`);
     }

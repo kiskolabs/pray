@@ -1,5 +1,4 @@
 #![deny(clippy::print_stdout, clippy::print_stderr)]
-
 mod apply_report;
 mod archive_members;
 mod auth_client;
@@ -16,6 +15,7 @@ mod cli_upgrade;
 mod cli_upgrade_cargo;
 mod cli_upgrade_http;
 mod command;
+mod commands_analyze;
 mod commands_doctor;
 mod commands_init;
 mod commands_init_prayer;
@@ -155,8 +155,8 @@ fn run(arguments: Vec<String>, json_preview: &mut bool) -> PrayResult<()> {
     } else {
         None
     };
-
     let execute = |command| match command {
+        Command::Analyze(args) => commands_analyze::analyze(args),
         Command::Manifest => manifest_command(),
         Command::Init { targets } => init_command(targets),
         Command::PrayerInit { name, directory } => prayer_init_command(name, directory),

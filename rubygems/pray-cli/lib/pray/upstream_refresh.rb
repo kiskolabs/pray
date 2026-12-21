@@ -50,7 +50,8 @@ module Pray
         package, old_upstream, new_upstream, old_package, new_package, line_merged
       )
       write_content_files(package.root, old_content, merged)
-      write_refreshed_spec(package, new_package, old_content, local_content, merged)
+      clean = clean_replica?(old_content, local_content) && PackageSpecRender.same_inputs?(package.spec, old_package.spec)
+      write_refreshed_spec(package, new_package, clean, merged)
       line_merges[package.declaration.name] = line_merged unless line_merged.nil? || line_merged.empty?
       true
     end
@@ -62,7 +63,7 @@ module Pray
       )
       new_content = content_file_bytes(new_package.root, new_package.spec)
       write_content_files(package.root, {}, new_content)
-      write_refreshed_spec(package, new_package, {}, {}, new_content)
+      write_refreshed_spec(package, new_package, true, new_content)
       true
     end
 
@@ -111,12 +112,12 @@ module Pray
       [old_content, local_content, merged]
     end
 
-    def write_refreshed_spec(package, new_package, old_content, local_content, merged)
+    def write_refreshed_spec(package, new_package, clean, merged)
       spec_path = Resolve.find_prayspec_file(package.root)
       updated = PackageSpecRender.fork_spec_after_refresh(
         package.spec,
         new_package.spec,
-        clean_replica?(old_content, local_content),
+        clean,
         merged.keys
       )
       Transaction.write_file(spec_path, PackageSpecRender.render_package_spec(updated))

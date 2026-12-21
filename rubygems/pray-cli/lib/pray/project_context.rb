@@ -22,7 +22,7 @@ module Pray
       from_options(ProjectInvocationOptions.new)
     end
 
-    def from_options(options)
+    def from_options(options, preserve_manifest_path: false)
       cwd = Dir.pwd
       dotenv = Dotenv.load_dotenv_variables(cwd)
       project_root_hint = options.project_root ||
@@ -34,7 +34,9 @@ module Pray
         env_value(ENV_MANIFEST_PATH) ||
         dotenv[ENV_MANIFEST_PATH] ||
         "Prayfile"
-      manifest_path = if Pathname(manifest_hint).absolute?
+      manifest_path = if preserve_manifest_path
+        File.expand_path(manifest_hint, project_root)
+      elsif Pathname(manifest_hint).absolute?
         canonicalize_path(cwd, manifest_hint)
       else
         canonicalize_path(project_root, manifest_hint)

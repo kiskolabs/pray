@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Pray
-  PackageExport = Struct.new(:kind, :path, :summary, :only, :except, :default_path) do
-    def initialize(kind: "fragment", path: "", summary: nil, only: [], except: [], default_path: nil)
+  PackageExport = Struct.new(:kind, :path, :summary, :only, :except, :default_path, :inputs) do
+    def initialize(kind: "fragment", path: "", summary: nil, only: [], except: [], default_path: nil, inputs: nil)
       super
     end
   end
@@ -14,13 +14,13 @@ module Pray
   PackageSpec = Struct.new(
     :name, :version, :summary, :description, :authors, :maintainers, :license, :homepage,
     :source_code_uri, :changelog_uri, :prayfile_version, :files, :exports,
-    :skills, :templates, :adapters, :targets, :related, :dependencies, :metadata, :upstream, :git_upstream
+    :skills, :templates, :adapters, :targets, :related, :dependencies, :metadata, :upstream, :git_upstream, :types, :inputs
   ) do
     def initialize(
       name: "", version: "", summary: nil, description: nil, authors: [], maintainers: [], license: nil,
       homepage: nil, source_code_uri: nil, changelog_uri: nil, prayfile_version: nil,
       files: [], exports: {}, skills: {}, templates: {}, adapters: {}, targets: [],
-      related: [], dependencies: [], metadata: {}, upstream: nil, git_upstream: nil
+      related: [], dependencies: [], metadata: {}, upstream: nil, git_upstream: nil, types: nil, inputs: nil
     )
       super
     end
@@ -87,7 +87,13 @@ module Pray
           entry = literal.as_map
           raise Error.parse("prayspec", "export #{name} must be a map") unless entry
 
+          unknown = entry.keys - %w[type path summary only except default_path inputs]
+          raise Error.parse("prayspec", "unknown export field #{unknown.first}") unless unknown.empty?
+          inputs = entry["inputs"]&.as_array
+          raise Error.parse("prayspec", "expected input list") if entry.key?("inputs") && !inputs
+
           exports[name] = PackageExport.new(
+            inputs: inputs&.map { |item| string_from_value(item) },
             kind: map_string(entry, "type") || "fragment",
             path: map_string(entry, "path") || raise(Error.parse("prayspec", "export #{name} missing path")),
             summary: map_string(entry, "summary"),
@@ -180,6 +186,7 @@ module Pray
           if statement == "end"
             package = spec.canonicalized
             package.validate_relative_paths!
+            Inputs.validate(package)
             return package
           end
 
@@ -245,6 +252,9 @@ module Pray
         when "files" then spec.files = array_of_strings(value)
         when "targets" then spec.targets = array_of_strings(value)
         when "related" then spec.related = array_of_strings(value)
+        when "types", "inputs"
+          raise Error.parse("prayspec", "duplicate #{field}") if spec[field]
+          spec[field] = Literal.parse_literal_map(value).transform_values { |v| Inputs.data(v) }
         when "exports" then spec.exports = parse_exports(value)
         when "skills" then spec.skills = parse_skills(value)
         when "templates" then spec.templates = parse_templates(value)

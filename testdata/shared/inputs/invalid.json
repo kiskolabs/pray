@@ -1,0 +1,16 @@
+[
+  ["type: \"Int\"", "type: \"Missing\""],
+  ["default: \"low\"", "default: \"other\""],
+  ["default: \"OK\"", "default: \"lower\""],
+  ["^[A-Z]+$", "^(a+)+$"],
+  ["^[A-Z]+$", "["],
+  ["default: []", "default: [false]"],
+  ["inputs: [", "typo: ["],
+  ["inputs: [", "inputs: [\"unknown\", "],
+  ["type: \"Boolean\"", "type: \"Boolean\", default: \"true\""],
+  ["type: \"Int\"", "type: \"Int\", default: \"01\""],
+  ["type: \"Int\"", "type: \"Email\", default: \"invalid\""],
+  ["type: \"Int\"", "type: \"Url\", default: \"invalid\""],
+  ["type: \"Int\"", "type: \"String\", type: \"Int\""],
+  ["\"name\" => {}", "\"name\" => {type: \"Int\"}, \"name\" => {}"]
+]

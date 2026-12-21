@@ -35,9 +35,8 @@ module Pray
     end
 
     def provisioned_records(project)
-      symbols = project.manifest.symbols || {}
       Render.planned_provisioned_files(project).map do |file|
-        expected = Render.expected_provisioned_bytes(file.source, symbols, file.bytes)
+        expected = Render.expected_file(project, file)
         ProvisionedFileRecord.new(
           path: file.path.to_s.tr("\\", "/"),
           content_hash: Hashing.sha256_prefixed(expected.b),
@@ -63,7 +62,7 @@ module Pray
       PathSafety.validate_destination_path!(file.path)
       ensure_safe_destination_ancestors!(project.project_root, file.path, file.path)
       destination = File.join(project.project_root, file.path)
-      expected = Render.expected_provisioned_bytes(file.source, project.manifest.symbols || {}, file.bytes)
+      expected = Render.expected_file(project, file)
       record = previous[file.path.to_s.tr("\\", "/")]
       classify_destination(destination, file.path, expected, record)
     end
@@ -97,7 +96,7 @@ module Pray
       PathSafety.validate_destination_path!(file.path)
       ensure_safe_destination_ancestors!(project.project_root, file.path, file.path)
       destination = File.join(project.project_root, file.path)
-      expected = Render.expected_provisioned_bytes(file.source, project.manifest.symbols || {}, file.bytes)
+      expected = Render.expected_file(project, file)
       record = previous[file.path.to_s.tr("\\", "/")]
       status = classify_destination(destination, file.path, expected, record)
       if status == :write

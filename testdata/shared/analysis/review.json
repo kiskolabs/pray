@@ -1,0 +1,10 @@
+{
+  "frequency": {
+    "units": ["sentences"],
+    "min_count": 2,
+    "min_words": 8,
+    "order": "excess_words",
+    "limit": 20,
+    "originals": false
+  }
+}

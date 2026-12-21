@@ -11,10 +11,32 @@ pub(super) fn parse_exports(value: &str) -> PrayResult<BTreeMap<String, PackageE
             kind: "prayspec",
             message: format!("export {name} must be a map"),
         })?;
+        if let Some(key) = entry.keys().find(|k| {
+            !matches!(
+                k.as_str(),
+                "type" | "path" | "summary" | "only" | "except" | "default_path" | "inputs"
+            )
+        }) {
+            return Err(crate::inputs::invalid(format!(
+                "export {name} unknown field {key}"
+            )));
+        }
+        let inputs = entry
+            .get("inputs")
+            .map(|v| {
+                let error = || crate::inputs::invalid(format!("export {name} invalid inputs"));
+                v.as_array()
+                    .ok_or_else(error)?
+                    .iter()
+                    .map(|s| s.as_string().map(str::to_owned).ok_or_else(error))
+                    .collect::<PrayResult<Vec<_>>>()
+            })
+            .transpose()?;
         let missing_path_name = name.clone();
         exports.insert(
             name,
             PackageExport {
+                inputs,
                 kind: map_string(entry, "type").unwrap_or_else(|| "fragment".to_string()),
                 path: map_string(entry, "path").ok_or_else(|| PrayError::Parse {
                     kind: "prayspec",

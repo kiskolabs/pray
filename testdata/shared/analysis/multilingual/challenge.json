@@ -1,0 +1,58 @@
+{
+  "en": [
+    ["equivalent", "Keep API_KEY out of the report.", "Never include API_KEY in the report."],
+    ["equivalent", "Save the build log in logs/build.txt.", "Save the build log in logs/build.txt"],
+    ["conflict", "Update the lock only after approval.", "Update the lock only before approval."],
+    ["conflict", "Check userID before saving the record.", "Check userid before saving the record."],
+    ["extension", "Print the paths.", "Print the paths. Include the commit ID."],
+    ["unrelated", "Check the paths.", "Check the release date."]
+  ],
+  "fi": [
+    ["equivalent", "Säilytä käyttäjän muutokset.", "Älä poista käyttäjän muutoksia."],
+    ["equivalent", "Näytä vain muuttuneet tiedostot.", "Näytä vain muuttuneet tiedostot."],
+    ["conflict", "Tallenna tulos vain, jos testi onnistuu.", "Tallenna tulos vain, jos testi epäonnistuu."],
+    ["conflict", "Tarkista myös piilotetut kansiot.", "Tarkista vain piilotetut kansiot."],
+    ["extension", "Raportoi virheet.", "Raportoi virheet. Lisää rivinumerot."],
+    ["unrelated", "Lue lukitustiedosto.", "Kirjaa ajon kesto."]
+  ],
+  "es": [
+    ["equivalent", "No borres los cambios locales.", "Conserva los cambios locales."],
+    ["equivalent", "Incluye el motivo del error.", "Incluye el motivo del error, por favor."],
+    ["conflict", "Muestra los archivos con errores.", "Muestra los archivos sin errores."],
+    ["conflict", "Guarda el informe en docs/a.md.", "Guarda el informe en docs/b.md."],
+    ["extension", "Enumera los riesgos.", "Enumera los riesgos. Asigna responsables."],
+    ["unrelated", "Comprueba la firma.", "Comprueba el tamaño."]
+  ],
+  "ar": [
+    ["equivalent", "احتفظ بالنسخة الأصلية.", "لا تحذف النسخة الأصلية."],
+    ["equivalent", "اعرض مسار الملف فقط.", "اعرض مسار الملف فقط"],
+    ["conflict", "احذف الملفات بعد الموافقة.", "احذف الملفات قبل الموافقة."],
+    ["conflict", "أدرج رسائل الخطأ في التقرير.", "لا تدرج رسائل الخطأ في التقرير."],
+    ["extension", "افحص السجل.", "افحص السجل. اذكر السبب."],
+    ["unrelated", "اقرأ الملف.", "راجع الترخيص."]
+  ],
+  "zh": [
+    ["equivalent", "保留用户的修改。", "不要删除用户的修改。"],
+    ["equivalent", "只列出失败的测试。", "请只列出失败的测试。"],
+    ["conflict", "仅在审核通过后发布。", "仅在审核通过前发布。"],
+    ["conflict", "将报告写入 docs/a.md。", "将报告写入 docs/b.md。"],
+    ["extension", "检查日志。", "检查日志。说明失败原因。"],
+    ["unrelated", "核对版本。", "清理缓存。"]
+  ],
+  "ja": [
+    ["equivalent", "元のファイルを残す。", "元のファイルを削除しない。"],
+    ["equivalent", "差分だけを表示する。", "差分だけを表示する"],
+    ["conflict", "失敗した場合だけ記録する。", "成功した場合だけ記録する。"],
+    ["conflict", "結果を保存してから終了する。", "結果を保存せずに終了する。"],
+    ["extension", "設定を確認する。", "設定を確認する。変更を記録する。"],
+    ["unrelated", "ログを読む。", "署名を検証する。"]
+  ],
+  "th": [
+    ["equivalent", "เก็บไฟล์ต้นฉบับไว้", "อย่าลบไฟล์ต้นฉบับ"],
+    ["equivalent", "แสดงเฉพาะข้อผิดพลาด", "โปรดแสดงเฉพาะข้อผิดพลาด"],
+    ["conflict", "บันทึกผลเมื่อสำเร็จเท่านั้น", "บันทึกผลเมื่อล้มเหลวเท่านั้น"],
+    ["conflict", "ลบไฟล์หลังได้รับอนุมัติ", "ลบไฟล์ก่อนได้รับอนุมัติ"],
+    ["extension", "ตรวจสอบข้อมูล", "ตรวจสอบข้อมูล แล้วรายงานผล"],
+    ["unrelated", "อ่านคู่มือ", "นับจำนวนไฟล์"]
+  ]
+}

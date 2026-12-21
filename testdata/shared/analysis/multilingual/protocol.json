@@ -1,0 +1,12 @@
+{
+  "split": "test",
+  "universal_dependencies": "r2.16",
+  "git": "v2.49.0",
+  "paws_x": {"offset": 0, "length": 100, "languages": ["en","de","fr","es","ja"]},
+  "xnli": {"languages":["en","de","fr","es"], "selection":"all aligned IDs with a change in English negative or modal cue sequence"},
+  "contract_nli": {"selection":"all documents, one line per span, all annotated evidence; compare repeated segments overlapping evidence across distinct documents"},
+  "segment": {"min_words":8,"min_count":2,"top":20},
+  "passage": {"width":4,"min_words":12,"jaccard":0.6,"containment":0.9,"rank":"Jaccard then containment then source order","top":20},
+  "cluster": {"k":6,"min_words":12,"language":"en"},
+  "action": "none"
+}

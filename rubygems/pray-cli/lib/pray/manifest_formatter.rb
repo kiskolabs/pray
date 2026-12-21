@@ -24,8 +24,10 @@ module Pray
           "exports: [#{format_string_keyword_list(package.exports)}]"
         end
       end
-      parts << "targets: [#{format_string_keyword_list(package.targets)}]" unless package.targets.empty?
-      parts << "features: [#{format_string_keyword_list(package.features)}]" unless package.features.empty?
+      %i[targets only except features].each do |key|
+        values = package[key]
+        parts << "#{key}: [#{values.map { |value| JSON.generate(value) }.join(", ")}]" unless values.empty?
+      end
       parts << "optional: true" if package.optional
       parts.join(", ")
     end

@@ -102,6 +102,7 @@ async function runWithInvocation(argumentsList: string[]): Promise<number> {
     if (
       command === "verify" ||
       command === "drift" ||
+      command === "analyze" ||
       (command === "render" && rest.includes("--check"))
     )
       return await checkProject(projectRoot(), execute);

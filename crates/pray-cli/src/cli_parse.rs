@@ -22,6 +22,7 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
         .next()
         .ok_or_else(|| PrayError::Usage("pray requires a command; run pray --help".to_string()))?;
     match command.as_str() {
+        "analyze" => Ok(Command::Analyze(iter.collect())),
         "manifest" => Ok(Command::Manifest),
         "init" => {
             let mut targets = Vec::new();

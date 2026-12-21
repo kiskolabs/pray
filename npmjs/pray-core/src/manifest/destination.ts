@@ -119,6 +119,18 @@ export function upsertPackageAt(
       `package ${packageEntry.name} declared with conflicting sources`,
     );
   }
+  for (const filter of ["only", "except"] as const) {
+    if (
+      existing[filter] &&
+      packageEntry[filter] &&
+      JSON.stringify(existing[filter]) !== JSON.stringify(packageEntry[filter])
+    ) {
+      throw PrayError.manifest(
+        "conflicting folder filters for " + packageEntry.name,
+      );
+    }
+    existing[filter] ??= packageEntry[filter];
+  }
   for (const exportName of packageEntry.exports) {
     if (!existing.exports.includes(exportName)) {
       existing.exports.push(exportName);

@@ -7,6 +7,7 @@ module Pray
   module CLI
     def parse_command(arguments)
       arguments = arguments.dup
+      return [:analyze, arguments.drop(1)] if arguments.first == "analyze"
       return parse_upstream_command(arguments.drop(1)) if arguments.first == "upstream"
 
       flags = {

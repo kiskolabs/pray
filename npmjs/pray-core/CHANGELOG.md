@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 1.31.0 (2026-12-20)
+
+- Validate typed prayspec inputs, defaults and export placeholders. Resolve export, prayer and project values in that order before using defaults (RFC 0127).
+- Parse local compose binds, `((literal:pray:key))` and consumer `only:` / `except:` filters on a tree prayer.
+- Accept `symbols_policy` values `legacy`, `declared` and `strict`. Treat omitted policy as `legacy`.
+- Reject a joined list value larger than 8 MiB, including a publisher default.
+- Reject duplicate keys in literal maps and duplicate symbol bindings.
+- Preserve symbols policy and scoped binds when formatting a manifest. Keep a selected export when a package has two compatible exports of the same role.
+- Copy input types, defaults and export input lists on a clean path-fork refresh. Preserve local input declarations on a dirty fork.
+- Analyze installed destinations or compare local exports under named input cases with `analyze` from `pray-core/analysis/index.js` (RFC 0128).
+- Rank sentence groups by excess words, filter by minimum word count and check literal equality even when original forms are hidden.
+- Iterate frequency rows with `prepare` from `pray-core/analysis/index.js`. Select phrase lengths, count bounds, original spellings and occurrence locations. Reject `redact: true` in frequency mode.
+- Return per-document and combined statistics in `pray.analysis/1` reports. Select modules, ranking limits and term redaction. Include ranked text in default reports. Omit ranked terms when redaction is set.
+
 ## 1.30.0 (2026-12-19)
 
 - Compute content-bound update plan IDs, JSON previews, and bounded path-fork diffs for RFC-0125.

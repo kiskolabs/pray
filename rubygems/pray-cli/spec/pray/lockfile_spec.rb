@@ -129,4 +129,57 @@ RSpec.describe Pray::LockfileIO do
       expect { Pray.parse_lockfile(text) }.to raise_error(Pray::Error, /lockfile/)
     end
   end
+
+  context "with complete lock records" do
+    let(:original) { File.read(File.expand_path("../../../../examples/simple-project/Prayfile.lock", __dir__)) }
+
+    it "requires a producer on both sides of an equivalence check" do
+      lock = Pray.parse_lockfile(original)
+      missing = lock.dup
+      missing.generated_by = ""
+      expect(Pray.lockfiles_equivalent?(lock, missing)).to be(false)
+      expect(Pray.lockfiles_equivalent?(missing, lock)).to be(false)
+    end
+
+    it "rejects incomplete or mistyped records before resolution", :aggregate_failures do
+      [
+        ->(data) { data["source"].first["name"] = 1 },
+        ->(data) { data["package"].first.delete("dependencies") },
+        ->(data) { data["package"].first["dependencies"] = [1] },
+        ->(data) { data["target"].first["outputs"] = false },
+        ->(data) { data["managed_span"].first["open_line"] = -1 },
+        ->(data) { data["managed_span"].first["open_line"] = 0 },
+        ->(data) { data["managed_span"].first["close_line"] = 1.5 },
+        ->(data) { data["managed_span"].first["silenced"] = "false" },
+        ->(data) { data["environment"] = false },
+        ->(data) { data["provisioned"] = [{"path" => false}] },
+        ->(data) { data["package"].first["upstream"] = {"name" => 1} }
+      ].each do |change|
+        data = PerfectTOML.parse(original)
+        change.call(data)
+        expect { Pray.parse_lockfile(PerfectTOML.generate(data)) }.to raise_error(Pray::Error, /lockfile/)
+      end
+    end
+
+    it "requires a closing line after the opening line" do
+      lock = Pray.parse_lockfile(original)
+      span = lock.managed_span.first
+      [span.open_line, span.open_line - 1].each do |line|
+        span.close_line = line
+        expect { Pray.parse_lockfile(Pray.serialize_lockfile(lock)) }.to raise_error(Pray::Error, /lockfile/)
+      end
+    end
+
+    it "preserves the timestamp when UTF-8 bytes are unchanged" do
+      lock = Pray.parse_lockfile(original)
+      lock.environment = "kesä"
+      Dir.mktmpdir do |root|
+        path = File.join(root, "Prayfile.lock")
+        Pray.write_lockfile(path, lock)
+        File.utime(1, 1, path)
+        Pray.write_lockfile_if_changed(path, lock)
+        expect(File.mtime(path).to_i).to eq(1)
+      end
+    end
+  end
 end

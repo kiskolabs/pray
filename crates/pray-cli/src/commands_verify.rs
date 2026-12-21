@@ -22,7 +22,7 @@ pub(crate) fn render_command(check_only: bool) -> PrayResult<()> {
         previous_lockfile.as_ref(),
     )?;
     if check_only {
-        return ensure_rendered_outputs_current(&project, &laid_out);
+        return ensure_rendered_outputs_current(&project, &laid_out, previous_lockfile.as_ref());
     }
     let lockfile = build_lockfile(&project, &laid_out, previous_lockfile.as_ref())?;
     write_rendered_targets_with_previous_lockfile(&project, &rendered, previous_lockfile.as_ref())?;

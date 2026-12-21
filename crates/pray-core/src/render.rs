@@ -1,3 +1,4 @@
+pub use crate::input_render::input_plan;
 use crate::paths::validate_destination_path;
 use crate::resolve::ResolvedProject;
 use crate::{PrayError, PrayResult};
@@ -11,6 +12,10 @@ pub struct RenderedTarget {
 }
 
 pub fn render_project(project: &ResolvedProject) -> PrayResult<Vec<RenderedTarget>> {
+    crate::input_render::check_extras(project)?;
+    for file in planned_provisioned_files(project)? {
+        file.expected_bytes(project)?;
+    }
     let mut rendered = Vec::new();
     for target in &project.manifest.targets {
         for output in &target.outputs {

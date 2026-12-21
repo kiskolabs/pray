@@ -19,32 +19,49 @@ pub fn substitute_pray_symbols(
     text: &str,
     symbols: &BTreeMap<String, String>,
 ) -> PrayResult<String> {
+    expand(text, |key| {
+        symbols.get(key).cloned().ok_or_else(|| {
+            PrayError::Render(format!(
+                "unknown pray symbol `{key}`; declare it in `pray do ... end`"
+            ))
+        })
+    })
+}
+
+pub(crate) fn expand(
+    text: &str,
+    mut lookup: impl FnMut(&str) -> PrayResult<String>,
+) -> PrayResult<String> {
     let mut output = String::with_capacity(text.len());
     let mut rest = text;
-
-    while let Some(start) = rest.find(PLACEHOLDER_PREFIX) {
-        output.push_str(&rest[..start]);
-        let after_prefix = &rest[start + PLACEHOLDER_PREFIX.len()..];
-        let Some(end) = after_prefix.find(PLACEHOLDER_SUFFIX) else {
-            return Err(PrayError::Render(
-                "unclosed ((pray:...) placeholder".to_string(),
-            ));
+    while let Some(index) = rest.find("((") {
+        output.push_str(&rest[..index]);
+        rest = &rest[index..];
+        let literal = rest.starts_with("((literal:pray:");
+        let Some(after) = rest.strip_prefix(if literal {
+            "((literal:pray:"
+        } else {
+            PLACEHOLDER_PREFIX
+        }) else {
+            output.push('(');
+            rest = &rest[1..];
+            continue;
         };
-        let path = &after_prefix[..end];
-        if !is_pray_symbol_key(path) {
+        let (key, tail) = after
+            .split_once(PLACEHOLDER_SUFFIX)
+            .ok_or_else(|| PrayError::Render("unclosed ((pray:...) placeholder".into()))?;
+        if !is_pray_symbol_key(key) {
             return Err(PrayError::Render(format!(
-                "invalid ((pray:...)) path `{path}`"
+                "invalid ((pray:...)) path `{key}`"
             )));
         }
-        let Some(value) = symbols.get(path) else {
-            return Err(PrayError::Render(format!(
-                "unknown pray symbol `{path}`; declare it in `pray do ... end`"
-            )));
-        };
-        output.push_str(value);
-        rest = &after_prefix[end + PLACEHOLDER_SUFFIX.len()..];
+        if literal {
+            output.push_str(&format!("((pray:{key}))"));
+        } else {
+            output.push_str(&lookup(key)?);
+        }
+        rest = tail;
     }
-
     output.push_str(rest);
     Ok(output)
 }

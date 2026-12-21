@@ -5,6 +5,8 @@ module Pray
     module_function
 
     def render_project(project)
+      InputRender.check_extras(project)
+      planned_provisioned_files(project).each { |file| expected_file(project, file) }
       project.manifest.targets.flat_map do |target|
         target.outputs.map do |output|
           rendered = render_target(project, target, output)

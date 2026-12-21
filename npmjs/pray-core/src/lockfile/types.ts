@@ -118,35 +118,44 @@ export interface Lockfile {
   provisioned: ProvisionedFileRecord[];
 }
 
+// Match UTF-8 byte order without requiring Node in the portable parser.
+function compareText(left: string, right: string): number {
+  for (let i = 0; i < left.length && i < right.length; i++) {
+    const difference = left.codePointAt(i)! - right.codePointAt(i)!;
+    if (difference) return difference;
+  }
+  return left.length - right.length;
+}
+
 export function canonicalLockfile(lockfile: Lockfile): Lockfile {
   return {
     ...lockfile,
     source: [...lockfile.source].sort((left, right) =>
-      left.name.localeCompare(right.name),
+      compareText(left.name, right.name),
     ),
     package: [...lockfile.package].sort(
       (left, right) =>
-        left.name.localeCompare(right.name) ||
-        (left.source ?? "").localeCompare(right.source ?? "") ||
-        left.version.localeCompare(right.version),
+        compareText(left.name, right.name) ||
+        compareText(left.source ?? "", right.source ?? "") ||
+        compareText(left.version, right.version),
     ),
     target: [...lockfile.target].sort((left, right) =>
-      left.name.localeCompare(right.name),
+      compareText(left.name, right.name),
     ),
     managed_span: [...lockfile.managed_span].sort(
       (left, right) =>
-        left.target.localeCompare(right.target) ||
+        compareText(left.target, right.target) ||
         left.open_line - right.open_line ||
-        left.id.localeCompare(right.id),
+        compareText(left.id, right.id),
     ),
     provisioned: [...(lockfile.provisioned ?? [])].sort(
       (left, right) =>
-        left.path.localeCompare(right.path) ||
-        left.package.localeCompare(right.package),
+        compareText(left.path, right.path) ||
+        compareText(left.package, right.package),
     ),
   };
 }
 
 /** Published package version string for this TypeScript surface. */
-export const PACKAGE_VERSION = "1.30.0";
+export const PACKAGE_VERSION = "1.31.0";
 export const GENERATED_BY = `pray ${PACKAGE_VERSION} (typescript)`;

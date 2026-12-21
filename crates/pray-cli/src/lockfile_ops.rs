@@ -1,7 +1,6 @@
-use pray_core::lockfile::{lockfiles_equivalent, read_lockfile, Lockfile};
+use pray_core::lockfile::{lockfiles_equivalent, Lockfile};
 use pray_core::{PrayError, PrayResult};
 use std::fs;
-use std::path::Path;
 
 pub(crate) fn build_lockfile(
     project: &pray_core::resolve::ResolvedProject,
@@ -26,15 +25,6 @@ pub(crate) fn build_lockfile(
     Ok(lockfile.canonicalized())
 }
 
-pub(crate) fn ensure_existing_lockfile(path: &Path) -> PrayResult<Lockfile> {
-    if !path.exists() {
-        return Err(PrayError::Verify(
-            "missing Prayfile.lock; run pray install first".to_string(),
-        ));
-    }
-    read_lockfile(path)
-}
-
 pub(crate) fn ensure_lockfile_current(
     project: &pray_core::resolve::ResolvedProject,
     rendered: &[pray_core::render::RenderedTarget],
@@ -52,7 +42,17 @@ pub(crate) fn ensure_lockfile_current(
 pub(crate) fn ensure_rendered_outputs_current(
     project: &pray_core::resolve::ResolvedProject,
     laid_out: &[pray_core::render::RenderedTarget],
+    previous: Option<&Lockfile>,
 ) -> PrayResult<()> {
+    use pray_core::render::{provisioned_destination_statuses, ProvisionedDestinationStatus};
+    for (file, status) in provisioned_destination_statuses(project, previous)? {
+        if status != ProvisionedDestinationStatus::Unchanged {
+            return Err(PrayError::Render(format!(
+                "Provisioned file `{}` is missing or stale. Run `pray plan` to inspect the change.",
+                file.path.display()
+            )));
+        }
+    }
     for target in laid_out {
         let path = project.project_root.join(&target.path);
         let on_disk = fs::read_to_string(&path).map_err(PrayError::from)?;

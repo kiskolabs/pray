@@ -1,4 +1,6 @@
 import { PrayError } from "../errors.js";
+import { stripLineComment } from "../literal/lines.js";
+import { expandStatementSurface } from "../literal/statement-surface.js";
 import {
   formatPackageDeclaration,
   parseManifest,
@@ -34,9 +36,18 @@ export function removeManifestStatement(
     `package "${packageName}"`,
     `package '${packageName}'`,
   ];
-  const lines = manifestText.split(/\r?\n/).filter((line) => {
-    const trimmed = line.trim();
-    return !prefixes.some((prefix) => trimmed.startsWith(prefix));
+  let depth = 0;
+  const lines = manifestText.split(/\r?\n/).flatMap((line) => {
+    const statements = expandStatementSurface(stripLineComment(line));
+    const matches = (s: string) =>
+      prefixes.some((prefix) => s.startsWith(prefix));
+    if (!depth && !statements.some(matches)) return [line];
+    return statements.filter((statement) => {
+      if (!depth && !matches(statement)) return true;
+      if (statement.endsWith(" do")) depth++;
+      if (statement === "end") depth--;
+      return false;
+    });
   });
   return `${lines.join("\n").replace(/\n*$/, "")}\n`;
 }
@@ -80,5 +91,11 @@ export function removePackageFromManifest(
   if (!manifest.packages.some((packageEntry) => packageEntry.name === name)) {
     throw PrayError.manifest(`package ${name} not found`);
   }
-  writeProjectFile(manifestPath, removeManifestStatement(manifestText, name));
+  const updated = removeManifestStatement(manifestText, name);
+  if (
+    JSON.stringify(parseManifest(updated).packages) !==
+    JSON.stringify(manifest.packages.filter((p) => p.name !== name))
+  )
+    throw PrayError.manifest("could not isolate package declaration");
+  writeProjectFile(manifestPath, updated);
 }

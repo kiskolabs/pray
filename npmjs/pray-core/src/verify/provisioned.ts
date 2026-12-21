@@ -4,7 +4,7 @@ import type { Lockfile } from "../lockfile/types.js";
 import { readRegularBytes } from "../render/destination-io.js";
 import { checkedDestination } from "../render/path-guard.js";
 import {
-  expectedProvisionedBytes,
+  expectedFile,
   plannedProvisionedFiles,
 } from "../render/provisioned.js";
 import type { ResolvedProject } from "../resolve/types.js";
@@ -51,11 +51,7 @@ export function pushProvisionedFindings(
       continue;
     }
     const destinationBytes = readRegularBytes(absolute, pathText);
-    const expectedBytes = expectedProvisionedBytes(
-      file.source,
-      project.manifest.symbols ?? {},
-      file.bytes,
-    );
+    const expectedBytes = expectedFile(project, file);
     const destinationHash = sha256Prefixed(destinationBytes);
     if (destinationHash !== sha256Prefixed(expectedBytes)) {
       const owned = previous.get(pathText) === destinationHash;

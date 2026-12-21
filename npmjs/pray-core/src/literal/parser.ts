@@ -177,6 +177,8 @@ class LiteralParser {
         throw PrayError.parse("literal", "expected ':' or '=>' after map key");
       }
       const value = this.parseValue();
+      if (entries.has(key))
+        throw PrayError.parse("literal", `duplicate field ${key}`);
       entries.set(key, value);
       this.skipWhitespace();
       if (this.peek() === ",") {
@@ -279,8 +281,6 @@ function unescapeCharacter(character: string): string {
       return "\r";
     case "t":
       return "\t";
-    case "\\":
-      return "\\";
     case '"':
       return '"';
     case "'":

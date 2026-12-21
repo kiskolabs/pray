@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe "large lockfile parsing" do
+RSpec.describe "lockfile resource budgets" do
   def destination_ledger
     header = <<~TOML
       prayfile_lock = "1"
@@ -56,15 +56,68 @@ RSpec.describe "large lockfile parsing" do
       names = (0...1000).map { |index| "./#{index}.txt" }
       names.each { |name| File.write(File.join(root, name), "content") }
       project = Pray::ResolvedProject.new(project_root: root)
+      package = Pray::ResolvedPackage.new(declaration: Pray::ManifestPackage.new(name: "sample/files"))
       destinations = []
       allocated = GC.stat(:total_allocated_objects)
       Pray::Render.collect_tree_files(project, root, File.join(root, "out/./nested"), names,
-        [], [], "sample/files", "files", destinations)
+        [], [], package, "files", destinations)
       used = GC.stat(:total_allocated_objects) - allocated
 
       expect(destinations.size).to eq(1000)
       expect(destinations.last.path).to eq("out/nested/999.txt")
       expect(used).to be < 100_000
+    end
+  end
+
+  context "when building path package locks" do
+    it "keeps package and artifact paths relative within the allocation budget" do
+      root = "/workspace/project"
+      packages = Array.new(100) do |index|
+        path = "#{root}/packages/#{index}"
+        Pray::ResolvedPackage.new(
+          declaration: Pray::ManifestPackage.new(name: "sample/#{index}"),
+          root: path, spec: Pray::PackageSpec.new(version: "1.0.0"),
+          artifact: "path:#{path}", tree_hash: "sha256:tree", artifact_hash: "sha256:artifact", selected_exports: ["a"]
+        )
+      end
+      before = GC.stat(:total_allocated_objects)
+      lock = Pray.build_lockfile("sha256:manifest", nil, root, [], [], [], packages, {}, {})
+      text = Pray.serialize_lockfile(lock)
+      allocated = GC.stat(:total_allocated_objects) - before
+
+      restored = Pray.parse_lockfile(text)
+      expect(restored.package.size).to eq(packages.size)
+      restored.package.each do |entry|
+        expect(entry.path).to eq("./packages/#{entry.name.split("/").last}")
+        expect(entry.artifact).to eq("path:#{entry.path}")
+      end
+      expect(allocated).to be < 15_000
+    end
+
+    it "matches lexical relative paths for combinations of separators and dot segments" do
+      ["/", "/work", "/work/./pkg"].each do |root|
+        ["", ".", "..", "pkg", "ä"].repeated_permutation(3) do |parts|
+          path = parts.join("/")
+          relative = Pathname(root).join(path).relative_path_from(Pathname(root)).to_s
+          expected = (relative == ".") ? relative : "./#{relative}"
+          expect(Pray::LockfileIO.relative_lockfile_path(root, path)).to eq(expected)
+        end
+      end
+    end
+
+    it "normalizes dot segments without confusing sibling roots or absolute artifacts" do
+      root = "/projects/work"
+      {
+        "/projects/work" => ".",
+        "/projects/workshop/pkg" => "./../workshop/pkg",
+        "/projects/work/./lib/../ä" => "./ä",
+        "/projects/work/../work/pkg/" => "./pkg",
+        "pkg//notes" => "./pkg/notes",
+        "../shared" => "./../shared"
+      }.each do |path, expected|
+        expect(Pray::LockfileIO.relative_lockfile_path(root, path)).to eq(expected)
+      end
+      expect(Pray::LockfileIO.normalize_lockfile_artifact(root, "path:/projects/work/other", "pkg")).to eq("path:./other")
     end
   end
 end

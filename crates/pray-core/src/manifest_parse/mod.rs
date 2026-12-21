@@ -5,6 +5,7 @@ use crate::{PrayError, PrayResult};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
+mod binds;
 mod blocks;
 mod call;
 mod decls;
@@ -128,8 +129,11 @@ impl<'a> BlockParser<'a> {
             self.upsert_package(manifest, package)?;
             return Ok(());
         }
+        if let Some(rest) = statement.strip_prefix("symbols ") {
+            return policy::symbols(manifest, rest);
+        }
         if statement == "pray do" || statement == "template do" {
-            self.parse_symbols_block(manifest)?;
+            self.read_binds(&mut manifest.symbols, None)?;
             return Ok(());
         }
         if let Some(rest) = statement

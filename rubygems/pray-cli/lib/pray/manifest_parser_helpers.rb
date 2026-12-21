@@ -144,6 +144,16 @@ module Pray
         [names, is_block]
       end
 
+      def folder_filter(keywords, name)
+        return [] unless keywords.key?(name)
+
+        paths = keyword_array(keywords, name)
+        if paths.empty? || paths.any?(&:empty?) || paths.size != keywords[name].as_array&.size
+          raise Error.parse("manifest", "#{name} requires a nonempty array of paths")
+        end
+        paths
+      end
+
       def parse_package_decl(rest)
         values, keywords = parse_call(rest)
         raise Error.parse("manifest", "agent missing name") if values.empty?
@@ -155,6 +165,8 @@ module Pray
           source: keywords["source"]&.as_string,
           exports: package_exports(keywords),
           targets: keyword_array(keywords, "targets"),
+          only: folder_filter(keywords, "only"),
+          except: folder_filter(keywords, "except"),
           features: keyword_array(keywords, "features"),
           optional: keywords["optional"]&.as_bool || false,
           path: keywords["path"]&.as_string,

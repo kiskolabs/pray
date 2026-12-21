@@ -128,3 +128,63 @@ export = "zshrc"
     assert.match(serializeLockfile(lockfile), /\[\[provisioned\]\]/);
   });
 });
+
+describe("canonical lock records", () => {
+  const original = readLockfile(
+    resolve(
+      import.meta.dirname,
+      "../../../examples/simple-project/Prayfile.lock",
+    ),
+  );
+
+  it("orders records by Unicode scalar value across locales", () => {
+    const names = ["😀", "a", "Z", "\ue000", "é", "e\u0301"];
+    const target = names.map((name) => ({ name, outputs: [] }));
+    const sorted = canonicalLockfile({ ...original, target });
+    assert.deepEqual(
+      sorted.target.map((entry) => entry.name),
+      ["Z", "a", "e\u0301", "é", "\ue000", "😀"],
+    );
+    assert.ok(
+      lockfilesEquivalent(sorted, { ...original, target: target.reverse() }),
+    );
+  });
+
+  it("round-trips control characters in TOML strings", () => {
+    const environment =
+      'é"\\' +
+      String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i), 127);
+    const text = serializeLockfile({ ...original, environment });
+    assert.equal(parseLockfile(text).environment, environment);
+  });
+
+  it("requires a producer on both sides of an equivalence check", () => {
+    const missing = { ...original, generated_by: "" };
+    assert.equal(lockfilesEquivalent(missing, original), false);
+    assert.equal(lockfilesEquivalent(original, missing), false);
+  });
+
+  it("rejects fractional, negative and imprecise line numbers", () => {
+    for (const line of [1.5, -1, Number.MAX_SAFE_INTEGER + 1]) {
+      const span = { ...original.managed_span[0], open_line: line };
+      assert.throws(
+        () => parseLockfileValue({ ...original, managed_span: [span] }),
+        PrayError,
+      );
+    }
+  });
+
+  it("requires ordered one-based marker lines", () => {
+    for (const [open_line, close_line] of [
+      [0, 1],
+      [2, 1],
+      [2, 2],
+    ]) {
+      const span = { ...original.managed_span[0], open_line, close_line };
+      assert.throws(
+        () => parseLockfileValue({ ...original, managed_span: [span] }),
+        PrayError,
+      );
+    }
+  });
+});

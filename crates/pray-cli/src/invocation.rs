@@ -127,7 +127,8 @@ fn require_environment_value(flag: &str, value: Option<String>) -> PrayResult<St
 fn is_top_level_command(token: &str) -> bool {
     matches!(
         token,
-        "manifest"
+        "analyze"
+            | "manifest"
             | "init"
             | "prayer"
             | "repo"

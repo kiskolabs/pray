@@ -8,6 +8,11 @@ require "fileutils"
 require "json"
 require "open3"
 require "tmpdir"
+require_relative "analysis-matrix"
+require_relative "frequency-matrix"
+require_relative "input-contract"
+require_relative "input-fork"
+require_relative "input-leaves"
 require_relative "owner-check"
 require_relative "recovery-check"
 require_relative "render-transitions"
@@ -20,7 +25,7 @@ TOOLS = {
   ruby: ["ruby", "rubygems/pray-cli/bin/pray"],
   typescript: ["node", "npmjs/pray-cli/bin/pray.js"]
 }.freeze
-FIXTURES = %w[compose-fragment provisioned registry-distribution tarball-package git-distribution].freeze
+FIXTURES = %w[compose-fragment provisioned inputs registry-distribution tarball-package git-distribution].freeze
 
 def run(tool, root, *args, success: true, exit_code: nil, env: {})
   env = {"PRAY_NO_VERSION_CHECK" => "1", "PRAY_CACHE" => File.join(root, "cache")}.merge(env)
@@ -36,6 +41,7 @@ def fixture(name)
   Dir.mktmpdir do |root|
     compose = %w[compose-fragment provisioned].include?(name)
     source = compose ? "render/compose-fragment" : "resolver/#{name}"
+    source = "render/inputs" if name == "inputs"
     FileUtils.cp_r("fixtures/#{source}/.", root)
     if name == "provisioned"
       spec = File.join(root, "packages/base/base.prayspec")
@@ -53,10 +59,13 @@ def portability(name, writer)
   fixture(name) do |root, lock, dest|
     run(writer, root, "install")
     expected = [File.binread(lock), File.binread(dest)]
+    raise "input bytes differ" if name == "inputs" && expected.last != File.binread("testdata/shared/inputs/expected.txt")
     ids = []
     TOOLS.each_key do |reader|
       run(reader, root, "verify", "--strict")
-      if name == "compose-fragment"
+      if name == "inputs"
+        ids << input_plan_ids(reader, root)
+      elsif name == "compose-fragment"
         ids << JSON.parse(run(reader, root, "update", "--dry-run", "--json")).fetch("plan_id")
       end
       run(reader, root, "install", "--frozen")
@@ -103,6 +112,14 @@ def invalid_lock(tool)
     original = File.binread(dest)
     altered = bytes.sub(/tree_hash = "sha256:[a-f0-9]{64}/, 'tree_hash = "sha256:' + "0" * 64)
     raise "missing hash" if bytes == altered
+    [bytes.sub(/^open_line = \d+$/, "open_line = 0"), bytes.sub(/^dependencies = .*$/, "")].each do |malformed|
+      raise "fixture lacks required lock field" if malformed == bytes
+      File.binwrite(lock, malformed)
+      %w[plan render install].each do |command|
+        run(tool, root, command, success: false, exit_code: 2)
+        raise "invalid lock changed project" unless File.binread(lock) == malformed && File.binread(dest) == original
+      end
+    end
     ["invalid [", altered, bytes.sub(/^generated_by = .*$/, 'generated_by = ""')].each do |invalid|
       File.binwrite(lock, invalid)
       run(tool, root, "install", "--frozen", success: false)
@@ -238,8 +255,16 @@ if ARGV.empty? || ARGV == ["inspect"]
 end
 failures = []
 TOOLS.each_key do |tool|
-  (ARGV.empty? ? FIXTURES + %w[registry parents search branches local selected cross compatible missing replaced all file tree prune compose downloads withdrawal package-base offline spans owner recovery reconcile adoption invalid preview unchanged markers damaged redirected provision-link nested] : ARGV).each do |name|
+  (ARGV.empty? ? FIXTURES + %w[analysis analysis-edge frequency input-contract input-leaves input-selection input-fork input-removal registry parents search branches local selected cross compatible missing replaced all file tree prune compose downloads withdrawal package-base offline spans owner recovery reconcile adoption invalid preview unchanged markers damaged redirected provision-link nested] : ARGV).each do |name|
     case name
+    when "analysis" then analysis_matrix(tool)
+    when "analysis-edge" then analysis_edge(tool)
+    when "frequency" then frequency_matrix(tool)
+    when "input-leaves" then input_leaves(tool)
+    when "input-fork" then input_fork(tool)
+    when "input-removal" then input_removal(tool)
+    when "input-selection" then input_selection(tool)
+    when "input-contract" then input_contract(tool)
     when "file", "tree", "prune", "compose" then update_outputs(tool, name)
     when "branches" then branch_checks(tool)
     when "local", "selected", "cross", "compatible", "missing", "replaced", "all" then named_update(tool, name.to_sym)

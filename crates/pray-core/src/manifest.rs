@@ -8,6 +8,7 @@ use std::path::Path;
 
 pub use crate::manifest_format::{format_package_declaration, replace_package_declaration};
 pub use crate::manifest_parse::parse_manifest;
+pub type Binds = BTreeMap<String, serde_json::Value>;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Manifest {
@@ -19,7 +20,16 @@ pub struct Manifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub publish_remotes: Vec<crate::publish_remote::ManifestPublishRemote>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub symbols: BTreeMap<String, String>,
+    pub symbols: Binds,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub symbols_policy: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub prayer_binds: BTreeMap<String, Binds>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub export_binds: BTreeMap<String, BTreeMap<String, Binds>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub local_binds: BTreeMap<String, BTreeMap<String, Binds>>,
+
     pub render: RenderPolicy,
     /// Deprecated Prayfile keywords encountered while parsing (`target`, `output`, `agent`, `skills`).
     #[serde(default, skip)]
@@ -117,6 +127,10 @@ pub struct ManifestPackage {
     pub targets: Vec<String>,
     #[serde(default)]
     pub features: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub only: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<String>,
     #[serde(default)]
     pub groups: Vec<String>,
     #[serde(default)]

@@ -22,11 +22,14 @@ pub(crate) fn serialize_recommended(manifest: &Manifest) -> String {
         }
     }
 
+    if let Some(policy) = &manifest.symbols_policy {
+        lines.push(format!("symbols policy: :{policy}"));
+    }
     if !manifest.symbols.is_empty() {
         lines.push(String::new());
         lines.push("pray do".to_string());
         for (key, value) in &manifest.symbols {
-            lines.push(format!("  {key} \"{value}\""));
+            lines.push(format!("  {key} {value}"));
         }
         lines.push("end".to_string());
     }
@@ -46,7 +49,10 @@ pub(crate) fn serialize_recommended(manifest: &Manifest) -> String {
                 };
                 lines.push(format!("compose \"{path}\"{header} do"));
                 for entry in &target.entries {
-                    lines.push(format!("  {}", format_destination_entry(entry, manifest)));
+                    lines.push(format!(
+                        "  {}",
+                        format_destination_entry(entry, manifest, path)
+                    ));
                 }
                 lines.push("end".to_string());
             }
@@ -54,7 +60,10 @@ pub(crate) fn serialize_recommended(manifest: &Manifest) -> String {
                 let path = target.skills.first().map(String::as_str).unwrap_or("");
                 lines.push(format!("tree \"{path}\" do"));
                 for entry in &target.entries {
-                    lines.push(format!("  {}", format_destination_entry(entry, manifest)));
+                    lines.push(format!(
+                        "  {}",
+                        format_destination_entry(entry, manifest, path)
+                    ));
                 }
                 lines.push("end".to_string());
             }
@@ -70,7 +79,7 @@ pub(crate) fn serialize_recommended(manifest: &Manifest) -> String {
     if !file_packages.is_empty() {
         lines.push(String::new());
         for package in file_packages {
-            lines.push(format_package_declaration(package));
+            lines.push(bound_package(package, manifest, ""));
         }
     }
 
@@ -82,7 +91,7 @@ pub(crate) fn serialize_recommended(manifest: &Manifest) -> String {
     if !unbound.is_empty() {
         lines.push(String::new());
         for package in unbound {
-            lines.push(format_package_declaration(package));
+            lines.push(bound_package(package, manifest, ""));
         }
     }
 
@@ -97,7 +106,7 @@ pub(crate) fn serialize_recommended(manifest: &Manifest) -> String {
                 .join(", ")
         ));
         for package in packages {
-            lines.push(format!("  {}", format_package_declaration(package)));
+            lines.push(format!("  {}", bound_package(package, manifest, "  ")));
         }
         lines.push("end".to_string());
     }
@@ -201,11 +210,16 @@ fn format_publish_remote(remote: &ManifestPublishRemote) -> String {
     lines.join("\n")
 }
 
-fn format_destination_entry(entry: &DestinationEntry, manifest: &Manifest) -> String {
+fn format_destination_entry(entry: &DestinationEntry, manifest: &Manifest, output: &str) -> String {
     match entry {
-        DestinationEntry::Local { path } => format!("pray \"{path}\""),
+        DestinationEntry::Local { path } => bound(
+            format!("pray \"{path}\""),
+            manifest.local_binds.get(output).and_then(|m| m.get(path)),
+            None,
+            "  ",
+        ),
         DestinationEntry::Package { name } => find_package(manifest, name)
-            .map(format_package_declaration)
+            .map(|p| bound_package(p, manifest, "  "))
             .unwrap_or_else(|| format!("pray \"{name}\"")),
     }
 }
@@ -230,4 +244,35 @@ fn grouped_packages(manifest: &Manifest) -> Vec<(Vec<String>, Vec<&ManifestPacka
             .push(package);
     }
     groups.into_iter().collect()
+}
+
+fn bound_package(package: &ManifestPackage, manifest: &Manifest, indent: &str) -> String {
+    bound(
+        format_package_declaration(package),
+        manifest.prayer_binds.get(&package.name),
+        manifest.export_binds.get(&package.name),
+        indent,
+    )
+}
+fn bound(
+    mut line: String,
+    values: Option<&crate::manifest::Binds>,
+    exports: Option<&std::collections::BTreeMap<String, crate::manifest::Binds>>,
+    indent: &str,
+) -> String {
+    if values.is_none() && exports.is_none() {
+        return line;
+    }
+    line.push_str(" do");
+    for (key, value) in values.into_iter().flatten() {
+        line.push_str(&format!("\n{indent}  {key} {value}"));
+    }
+    for (name, values) in exports.into_iter().flatten() {
+        line.push_str(&format!("\n{indent}  export {name:?} do"));
+        for (key, value) in values {
+            line.push_str(&format!("\n{indent}    {key} {value}"));
+        }
+        line.push_str(&format!("\n{indent}  end"));
+    }
+    format!("{line}\n{indent}end")
 }

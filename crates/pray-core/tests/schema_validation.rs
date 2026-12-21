@@ -244,3 +244,34 @@ fn distribution_config_validates_against_schema() {
         "schema should reject unknown protocol names"
     );
 }
+
+#[test]
+fn input_contract_models_validate() {
+    let root = workspace_root().join("fixtures/render/inputs");
+    let manifest = parse_manifest(&fs::read_to_string(root.join("Prayfile")).unwrap()).unwrap();
+    let spec =
+        parse_package_spec(&fs::read_to_string(root.join("packages/base/base.prayspec")).unwrap())
+            .unwrap();
+    assert_valid(
+        &load_validator("manifest.schema.json"),
+        &serde_json::to_value(manifest).unwrap(),
+        "input manifest",
+    );
+    let validator = load_validator("package.schema.json");
+    let mut model = serde_json::to_value(spec).unwrap();
+    assert_valid(&validator, &model, "input package");
+    for (field, invalid) in [
+        ("max_length", serde_json::json!(2147483648u64)),
+        ("min_length", serde_json::json!(2147483648u64)),
+        ("pattern", serde_json::json!("ä")),
+    ] {
+        let mut bad = model.clone();
+        bad["types"]["Code"][field] = invalid;
+        assert!(!validator.is_valid(&bad), "{field}");
+    }
+    model["exports"]["note"]
+        .as_object_mut()
+        .unwrap()
+        .remove("inputs");
+    assert!(!validator.is_valid(&model));
+}

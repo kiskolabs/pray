@@ -17,11 +17,12 @@ module Pray
         manifest.publish_remotes.each { |remote| lines << format_publish_remote(remote) }
       end
 
+      lines << "symbols policy: :#{manifest.symbols_policy}" if manifest.symbols_policy
       unless manifest.symbols.empty?
         lines << ""
         lines << "pray do"
         manifest.symbols.sort.each do |key, value|
-          lines << %(  #{key} "#{value}")
+          lines << %(  #{key} #{JSON.generate(value)})
         end
         lines << "end"
       end
@@ -40,14 +41,14 @@ module Pray
           end
           lines << %(compose "#{path}"#{header} do)
           target.entries.each do |entry|
-            lines << "  #{format_destination_entry(entry, manifest)}"
+            lines << "  #{format_destination_entry(entry, manifest, path)}"
           end
           lines << "end"
         when "tree"
           path = target.skills.first || ""
           lines << %(tree "#{path}" do)
           target.entries.each do |entry|
-            lines << "  #{format_destination_entry(entry, manifest)}"
+            lines << "  #{format_destination_entry(entry, manifest, path)}"
           end
           lines << "end"
         end
@@ -56,19 +57,19 @@ module Pray
       file_packages = manifest.packages.select(&:file)
       unless file_packages.empty?
         lines << ""
-        file_packages.each { |package| lines << ManifestMethods.format_package_declaration(package) }
+        file_packages.each { |package| lines << bound_package(manifest, package, "") }
       end
 
       unbound = manifest.packages.select { |package| !package.bound && !package.file && package.groups.empty? }
       unless unbound.empty?
         lines << ""
-        unbound.each { |package| lines << ManifestMethods.format_package_declaration(package) }
+        unbound.each { |package| lines << bound_package(manifest, package, "") }
       end
 
       grouped_packages(manifest).each do |group_names, packages|
         lines << ""
         lines << "group #{group_names.map { |name| ":#{name}" }.join(", ")} do"
-        packages.each { |package| lines << "  #{ManifestMethods.format_package_declaration(package)}" }
+        packages.each { |package| lines << "  #{bound_package(manifest, package, "  ")}" }
         lines << "end"
       end
 
@@ -134,13 +135,32 @@ module Pray
       lines.join("\n")
     end
 
-    def format_destination_entry(entry, manifest)
+    def format_destination_entry(entry, manifest, path)
       if entry.kind == "local"
-        return %(pray "#{entry.path}")
+        return bound(%(pray "#{entry.path}"), manifest.local_binds.dig(path, entry.path), nil, "  ")
       end
 
       package = find_package(manifest, entry.name)
-      package ? ManifestMethods.format_package_declaration(package) : %(pray "#{entry.name}")
+      package ? bound_package(manifest, package, "  ") : %(pray "#{entry.name}")
+    end
+
+    def bound_package(manifest, package, indent)
+      bound(ManifestMethods.format_package_declaration(package), manifest.prayer_binds[package.name],
+        manifest.export_binds[package.name], indent)
+    end
+
+    def bound(line, values, exports, indent)
+      return line unless values || exports
+
+      lines = ["#{line} do"]
+      (values || {}).sort.each { |key, value| lines << "#{indent}  #{key} #{JSON.generate(value)}" }
+      (exports || {}).sort.each do |name, binds|
+        lines << "#{indent}  export #{JSON.generate(name)} do"
+        binds.sort.each { |key, value| lines << "#{indent}    #{key} #{JSON.generate(value)}" }
+        lines << "#{indent}  end"
+      end
+      lines << "#{indent}end"
+      lines.join("\n")
     end
 
     def find_package(manifest, name)

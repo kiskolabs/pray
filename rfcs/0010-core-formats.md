@@ -10,6 +10,8 @@
 
 ## Summary
 
+RFC 0127 extends project symbols with typed literals, policy and scoped binds. Project blocks merge disjoint keys.
+
 Prayfile is the human-authored manifest. Meaning is the canonical model after parse. The parser rejects host-language execution. Lockfile rules live in RFC 0020. Package rules live in RFC 0011.
 
 ## Motivation
@@ -337,7 +339,7 @@ Forms:
 
 #### pray symbols (templating)
 
-Project-wide string symbols for package and local content. Declared once; applied to every compose fragment, local embed, and `file:` / tree text export.
+Project symbols apply to compose fragments, local embeds and text exports.
 
 ```manifest
 pray do
@@ -551,8 +553,6 @@ Prayfile keywords in use: `prayfile`, `source`, `compose`, `tree`, `pray`, `loca
 ## Unresolved questions
 
 Whether lockfile TOML is the interchange format, or JSON (the schema) is equally valid on disk (RFC 0020).
-
-Whether `symbols` substitution stays in v1.
 
 ## Future possibilities
 

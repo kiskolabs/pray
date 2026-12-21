@@ -15,35 +15,17 @@ module Pray
 
     def substitute_pray_symbols(text, symbols)
       lookup = symbols.is_a?(Hash) ? symbols : symbols.to_h
-      output = +""
-      rest = text
+      expand(text) do |key|
+        lookup[key] || raise(Error.render("unknown pray symbol `#{key}`; declare it in `pray do ... end`"))
+      end
+    end
 
-      loop do
-        start = rest.index(PLACEHOLDER_PREFIX)
-        unless start
-          output << rest
-          return output
-        end
+    def expand(text)
+      text.gsub(/\(\((literal:)?pray:(?:([A-Za-z0-9._\/-]+)\)\))?/) do
+        literal, key = Regexp.last_match.captures
+        raise Error.render("invalid or unclosed ((pray:...) placeholder") unless key
 
-        output << rest[0...start]
-        after_prefix = rest[(start + PLACEHOLDER_PREFIX.length)..]
-        end_index = after_prefix.index(PLACEHOLDER_SUFFIX)
-        raise Error.render("unclosed ((pray:...) placeholder") unless end_index
-
-        path = after_prefix[0...end_index]
-        unless pray_symbol_key?(path)
-          raise Error.render("invalid ((pray:...)) path `#{path}`")
-        end
-
-        value = lookup[path]
-        unless value
-          raise Error.render(
-            "unknown pray symbol `#{path}`; declare it in `pray do ... end`"
-          )
-        end
-
-        output << value
-        rest = after_prefix[(end_index + PLACEHOLDER_SUFFIX.length)..]
+        literal ? "((pray:#{key}))" : yield(key)
       end
     end
   end

@@ -1,10 +1,13 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { basename, relative as relativePath, resolve } from "node:path";
 import { packageMatchesEnvironment } from "../environment.js";
 import { PrayError } from "../errors.js";
+
+export { expectedFile, expectedProvisionedBytes } from "./expected.js";
+
 import { packageBoundToTree } from "../manifest/destination.js";
 import type { ResolvedPackage, ResolvedProject } from "../resolve/types.js";
-import { substitutePraySymbols } from "../substitute.js";
+
 import {
   dedupeProvisionedOwners,
   type PlannedProvisionedFile,
@@ -52,23 +55,6 @@ export function plannedProvisionedFiles(
     left.path.localeCompare(right.path),
   );
   return dedupeProvisionedOwners(sorted);
-}
-
-export function expectedProvisionedBytes(
-  source: string,
-  symbols: Record<string, string>,
-  plannedBytes?: Buffer,
-): Buffer {
-  const bytes = plannedBytes ?? readFileSync(source);
-  try {
-    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    return Buffer.from(substitutePraySymbols(decoded, symbols), "utf8");
-  } catch (error) {
-    if (error instanceof PrayError) {
-      throw error;
-    }
-    return bytes;
-  }
 }
 
 function collectExactFileBindings(
@@ -264,6 +250,13 @@ function collectTreeFiles(
     if (except.includes(relative)) {
       continue;
     }
+    matched = true;
+    const { only: included, except: excluded } = packageEntry.declaration;
+    if (
+      (included && !included.includes(relative)) ||
+      excluded?.includes(relative)
+    )
+      continue;
     const source = resolve(sourceRoot, relative);
     const path = relativePath(packageEntry.root, source).replaceAll("\\", "/");
     const bytes = packageEntry.gitForkChanges?.after.get(path);
@@ -278,7 +271,6 @@ function collectTreeFiles(
       package: packageEntry.declaration.name,
       export: exportName,
     });
-    matched = true;
   }
 
   if (!matched && only.length === 0 && except.length === 0) {

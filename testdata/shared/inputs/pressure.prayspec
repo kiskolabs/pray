@@ -1,0 +1,8 @@
+Package::Specification.new do |spec|
+  spec.name = "sample/base"
+  spec.version = "1.0.0"
+  spec.files = ["exports/a.md"]
+  spec.types = { "Code" => { kind: "scalar", base: "String", pattern: "^[A-Z]+$" } }
+  spec.inputs = { "code" => { type: "Code", default: "OK" }, "items" => { type: "[Int!]", default: [1,2,3] }, "flag" => { type: "Boolean", default: false } }
+  spec.exports = { "a" => { type: "fragment", path: "exports/a.md", inputs: ["code", "items", "flag"] } }
+end

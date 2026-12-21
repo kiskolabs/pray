@@ -1,11 +1,8 @@
-use crate::destination::{
-    bind_local_entry, bind_package_entry, export_kind_matches_role, new_destination_target,
-};
+use crate::destination::{bind_local_entry, bind_package_entry, new_destination_target};
 use crate::format_serialize::{serialize_recommended, target_has_extras};
 use crate::manifest::{
     DestinationMode, ExportRole, Manifest, ManifestLocal, ManifestPackage, ManifestTarget,
 };
-use crate::resolve::ResolvedProject;
 use crate::{PrayError, PrayResult};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -45,67 +42,9 @@ fn has_migratable_legacy_targets(manifest: &Manifest) -> bool {
     })
 }
 
-pub fn classify_format_hints(project: &ResolvedProject) -> BTreeMap<String, PackageFormatHint> {
-    let mut hints = BTreeMap::new();
-    for package in &project.packages {
-        let mut roles = Vec::new();
-        let mut file_path = package.declaration.file.clone();
-        for export_name in &package.selected_exports {
-            let Some(export) = package.spec.exports.get(export_name) else {
-                continue;
-            };
-            for role in [ExportRole::Fragment, ExportRole::Folder, ExportRole::File] {
-                if export_kind_matches_role(&export.kind, role) && !roles.contains(&role) {
-                    roles.push(role);
-                }
-            }
-            if file_path.is_none() && export.kind == "file" {
-                file_path = export
-                    .default_path
-                    .clone()
-                    .or_else(|| Some(export_name.clone()));
-            }
-        }
-        let exports =
-            ambiguous_exports_for_roles(&package.selected_exports, &package.spec.exports, &roles);
-        hints.insert(
-            package.declaration.name.clone(),
-            PackageFormatHint {
-                roles,
-                file_path,
-                exports,
-            },
-        );
-    }
-    hints
-}
-
-fn ambiguous_exports_for_roles(
-    selected_exports: &[String],
-    exports: &BTreeMap<String, crate::package_spec::PackageExport>,
-    roles: &[ExportRole],
-) -> Vec<String> {
-    let mut ambiguous = Vec::new();
-    for role in roles {
-        let matching: Vec<String> = selected_exports
-            .iter()
-            .filter(|export_name| {
-                exports
-                    .get(*export_name)
-                    .is_some_and(|export| export_kind_matches_role(&export.kind, *role))
-            })
-            .cloned()
-            .collect();
-        if matching.len() > 1 {
-            for export_name in matching {
-                if !ambiguous.contains(&export_name) {
-                    ambiguous.push(export_name);
-                }
-            }
-        }
-    }
-    ambiguous
-}
+#[path = "format_hints.rs"]
+mod hints;
+pub use hints::classify_format_hints;
 
 pub fn recommend_manifest(
     manifest: &Manifest,
@@ -117,15 +56,23 @@ pub fn recommend_manifest(
     } else {
         manifest.clone()
     };
-    omit_context_resolved_exports(&mut recommended);
+    omit_context_resolved_exports(&mut recommended, hints);
     omit_default_sources(&mut recommended);
     recommended.deprecated_keywords.clear();
     recommended
 }
 
-fn omit_context_resolved_exports(manifest: &mut Manifest) {
+fn omit_context_resolved_exports(
+    manifest: &mut Manifest,
+    hints: &BTreeMap<String, PackageFormatHint>,
+) {
     for package in &mut manifest.packages {
-        if package.bound && package.exports.len() <= 1 {
+        if package.bound
+            && package.exports.len() <= 1
+            && hints
+                .get(&package.name)
+                .is_none_or(|hint| hint.exports.is_empty())
+        {
             package.exports.clear();
         }
     }

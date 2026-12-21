@@ -1,8 +1,8 @@
 use crate::hashing::{checksum_managed_span_content, marker_id, LOCAL_EMBED_PACKAGE};
+use crate::input_render::substitute;
 use crate::lockfile::ManagedSpanRecord;
 use crate::manifest::ManifestTarget;
 use crate::resolve::{ResolvedLocalFile, ResolvedPackage};
-use crate::substitute::substitute_pray_symbols;
 use crate::{PrayError, PrayResult};
 use std::path::Path;
 
@@ -69,12 +69,12 @@ pub(crate) fn append_managed_local(
     local: &ResolvedLocalFile,
     target: &ManifestTarget,
     output: &Path,
-    symbols: &std::collections::BTreeMap<String, String>,
+    manifest: &crate::manifest::Manifest,
 ) -> PrayResult<()> {
     if local.content.is_empty() && local.optional {
         return Ok(());
     }
-    let body = substitute_pray_symbols(&local.content, symbols)?;
+    let body = substitute(&local.content, manifest, None, &local.manifest_path, output)?;
     let seed = format!("local:{}:{}", local.manifest_path, target.name);
     append_managed_span(
         builder,
@@ -98,7 +98,7 @@ pub(crate) fn append_managed_export(
     export: &str,
     target: &ManifestTarget,
     output: &Path,
-    symbols: &std::collections::BTreeMap<String, String>,
+    manifest: &crate::manifest::Manifest,
 ) -> PrayResult<()> {
     let raw = match package.export_bodies.get(export) {
         Some(text) => text,
@@ -119,7 +119,7 @@ pub(crate) fn append_managed_export(
             )));
         }
     };
-    let body = substitute_pray_symbols(raw, symbols)?;
+    let body = substitute(raw, manifest, Some(&package.spec), export, output)?;
     let seed = format!("{}:{}:{}", package.declaration.name, export, target.name);
     append_managed_span(
         builder,

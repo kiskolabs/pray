@@ -106,28 +106,23 @@ fn parse_lockfile_rejects_invalid_toml() {
 }
 
 #[test]
-fn lockfiles_equivalent_ignores_field_order() {
-    let left = Lockfile {
-        manifest_hash: "sha256:manifest".to_string(),
-        package: vec![LockedPackage {
-            name: "alpha".to_string(),
-            version: "1.0.0".to_string(),
-            source: None,
-            path: "packages/alpha".to_string(),
-            tree_hash: "sha256:tree".to_string(),
-            artifact_hash: "sha256:artifact".to_string(),
-            artifact: "alpha-1.0.0.praypkg".to_string(),
-            exports: vec!["SKILL.md".to_string()],
-            dependencies: Vec::new(),
-            signer_fingerprint: None,
-            upstream: None,
-            git_upstream: None,
-        }],
-        ..Lockfile::default()
-    };
-    let mut right = left.clone();
-    right.package.reverse();
-    assert!(lockfiles_equivalent(&left.canonicalized(), &right));
+fn lockfiles_equivalent_compares_both_orders_and_requires_a_producer() {
+    let original = parse_lockfile(include_str!(
+        "../../../examples/simple-project/Prayfile.lock"
+    ))
+    .expect("fixture");
+    let mut reordered = original.clone();
+    reordered.managed_span.reverse();
+    reordered.generated_by = "another client".into();
+    assert_ne!(original.managed_span, reordered.managed_span);
+    assert!(lockfiles_equivalent(&original, &reordered));
+    assert!(lockfiles_equivalent(&reordered, &original));
+    reordered.managed_span[0].silenced = true;
+    assert!(!lockfiles_equivalent(&original, &reordered));
+    reordered.managed_span[0].silenced = false;
+    reordered.generated_by.clear();
+    assert!(!lockfiles_equivalent(&original, &reordered));
+    assert!(!lockfiles_equivalent(&reordered, &original));
 }
 
 #[test]
@@ -160,4 +155,17 @@ fn normalize_lockfile_artifact_relativizes_path_artifacts() {
         ),
         "v1/artifacts/sample/base/1.0.0/package.praypkg"
     );
+}
+
+#[test]
+fn parse_lockfile_requires_ordered_one_based_marker_lines() {
+    let mut lock = parse_lockfile(include_str!(
+        "../../../examples/simple-project/Prayfile.lock"
+    ))
+    .expect("fixture");
+    for (open, close) in [(0, 1), (2, 1), (2, 2)] {
+        lock.managed_span[0].open_line = open;
+        lock.managed_span[0].close_line = close;
+        assert!(parse_lockfile(&lock.serialized().unwrap()).is_err());
+    }
 }

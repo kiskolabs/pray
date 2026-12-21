@@ -1,9 +1,8 @@
-use super::call::{parse_call, string_from_literal, string_from_value};
+use super::call::{parse_call, string_from_value};
 use super::decls::{package_from_call, parse_local_decl};
 use super::policy::destination_header_keyword;
 use super::BlockParser;
 use crate::manifest::{DestinationMode, ExportRole, Manifest};
-use crate::statement_surface::split_symbol_assignment;
 use crate::{PrayError, PrayResult};
 
 impl BlockParser<'_> {
@@ -71,41 +70,6 @@ impl BlockParser<'_> {
         })
     }
 
-    pub(super) fn parse_symbols_block(&mut self, manifest: &mut Manifest) -> PrayResult<()> {
-        while let Some(statement) = self.next_statement()? {
-            if statement == "end" {
-                return Ok(());
-            }
-            let Some((key, value_literal)) = split_symbol_assignment(&statement) else {
-                return Err(PrayError::Parse {
-                    kind: "manifest",
-                    message: format!(
-                        "unsupported statement inside pray/template block: {statement}"
-                    ),
-                });
-            };
-            if !crate::substitute::is_pray_symbol_key(&key) {
-                return Err(PrayError::Parse {
-                    kind: "manifest",
-                    message: format!("invalid pray symbol key `{key}`"),
-                });
-            }
-            if manifest.symbols.contains_key(&key) {
-                return Err(PrayError::Parse {
-                    kind: "manifest",
-                    message: format!("duplicate pray symbol `{key}`"),
-                });
-            }
-            manifest
-                .symbols
-                .insert(key, string_from_literal(&value_literal)?);
-        }
-        Err(PrayError::Parse {
-            kind: "manifest",
-            message: "missing 'end' for pray/template block".to_string(),
-        })
-    }
-
     pub(super) fn parse_file_block(
         &mut self,
         manifest: &mut Manifest,
@@ -142,6 +106,8 @@ impl BlockParser<'_> {
                 .or_else(|| statement.strip_prefix("agent "))
                 .or_else(|| statement.strip_prefix("package "))
             {
+                let block = pray_rest.ends_with(" do");
+                let pray_rest = pray_rest.strip_suffix(" do").unwrap_or(pray_rest);
                 let (values, keywords) = parse_call(pray_rest)?;
                 if values.len() == 1 && keywords.is_empty() {
                     let first = string_from_value(&values[0])?;
@@ -158,6 +124,9 @@ impl BlockParser<'_> {
                         kind: "manifest",
                         message: "file: keyword is invalid inside a file block".to_string(),
                     });
+                }
+                if block {
+                    self.prayer_binds(manifest, &package.name)?;
                 }
                 package.file = Some(file_path.clone());
                 package.bound = true;
@@ -185,7 +154,8 @@ impl BlockParser<'_> {
         rest: &str,
         destination_index: Option<usize>,
     ) -> PrayResult<()> {
-        let (values, keywords) = parse_call(rest)?;
+        let block = rest.ends_with(" do");
+        let (values, keywords) = parse_call(rest.strip_suffix(" do").unwrap_or(rest))?;
         if values.is_empty() {
             return Err(PrayError::Parse {
                 kind: "manifest",
@@ -206,6 +176,8 @@ impl BlockParser<'_> {
             || keywords.contains_key("tarball")
             || keywords.contains_key("oci")
             || keywords.contains_key("targets")
+            || keywords.contains_key("only")
+            || keywords.contains_key("except")
             || keywords.contains_key("features");
 
         if crate::destination::try_apply_local_pray(
@@ -215,10 +187,28 @@ impl BlockParser<'_> {
             other_package_signal,
             destination_index,
         )? {
+            if block {
+                let output = destination_index
+                    .and_then(|i| manifest.targets[i].outputs.first())
+                    .ok_or_else(|| super::binds::invalid("local binds require compose"))?;
+                let map = manifest
+                    .local_binds
+                    .entry(output.clone())
+                    .or_default()
+                    .entry(first)
+                    .or_default();
+                self.read_binds(map, None)?;
+                if map.values().any(|v| !v.is_string()) {
+                    return Err(super::binds::invalid("local binds require strings"));
+                }
+            }
             return Ok(());
         }
 
         let mut package = package_from_call(values, keywords)?;
+        if block {
+            self.prayer_binds(manifest, &package.name)?;
+        }
         package.groups = self.group_stack.last().cloned().unwrap_or_default();
         if package.file.is_some() {
             if destination_index.is_some() {
@@ -253,8 +243,7 @@ impl BlockParser<'_> {
             }
             if let Some(rest) = statement.strip_prefix("agent ") {
                 manifest.note_deprecated_keyword(crate::deprecation::DEPRECATED_AGENT);
-                let package = self.parse_package_with_groups(rest)?;
-                self.upsert_package(manifest, package)?;
+                self.apply_pray_statement(manifest, rest, None)?;
                 continue;
             }
             if let Some(rest) = statement
@@ -262,8 +251,7 @@ impl BlockParser<'_> {
                 .or_else(|| statement.strip_prefix("pray "))
                 .or_else(|| statement.strip_prefix("use "))
             {
-                let package = self.parse_package_with_groups(rest)?;
-                self.upsert_package(manifest, package)?;
+                self.apply_pray_statement(manifest, rest, None)?;
                 continue;
             }
             return Err(PrayError::Parse {

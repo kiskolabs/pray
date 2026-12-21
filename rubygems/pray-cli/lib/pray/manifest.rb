@@ -37,11 +37,11 @@ module Pray
   end
 
   ManifestPackage = Struct.new(
-    :name, :constraint, :source, :exports, :targets, :features, :groups, :optional,
+    :name, :constraint, :source, :exports, :targets, :features, :only, :except, :groups, :optional,
     :path, :git, :tag, :rev, :tarball, :oci, :file, :roles, :bound
   ) do
     def initialize(
-      name:, constraint: "*", source: nil, exports: [], targets: [], features: [], groups: [],
+      name:, constraint: "*", source: nil, exports: [], targets: [], features: [], only: [], except: [], groups: [],
       optional: false, path: nil, git: nil, tag: nil, rev: nil, tarball: nil, oci: nil,
       file: nil, roles: [], bound: false
     )
@@ -56,7 +56,7 @@ module Pray
   end
 
   Manifest = Struct.new(
-    :prayfile_version, :sources, :targets, :packages, :local, :publish_remotes, :symbols, :render,
+    :prayfile_version, :sources, :targets, :packages, :local, :publish_remotes, :symbols, :symbols_policy, :prayer_binds, :export_binds, :local_binds, :render,
     :deprecated_keywords,
     keyword_init: true
   ) do
@@ -67,7 +67,7 @@ module Pray
       packages: [],
       local: [],
       publish_remotes: [],
-      symbols: {},
+      symbols: {}, symbols_policy: nil, prayer_binds: {}, export_binds: {}, local_binds: {},
       render: RenderPolicy.default,
       deprecated_keywords: []
     )

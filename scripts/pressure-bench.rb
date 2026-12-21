@@ -217,6 +217,8 @@ if write
 end
 
 report = {
+  "fixture" => ENV["PRAY_BENCH_INPUTS"] == "1" ? "inputs" : "legacy",
+  "samples" => samples_by_load,
   "started_at" => started_at,
   "finished_at" => Time.now.utc.iso8601,
   "implementations" => IMPLS,

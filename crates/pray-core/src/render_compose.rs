@@ -54,7 +54,7 @@ fn render_scoped_compose(
                     local,
                     target,
                     output,
-                    &project.manifest.symbols,
+                    &project.manifest,
                 )?;
             }
             DestinationEntry::Package { name } => {
@@ -78,7 +78,7 @@ fn render_scoped_compose(
                         export,
                         target,
                         output,
-                        &project.manifest.symbols,
+                        &project.manifest,
                     )?;
                 }
             }
@@ -143,7 +143,7 @@ fn render_legacy_compose(
             local,
             target,
             output,
-            &project.manifest.symbols,
+            &project.manifest,
         )?;
     }
 
@@ -172,7 +172,7 @@ fn render_legacy_compose(
                 export,
                 target,
                 output,
-                &project.manifest.symbols,
+                &project.manifest,
             )?;
         }
     }

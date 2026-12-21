@@ -25,7 +25,7 @@ module Pray
           next
         end
         destination_bytes = RenderDest.read_regular_bytes(absolute, path_text)
-        expected_bytes = Render.expected_provisioned_bytes(file.source, project.manifest.symbols || {}, file.bytes)
+        expected_bytes = Render.expected_file(project, file)
         destination_hash = Hashing.sha256_prefixed(destination_bytes)
         next if destination_hash == Hashing.sha256_prefixed(expected_bytes.b)
 

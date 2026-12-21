@@ -5,6 +5,7 @@ import type {
   RenderMode,
   SourceKind,
 } from "../domain/types.js";
+import type { Binds } from "../inputs.js";
 
 export type {
   LocalPosition,
@@ -77,6 +78,8 @@ export interface ManifestPackage {
   targets: string[];
   /** Feature flags. */
   features: string[];
+  only?: string[];
+  except?: string[];
   /** Group membership. */
   groups: string[];
   /** Whether the package may be missing. */
@@ -149,7 +152,11 @@ export interface Manifest {
   /** Named publish remotes. */
   publishRemotes?: ManifestPublishRemote[];
   /** Symbol substitutions. */
-  symbols: Record<string, string>;
+  symbols: Binds;
+  symbols_policy?: string;
+  prayer_binds?: Record<string, Binds>;
+  export_binds?: Record<string, Record<string, Binds>>;
+  local_binds?: Record<string, Record<string, Binds>>;
   /** Render policy. */
   render: RenderPolicy;
   /** Deprecated Prayfile keywords encountered while parsing (`target`, `output`, `agent`). */
@@ -192,6 +199,15 @@ export function canonicalManifest(manifest: Manifest): Manifest {
   };
 }
 
+function sorted(value: unknown): unknown {
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, sorted((value as Record<string, unknown>)[key])]),
+  );
+}
 export function manifestToJson(manifest: Manifest): Record<string, unknown> {
   const canonical = canonicalManifest(manifest);
   return {
@@ -227,6 +243,8 @@ export function manifestToJson(manifest: Manifest): Record<string, unknown> {
       exports: packageEntry.exports,
       targets: packageEntry.targets,
       features: packageEntry.features,
+      ...(packageEntry.only ? { only: packageEntry.only } : {}),
+      ...(packageEntry.except ? { except: packageEntry.except } : {}),
       groups: packageEntry.groups,
       optional: packageEntry.optional,
       path: packageEntry.path ?? null,
@@ -246,9 +264,6 @@ export function manifestToJson(manifest: Manifest): Record<string, unknown> {
       ...(entry.bound ? { bound: true } : {}),
       ...(entry.file ? { file: entry.file } : {}),
     })),
-    ...(Object.keys(canonical.symbols ?? {}).length > 0
-      ? { symbols: canonical.symbols }
-      : {}),
     ...((canonical.publishRemotes ?? []).length > 0
       ? {
           publish_remotes: canonical.publishRemotes?.map((remote) => ({
@@ -258,6 +273,21 @@ export function manifestToJson(manifest: Manifest): Record<string, unknown> {
             packages: remote.packages,
           })),
         }
+      : {}),
+    ...(Object.keys(canonical.symbols ?? {}).length
+      ? { symbols: sorted(canonical.symbols) }
+      : {}),
+    ...(canonical.symbols_policy
+      ? { symbols_policy: canonical.symbols_policy }
+      : {}),
+    ...(canonical.prayer_binds
+      ? { prayer_binds: sorted(canonical.prayer_binds) }
+      : {}),
+    ...(canonical.export_binds
+      ? { export_binds: sorted(canonical.export_binds) }
+      : {}),
+    ...(canonical.local_binds
+      ? { local_binds: sorted(canonical.local_binds) }
       : {}),
     render: {
       mode: canonical.render.mode,
