@@ -25,7 +25,7 @@ base64 = "0.23"
 ed25519-dalek = "3"
 getrandom = "0.4"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
-rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"], optional = true }
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"], optional = true }
 flate2 = "1"
 tar = "0.4"
 toml = "1.2"
@@ -40,5 +40,5 @@ rustix = { version = "1.1.6", default-features = false, features = ["fs", "std"]
 
 [dev-dependencies]
 ed25519-dalek = "3"
-jsonschema = "0.60"
+jsonschema = "0.66"
 proptest = "1"
