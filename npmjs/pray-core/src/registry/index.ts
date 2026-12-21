@@ -10,18 +10,17 @@ import {
 } from "../http/client.js";
 import type { ManifestPackage } from "../manifest/types.js";
 import {
-  findPrayspecFile,
-  parsePackageSpec,
-  treeHashForRoot,
-} from "../package-spec/index.js";
-import {
   rejectAbsoluteArtifactPath,
   resolveDistributionPath,
   validatePackageName,
 } from "../sync/path-safety.js";
-import { registryCacheDirectory } from "./cache.js";
+import { offlinePackageError, registryCacheDirectory } from "./cache.js";
 import { derivedMetadataFromHash } from "./derived-metadata.js";
-import { installArtifactToCache, requireIntegrityFields } from "./install.js";
+import {
+  cacheReady,
+  installArtifactToCache,
+  requireIntegrityFields,
+} from "./install.js";
 
 import {
   applyYankPolicy,
@@ -270,26 +269,6 @@ function publishTimestampFromValue(value: unknown): number | undefined {
   return timestamp;
 }
 
-function cacheReady(
-  cacheDirectory: string,
-  selected: RegistryPackageVersion,
-): boolean {
-  if (!existsSync(cacheDirectory)) {
-    return false;
-  }
-  try {
-    const specPath = findPrayspecFile(cacheDirectory);
-    const spec = parsePackageSpec(readFileSync(specPath, "utf8"));
-    return (
-      spec.version === selected.version &&
-      selected.treeHash !== undefined &&
-      treeHashForRoot(cacheDirectory, spec) === selected.treeHash
-    );
-  } catch {
-    return false;
-  }
-}
-
 async function readArtifactBytes(
   sourceUrl: string,
   artifact: string,
@@ -314,10 +293,6 @@ function readLocalArtifactBytes(sourceRoot: string, artifact: string): Buffer {
     throw PrayError.resolution(`package artifact missing at ${path}`);
   }
   return readFileSync(path);
-}
-
-function offlinePackageError(packageName: string, version: string): string {
-  return `package ${packageName} ${version} is not cached and offline mode is enabled`;
 }
 
 export { joinUrl } from "../http/client.js";

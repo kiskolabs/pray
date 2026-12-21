@@ -1,6 +1,5 @@
 use crate::manifest::ManifestPackage;
 use crate::package_integrity::require_remote_integrity_fields;
-use crate::paths::remove_path_if_exists;
 use crate::registry::{
     lockfile_signer_fingerprint, registry_latest_version_label, ConfessionSubmission,
     RegistryPackageMetadata, RegistryPackageResolution,
@@ -8,7 +7,6 @@ use crate::registry::{
 use crate::registry_select::{apply_yank_policy, select_package_version};
 use crate::resolve_context::PackageResolutionContext;
 use crate::{PrayError, PrayResult};
-use std::fs;
 use std::path::Path;
 
 pub(crate) fn resolve_ssh_registry_package_root(
@@ -72,11 +70,6 @@ pub(crate) fn resolve_ssh_registry_package_root(
             cached.registry_latest_version = registry_latest_version.clone();
             return Ok(cached);
         }
-
-        if cache_directory.exists() {
-            remove_path_if_exists(&cache_directory)?;
-        }
-        fs::create_dir_all(&cache_directory)?;
 
         let artifact_bytes = session.call_bytes(
             "artifact.get",

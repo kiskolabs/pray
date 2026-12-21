@@ -1,0 +1,6 @@
+{
+  "pray-cli": {
+    "max_bytes": 162201,
+    "max_growth_percent": 10
+  }
+}

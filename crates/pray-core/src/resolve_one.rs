@@ -9,7 +9,7 @@ use crate::resolve_exports::{
 };
 use crate::resolve_git_sources::GitSourceSet;
 use crate::resolve_host_sources::HostSourceSet;
-use crate::source_path::{read_declared_file, DeclaredRead};
+use crate::source_path::read_spec;
 use crate::{PrayError, PrayResult};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -26,6 +26,7 @@ pub(in crate::resolve) fn resolve_package(
     options: &ResolveOptions,
 ) -> PrayResult<ResolvedPackage> {
     let PackageRootResolution {
+        directory_check,
         root,
         artifact,
         signer_fingerprint,
@@ -40,8 +41,9 @@ pub(in crate::resolve) fn resolve_package(
         lockfile,
         options,
     )?;
-    let spec_path = find_prayspec_file(&root)?;
-    let spec_text = read_spec(&root, &spec_path)?;
+    let mut reader = crate::package_reader::PackageReader::open(&root, directory_check.as_ref())?;
+    let spec_path = reader.discover()?;
+    let spec_text = reader.read_spec(&spec_path)?;
     let mut spec = parse_package_spec(&spec_text)?;
     if spec.name != declaration.name {
         return Err(PrayError::Resolution(format!(
@@ -98,8 +100,13 @@ pub(in crate::resolve) fn resolve_package(
     let selected_exports = select_exports(declaration, &spec)?;
     let file_bytes = match planned_files {
         Some(files) => files,
-        None => load_package_file_bytes(&root, &spec)?,
+        None => {
+            crate::resolve_exports::load_resolved_files(&reader, &spec, &spec_path, &spec_text)?
+        }
     };
+    if let Some(check) = &directory_check {
+        check.verify(&root)?;
+    }
     crate::input_render::scan(&spec, &file_bytes)?;
     let tree_hash = PackageSpec::tree_hash_from_file_bytes(&file_bytes)?;
     let export_bodies = load_export_bodies(&file_bytes, &spec, &selected_exports)?;
@@ -111,6 +118,7 @@ pub(in crate::resolve) fn resolve_package(
         )
     });
     Ok(ResolvedPackage {
+        directory_check,
         declaration: declaration.clone(),
         root,
         spec,
@@ -131,20 +139,35 @@ pub(in crate::resolve) fn resolve_package(
     })
 }
 
-pub(super) fn read_spec(root: &Path, spec_path: &Path) -> PrayResult<String> {
-    let spec_name = spec_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| PrayError::Resolution(format!("no prayspec file found in {:?}", root)))?;
-    let spec_text = match read_declared_file(root, spec_name, "prayspec")? {
-        DeclaredRead::Bytes(bytes) => String::from_utf8(bytes)
-            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?,
-        DeclaredRead::Missing => {
-            return Err(PrayError::Resolution(format!(
-                "no prayspec file found in {:?}",
-                root
-            )));
+impl ResolvedPackage {
+    /// Return the original specification only if it still matches the package on disk.
+    pub fn verified_prayspec(&self) -> PrayResult<(std::path::PathBuf, &[u8])> {
+        self.verify_directory()?;
+        let path = find_prayspec_file(&self.root)?;
+        if read_spec(&self.root, &path)? != self.spec_before {
+            return Err(self.changed_package());
         }
-    };
-    Ok(spec_text)
+        Ok((path, self.spec_before.as_bytes()))
+    }
+
+    /// Check the exact bytes that the caller will write against the resolved tree.
+    pub fn verified_package_files(&self) -> PrayResult<BTreeMap<String, Vec<u8>>> {
+        self.verify_directory()?;
+        let files = load_package_file_bytes(&self.root, &self.spec)?;
+        if PackageSpec::tree_hash_from_file_bytes(&files)? != self.tree_hash {
+            return Err(self.changed_package());
+        }
+        Ok(files)
+    }
+
+    pub(super) fn verify_directory(&self) -> PrayResult<()> {
+        crate::source_path::verify_package_directory(&self.root, self.directory_check.as_ref())
+    }
+
+    fn changed_package(&self) -> PrayError {
+        PrayError::Integrity(format!(
+            "package {} changed after resolution",
+            self.declaration.name
+        ))
+    }
 }

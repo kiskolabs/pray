@@ -4,6 +4,18 @@
 
 ## 1.31.0 (2026-12-20)
 
+- Reduce startup memory for local commands on supported Apple silicon Macs. The first HTTPS request can increase peak memory. Intel builds keep the usual startup behavior.
+- Reject sparse package files, including GNU sparse maps in PAX headers. Skip unused PAX values without buffering the whole header. Report temporary file write failures as I/O errors. Ruby and Node on supported Unix systems now use temporary disk space during decompression.
+- In Rust, recheck local package directories before packaging or applying an update plan. On macOS and Linux, keep reads in the same directory during resolution and reject conflicting copies of the specification read through a hard link.
+- In Rust, stop if the package output directory changes during preparation. Preserve the backup if a writer edits old files during replacement. Check it before retrying.
+- Compare managed text using the same line endings as rendering. Keep interior blank lines and trailing spaces when checking for edits.
+- In Rust, keep existing packages, vendor directories and cached versions when a replacement fails validation. Refuse changed package inputs and linked source files.
+- Reject incomplete Rust package archives and enforce the 64 MiB limit across the entire decompressed stream, including padding and later frames.
+- Preserve the current Rust login when the old and new session paths coincide. Stop migration if the saved session is unreadable or the old directory is redirected.
+- Use the latest Rust login for new publications, including after signing back in to a previously used server. Importing an older project session keeps the current publisher.
+- Sync only with configured peers. Reject HTTP redirects during sync. Review existing `v1/peers.json` files for peers learned by older versions.
+- Reject incomplete or oversized HTTP requests while reading the request line and headers.
+- Preserve quoted prayspec values containing ` = ` in Ruby. Stop unpacking an oversized Ruby package as soon as it crosses the limit.
 - Declare typed inputs and defaults in a prayspec. Bind strings, booleans, integers and lists. Override project values for a prayer or one export (RFC 0127).
 - Override project strings for one local compose file. Write `((literal:pray:key))` to keep a placeholder unchanged.
 - Narrow a tree prayer with `only:` and `except:` paths.

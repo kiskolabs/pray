@@ -9,6 +9,51 @@ use std::io::Read;
 use std::path::Path;
 
 pub(crate) fn unpack_praypkg(artifact_bytes: &[u8], output_directory: &Path) -> PrayResult<()> {
+    visit_files(artifact_bytes, |path, input| {
+        let destination = output_directory.join(path);
+        if let Some(parent) = destination.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut file = fs::File::create_new(destination)?;
+        Ok(std::io::copy(input, &mut file)?)
+    })
+}
+
+/// Check the entire archive, including entries and frames after the requested specification.
+pub fn archive_matches_prayspec(artifact_bytes: &[u8], name: &Path, expected: &[u8]) -> bool {
+    let mut matched = false;
+    let valid = visit_files(artifact_bytes, |path, input| {
+        if path != name {
+            return Ok(std::io::copy(input, &mut std::io::sink())?);
+        }
+        let mut bytes = Vec::new();
+        let copied = input.read_to_end(&mut bytes)?;
+        matched = bytes == expected;
+        Ok(copied as u64)
+    });
+    valid.is_ok() && matched
+}
+
+// tar permits a bare EOF in place of its zero block. Package archives require the marker.
+struct TarInput<R>(R);
+
+impl<R: Read> Read for TarInput<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let count = self.0.read(buffer)?;
+        if count == 0 && !buffer.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "package archive is missing its end marker",
+            ));
+        }
+        Ok(count)
+    }
+}
+
+fn visit_files(
+    artifact_bytes: &[u8],
+    mut visit: impl FnMut(&Path, &mut dyn Read) -> PrayResult<u64>,
+) -> PrayResult<()> {
     if artifact_bytes.len() as u64 > MAX_ARCHIVE_TOTAL_BYTES {
         return Err(PrayError::Integrity(format!(
             "package archive exceeds {MAX_ARCHIVE_TOTAL_BYTES} bytes"
@@ -17,7 +62,7 @@ pub(crate) fn unpack_praypkg(artifact_bytes: &[u8], output_directory: &Path) -> 
     let cursor = std::io::Cursor::new(artifact_bytes);
     let decoder = zstd::stream::read::Decoder::new(cursor)
         .map_err(|error| PrayError::Integrity(error.to_string()))?;
-    let mut archive = tar::Archive::new(decoder);
+    let mut archive = tar::Archive::new(TarInput(decoder.take(MAX_ARCHIVE_TOTAL_BYTES + 1)));
     let mut written_paths = BTreeSet::new();
     let mut total_bytes = 0u64;
     let mut entry_count = 0usize;
@@ -36,6 +81,16 @@ pub(crate) fn unpack_praypkg(artifact_bytes: &[u8], output_directory: &Path) -> 
                 "unsupported package archive entry type".to_string(),
             ));
         }
+        if let Some(fields) = entry.pax_extensions()? {
+            for field in fields {
+                let field = field.map_err(|error| PrayError::Integrity(error.to_string()))?;
+                if field.key_bytes().starts_with(b"GNU.sparse.") {
+                    return Err(PrayError::Integrity(
+                        "unsupported sparse package entry".into(),
+                    ));
+                }
+            }
+        }
         entry_count += 1;
         if entry_count > MAX_ARCHIVE_ENTRIES {
             return Err(PrayError::Integrity(format!(
@@ -53,7 +108,7 @@ pub(crate) fn unpack_praypkg(artifact_bytes: &[u8], output_directory: &Path) -> 
                 path.display()
             )));
         }
-        let size = entry.header().size().unwrap_or(0);
+        let size = entry.size();
         if size > MAX_ARCHIVE_ENTRY_BYTES {
             return Err(PrayError::Integrity(format!(
                 "package archive entry exceeds {MAX_ARCHIVE_ENTRY_BYTES} bytes: {}",
@@ -66,140 +121,26 @@ pub(crate) fn unpack_praypkg(artifact_bytes: &[u8], output_directory: &Path) -> 
                 "package archive exceeds {MAX_ARCHIVE_TOTAL_BYTES} decompressed bytes"
             )));
         }
-        let destination = output_directory.join(&path);
-        if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let mut destination_file = fs::File::create(&destination)?;
-        let copied = std::io::copy(
-            &mut (&mut entry).take(MAX_ARCHIVE_ENTRY_BYTES.saturating_add(1)),
-            &mut destination_file,
-        )
-        .map_err(|error| PrayError::Integrity(error.to_string()))?;
-        if copied > MAX_ARCHIVE_ENTRY_BYTES {
+        let copied = visit(&path, &mut (&mut entry).take(MAX_ARCHIVE_ENTRY_BYTES + 1))?;
+        if copied != size {
             return Err(PrayError::Integrity(format!(
-                "package archive entry exceeds {MAX_ARCHIVE_ENTRY_BYTES} bytes: {}",
+                "package archive entry size mismatch: {}",
                 path.display()
             )));
         }
+    }
+    // Tar stops at its first end marker. Include padding and later frames in the same budget.
+    let mut remaining = archive.into_inner().0;
+    std::io::copy(&mut remaining, &mut std::io::sink())
+        .map_err(|error| PrayError::Integrity(error.to_string()))?;
+    if remaining.limit() == 0 {
+        return Err(PrayError::Integrity(format!(
+            "package archive exceeds {MAX_ARCHIVE_TOTAL_BYTES} decompressed bytes"
+        )));
     }
     Ok(())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write;
-    use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
-    use tar::{Builder, Header};
-
-    fn temporary_directory(prefix: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!("{prefix}-{nanos}"));
-        fs::create_dir_all(&path).expect("temp dir");
-        path
-    }
-
-    fn pack_praypkg(entries: &[(&str, &[u8])]) -> Vec<u8> {
-        let mut tar_bytes = Vec::new();
-        {
-            let mut builder = Builder::new(&mut tar_bytes);
-            for (path, contents) in entries {
-                let mut header = Header::new_gnu();
-                header.set_size(contents.len() as u64);
-                header.set_mode(0o644);
-                header.set_cksum();
-                builder
-                    .append_data(&mut header, path, *contents)
-                    .expect("append tar entry");
-            }
-            builder.finish().expect("finish tar");
-        }
-        compress_zstd(&tar_bytes)
-    }
-
-    fn pack_praypkg_with_raw_path(path: &str, contents: &[u8]) -> Vec<u8> {
-        let mut tar_bytes = Vec::new();
-        {
-            let mut builder = Builder::new(&mut tar_bytes);
-            let mut header = Header::new_gnu();
-            let path_bytes = path.as_bytes();
-            let gnu = header.as_gnu_mut().expect("gnu header");
-            assert!(path_bytes.len() < gnu.name.len());
-            gnu.name = [0; 100];
-            gnu.name[..path_bytes.len()].copy_from_slice(path_bytes);
-            header.set_entry_type(tar::EntryType::Regular);
-            header.set_size(contents.len() as u64);
-            header.set_mode(0o644);
-            header.set_cksum();
-            builder.append(&header, contents).expect("append raw path");
-            builder.finish().expect("finish tar");
-        }
-        compress_zstd(&tar_bytes)
-    }
-
-    fn compress_zstd(tar_bytes: &[u8]) -> Vec<u8> {
-        let mut encoded = Vec::new();
-        let mut encoder = zstd::stream::write::Encoder::new(&mut encoded, 0).expect("zstd");
-        encoder.write_all(tar_bytes).expect("write zstd");
-        encoder.finish().expect("finish zstd");
-        encoded
-    }
-
-    #[test]
-    fn unpack_praypkg_rejects_parent_directory_escape() {
-        let artifact = pack_praypkg_with_raw_path("../escape.md", b"owned\n");
-        let output = temporary_directory("pray-archive-escape");
-        let error = unpack_praypkg(&artifact, &output).expect_err("escape");
-        assert!(
-            error.to_string().contains("escapes package root"),
-            "unexpected error: {error}"
-        );
-    }
-
-    #[test]
-    fn unpack_praypkg_accepts_nested_relative_file() {
-        let artifact = pack_praypkg(&[("exports/guidance.md", b"safe\n")]);
-        let output = temporary_directory("pray-archive-ok");
-        unpack_praypkg(&artifact, &output).expect("safe unpack");
-        let text = fs::read_to_string(output.join("exports/guidance.md")).expect("read");
-        assert_eq!(text, "safe\n");
-    }
-
-    #[test]
-    fn unpack_praypkg_rejects_oversized_compressed_artifact() {
-        let oversized = vec![0u8; (MAX_ARCHIVE_TOTAL_BYTES as usize) + 1];
-        let output = temporary_directory("pray-archive-oversize");
-        let error = unpack_praypkg(&oversized, &output).expect_err("oversize");
-        assert!(
-            error.to_string().contains("exceeds"),
-            "unexpected error: {error}"
-        );
-    }
-
-    #[test]
-    fn unpack_praypkg_rejects_duplicate_archive_path() {
-        let artifact = pack_praypkg(&[("rules.md", b"first\n"), ("rules.md", b"second\n")]);
-        let output = temporary_directory("pray-archive-duplicate");
-        let error = unpack_praypkg(&artifact, &output).expect_err("duplicate");
-        assert!(
-            error.to_string().contains("duplicate package archive path"),
-            "unexpected error: {error}"
-        );
-    }
-
-    #[test]
-    fn unpack_praypkg_rejects_aliased_duplicate_archive_path() {
-        let artifact = pack_praypkg(&[("./rules.md", b"first\n"), ("rules.md", b"second\n")]);
-        let output = temporary_directory("pray-archive-alias");
-        let error = unpack_praypkg(&artifact, &output).expect_err("alias");
-        assert!(
-            error.to_string().contains("duplicate package archive path"),
-            "unexpected error: {error}"
-        );
-    }
-}
+#[path = "package_archive_tests.rs"]
+mod tests;

@@ -39,6 +39,8 @@ mod manifest_parse;
 mod manifest_validate;
 mod package_archive;
 pub mod package_integrity;
+mod package_output;
+mod package_reader;
 mod package_relation;
 pub mod package_spec;
 mod package_spec_render;
@@ -117,3 +119,6 @@ pub mod embed;
 pub mod transaction;
 mod update_diff;
 pub mod update_preview;
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+mod package_reader_tests;

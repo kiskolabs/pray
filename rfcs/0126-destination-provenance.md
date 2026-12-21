@@ -3,7 +3,7 @@
 - Type: Standards Track
 - Status: Draft
 - Created: 2026-12-17
-- Author: Codex
+- Author: Andrei Makarov
 - Relates: RFC 0020, RFC 0030, RFC 0106
 
 ## Summary

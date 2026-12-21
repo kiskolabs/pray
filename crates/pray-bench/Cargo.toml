@@ -1,5 +1,6 @@
 [package]
 name = "pray-bench"
+build = "../pray-cli/build.rs"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

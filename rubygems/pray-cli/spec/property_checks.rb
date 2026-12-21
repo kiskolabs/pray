@@ -42,16 +42,10 @@ generators.check(:managed_span_checksum, input: body,
   lines = text.lines(chomp: true)
   normalized = text.gsub("\r\n", "\n").tr("\r", "\n").sub(/\n+\z/, "")
   expected = "sha256:#{Digest::SHA256.hexdigest(normalized)}"
-  kept = lines.dup
-  kept.pop while kept.last == ""
-  payload = kept.map { |line| line.include?("\r") ? line.gsub("\r\n", "\n").tr("\r", "\n") : line }.join("\n")
   body_actual = pray_value(check, :body) { Pray::Hashing.checksum_managed_span_content(text) }
   line_actual = pray_value(check, :lines) { Pray::Hashing.checksum_managed_body_line_refs(lines) }
   check.assert(:body, body_actual == expected) if pray_ok?(body_actual)
-  check.assert(:lines, line_actual == "sha256:#{Digest::SHA256.hexdigest(payload)}") if pray_ok?(line_actual)
-  unless text.match?(/\r(?!\n)/)
-    check.assert(:agree, line_actual == expected) if pray_ok?(line_actual)
-  end
+  check.assert(:lines, line_actual == expected) if pray_ok?(line_actual)
 end
 
 generators.check(:lockfile_roundtrip, input: hex, examples: ["abcd1234", "ffffffffffffffff"]) do |digest, check|
@@ -113,7 +107,7 @@ end
 
 generators.check(:prayer_inputs, input: generators.tuple(name, spaces), examples: [["alpha", 1]]) do |pair, check|
   value, number = pair
-  root = File.expand_path("../../../fixtures/render/inputs", __dir__)
+  root = File.expand_path("fixtures/render/inputs", __dir__)
   text = File.read("#{root}/Prayfile").sub("winner", value).sub("-7", number.to_s)
   schema = File.read("#{root}/packages/base/base.prayspec").sub('"name" => {}', '"name" => {default: "fallback"}')
   spec = Pray.parse_package_spec(schema)
@@ -135,4 +129,6 @@ generators.check(:prayer_inputs, input: generators.tuple(name, spaces), examples
   rescue Pray::Error => error
     check.assert(:reject_string_number, error.exit_code == 5)
   end
+rescue
+  check.assert(:completed, false)
 end

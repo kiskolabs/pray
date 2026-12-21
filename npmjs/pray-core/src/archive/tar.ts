@@ -1,4 +1,11 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { PrayError } from "../errors.js";
 import {
@@ -15,38 +22,85 @@ export function validateTarArchive(bytes: Buffer): void {
 }
 
 export function extractTarArchive(
-  bytes: Buffer,
+  bytes: Buffer | number,
   outputDirectory: string,
 ): void {
   mkdirSync(outputDirectory, { recursive: true });
   walkTarArchive(bytes, outputDirectory);
 }
 
-function walkTarArchive(bytes: Buffer, outputDirectory?: string): void {
+function readAt(
+  source: Buffer | number,
+  offset: number,
+  size: number,
+  scratch?: Buffer,
+): Buffer {
+  if (typeof source !== "number") return source.subarray(offset, offset + size);
+  const bytes = scratch?.subarray(0, size) ?? Buffer.allocUnsafe(size);
+  let done = 0;
+  while (done < size) {
+    const n = readSync(source, bytes, done, size - done, offset + done);
+    if (!n) throw PrayError.integrity("truncated package archive entry");
+    done += n;
+  }
+  return bytes;
+}
+
+function copyMember(
+  source: Buffer | number,
+  start: number,
+  end: number,
+  path: string,
+  scratch: Buffer,
+): void {
+  if (typeof source !== "number") {
+    writeFileSync(path, source.subarray(start, end), { flag: "wx" });
+    return;
+  }
+  const output = openSync(path, "wx");
+  try {
+    for (let offset = start; offset < end; offset += scratch.length) {
+      writeFileSync(
+        output,
+        readAt(source, offset, Math.min(scratch.length, end - offset), scratch),
+      );
+    }
+  } finally {
+    closeSync(output);
+  }
+}
+
+function walkTarArchive(
+  bytes: Buffer | number,
+  outputDirectory?: string,
+): void {
+  const length =
+    typeof bytes === "number" ? fstatSync(bytes).size : bytes.length;
   const paths = new Set<string>();
   let offset = 0;
   let entryCount = 0;
   let totalBytes = 0;
+  const scratch = Buffer.allocUnsafe(
+    typeof bytes === "number" ? Math.min(length, 256 * 1024) : 0,
+  );
   let pendingPath: string | undefined;
 
-  while (offset + TAR_BLOCK_BYTES <= bytes.length) {
-    const header = bytes.subarray(offset, offset + TAR_BLOCK_BYTES);
+  while (offset + TAR_BLOCK_BYTES <= length) {
+    const header = readAt(bytes, offset, TAR_BLOCK_BYTES);
     if (header.every((byte) => byte === 0)) return;
     verifyChecksum(header);
     const size = parseOctal(header.subarray(124, 136), "entry size");
     const dataStart = offset + TAR_BLOCK_BYTES;
     const dataEnd = dataStart + size;
-    if (dataEnd > bytes.length) {
+    if (dataEnd > length) {
       throw PrayError.integrity("truncated package archive entry");
     }
     const type = String.fromCharCode(header[156] ?? 0);
-    const data = bytes.subarray(dataStart, dataEnd);
-    if (type === "g") {
-      // git archive emits a pax global header; ignore without applying path.
-    } else if (type === "x") {
-      pendingPath = paxPath(data);
+    if (type === "g" || type === "x") {
+      const path = paxPath(bytes, dataStart, dataEnd);
+      if (type === "x") pendingPath = path;
     } else if (type === "L") {
-      pendingPath = cString(data).replace(/\n$/, "");
+      pendingPath = cString(readAt(bytes, dataStart, size)).replace(/\n$/, "");
     } else {
       const rawPath = pendingPath ?? tarHeaderPath(header);
       pendingPath = undefined;
@@ -95,7 +149,7 @@ function walkTarArchive(bytes: Buffer, outputDirectory?: string): void {
         if (outputDirectory !== undefined) {
           const destination = extractedDestination(outputDirectory, path);
           mkdirSync(dirname(destination), { recursive: true });
-          writeFileSync(destination, data, { flag: "wx" });
+          copyMember(bytes, dataStart, dataEnd, destination, scratch);
         }
       }
     }
@@ -161,33 +215,55 @@ function parseOctal(bytes: Buffer, label: string): number {
   return parsed;
 }
 
-function paxPath(data: Buffer): string | undefined {
-  let cursor = 0;
+function paxPath(
+  source: Buffer | number,
+  start: number,
+  end: number,
+): string | undefined {
+  let offset = start;
+  let window: Buffer = Buffer.alloc(0);
+  function byte(position: number): number {
+    if (position >= offset + window.length) {
+      offset = position;
+      window = readAt(source, position, Math.min(4096, end - position));
+    }
+    return window[position - offset] ?? -1;
+  }
+  const invalid = () =>
+    PrayError.integrity("invalid package archive pax header");
+  let cursor = start;
   let path: string | undefined;
-  while (cursor < data.length) {
-    const separator = data.indexOf(0x20, cursor);
-    const length = Number.parseInt(
-      data.subarray(cursor, separator).toString("ascii"),
-      10,
-    );
-    const recordEnd = cursor + length;
-    if (
-      separator < 0 ||
-      !Number.isSafeInteger(length) ||
-      length <= 0 ||
-      recordEnd > data.length
-    ) {
-      throw PrayError.integrity("invalid package archive pax header");
+  while (cursor < end) {
+    const record = cursor;
+    let length = 0;
+    while (cursor < end && byte(cursor) !== 32) {
+      const digit = byte(cursor++) - 48;
+      if (digit < 0 || digit > 9) throw invalid();
+      length = length * 10 + digit;
+      if (length > end - record) throw invalid();
     }
-    const record = data.subarray(separator + 1, recordEnd - 1);
-    const equals = record.indexOf(0x3d);
-    const key = equals < 0 ? "" : record.subarray(0, equals).toString("ascii");
+    const last = record + length - 1;
+    const keyStart = ++cursor;
+    let key = "";
+    while (cursor < last && byte(cursor) !== 61) {
+      if (key.length < "GNU.sparse.".length)
+        key += String.fromCharCode(byte(cursor));
+      cursor++;
+    }
+    if (cursor === keyStart || cursor >= last || byte(last) !== 10)
+      throw invalid();
+    if (key === "GNU.sparse.") {
+      throw PrayError.integrity("unsupported sparse package entry");
+    }
     if (key === "path") {
-      path = new TextDecoder("utf-8", { fatal: true }).decode(
-        record.subarray(equals + 1),
-      );
+      const value = readAt(source, cursor + 1, last - cursor - 1);
+      try {
+        path = new TextDecoder("utf-8", { fatal: true }).decode(value);
+      } catch {
+        throw PrayError.integrity("invalid package archive path encoding");
+      }
     }
-    cursor = recordEnd;
+    cursor = last + 1;
   }
   return path;
 }

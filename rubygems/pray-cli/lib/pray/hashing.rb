@@ -45,7 +45,12 @@ module Pray
 
     def trim_trailing_empty_lines(lines)
       trimmed = lines.dup
-      trimmed.pop while trimmed.last == ""
+      while (last = trimmed.last)
+        trimmed[-1] = normalize_line_endings(last).chomp("")
+        break unless trimmed.last.empty?
+
+        trimmed.pop
+      end
       trimmed
     end
 

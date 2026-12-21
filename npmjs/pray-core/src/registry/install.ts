@@ -93,3 +93,23 @@ function validateAndUnpack(
     );
   }
 }
+
+export function cacheReady(
+  cacheDirectory: string,
+  selected: RegistryPackageVersion,
+): boolean {
+  if (!existsSync(cacheDirectory)) {
+    return false;
+  }
+  try {
+    const specPath = findPrayspecFile(cacheDirectory);
+    const spec = parsePackageSpec(readFileSync(specPath, "utf8"));
+    return (
+      spec.version === selected.version &&
+      selected.treeHash !== undefined &&
+      treeHashForRoot(cacheDirectory, spec) === selected.treeHash
+    );
+  } catch {
+    return false;
+  }
+}

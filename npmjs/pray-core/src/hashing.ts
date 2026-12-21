@@ -20,22 +20,14 @@ export function normalizeLineEndings(text: string): string {
 }
 
 export function checksumManagedSpanContent(body: string): string {
-  const normalized = normalizeLineEndings(body).replace(/\n+$/, "");
-  return sha256Prefixed(normalized);
+  const normalized = normalizeLineEndings(body);
+  let end = normalized.length;
+  while (end > 0 && normalized[end - 1] === "\n") end -= 1;
+  return sha256Prefixed(normalized.slice(0, end));
 }
 
 export function checksumManagedBodyLineRefs(bodyLines: string[]): string {
-  const trimmed = trimTrailingEmptyLines(bodyLines);
-  const normalized = trimmed.map((line) =>
-    line.includes("\r") ? normalizeLineEndings(line) : line,
+  return checksumManagedSpanContent(
+    bodyLines.map(normalizeLineEndings).join("\n"),
   );
-  return sha256Prefixed(normalized.join("\n"));
-}
-
-function trimTrailingEmptyLines(lines: string[]): string[] {
-  let end = lines.length;
-  while (end > 0 && lines[end - 1] === "") {
-    end -= 1;
-  }
-  return lines.slice(0, end);
 }

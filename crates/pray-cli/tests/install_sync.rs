@@ -78,7 +78,7 @@ fn sync_pulls_packages_from_configured_peers() {
         String::from_utf8_lossy(&sync.stderr)
     );
     let stdout = String::from_utf8_lossy(&sync.stdout);
-    assert!(stdout.contains("Synchronized 1 package(s) from 1 peer(s); learned 1 peer(s)"));
+    assert!(stdout.contains("Synchronized 1 package(s) from 1 peer(s); 1 known peer(s)"));
 
     let downstream_index_text =
         fs::read_to_string(downstream_root.join("v1/index.json")).expect("downstream index");
@@ -236,7 +236,7 @@ fn sync_recovers_after_peer_restart_and_leaves_no_partial_state() {
         String::from_utf8_lossy(&recovered_sync.stderr)
     );
     let stdout = String::from_utf8_lossy(&recovered_sync.stdout);
-    assert!(stdout.contains("Synchronized 1 package(s) from 1 peer(s); learned 1 peer(s)"));
+    assert!(stdout.contains("Synchronized 1 package(s) from 1 peer(s); 1 known peer(s)"));
     assert!(downstream_root.join("v1/index.json").exists());
     assert!(downstream_root
         .join("v1/packages/sample/base.json")

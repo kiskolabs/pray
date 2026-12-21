@@ -15,15 +15,7 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = ">= 3.1.0"
 
   spec.files = Dir.chdir(File.expand_path(__dir__)) do
-    Dir[
-      "lib/**/*",
-      "bin/**/*",
-      "README.md",
-      "LICENSE*",
-      "CHANGELOG.md",
-      "SECURITY.md",
-      "pray-cli.gemspec"
-    ].select { |path| File.file?(path) }
+    Dir["lib/**/*.rb", "bin/pray", "LICENSE*"].select { |path| File.file?(path) }
   end
 
   spec.bindir = "bin"
@@ -35,7 +27,7 @@ Gem::Specification.new do |spec|
     "source_code_uri" => "https://github.com/kiskolabs/pray/tree/main/rubygems/pray-cli",
     "changelog_uri" => "https://github.com/kiskolabs/pray/blob/main/rubygems/pray-cli/CHANGELOG.md",
     "bug_tracker_uri" => "https://github.com/kiskolabs/pray/issues",
-    "documentation_uri" => "https://github.com/kiskolabs/pray/tree/main/rubygems/pray-cli",
+    "documentation_uri" => "https://github.com/kiskolabs/pray/blob/main/rubygems/pray-cli/README.md",
     "rubygems_mfa_required" => "true"
   }
 

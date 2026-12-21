@@ -1,9 +1,13 @@
 import { spawnSync } from "node:child_process";
 import {
+  closeSync,
   copyFileSync,
+  existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   rmSync,
   writeFileSync,
@@ -91,15 +95,73 @@ export function unpackPraypkg(
     );
   }
 
-  const tarBytes = runCommand("zstd", ["-d", "-q", "-c"], artifactBytes);
-  if (tarBytes.byteLength > MAX_ARCHIVE_TOTAL_BYTES) {
+  if (
+    process.platform !== "win32" &&
+    !process.versions.bun &&
+    !process.versions.deno &&
+    existsSync("/bin/sh") &&
+    existsSync("/usr/bin/head")
+  ) {
+    unpackViaFile(artifactBytes, outputDirectory);
+  } else {
+    const bytes = runCommand("zstd", ["-d", "-q", "-c"], artifactBytes);
+    checkExpandedSize(bytes.length);
+    extractTarArchive(bytes, outputDirectory);
+  }
+  rejectUnsafeExtractedTree(outputDirectory);
+}
+
+function checkExpandedSize(size: number): void {
+  if (size > MAX_ARCHIVE_TOTAL_BYTES) {
     throw PrayError.integrity(
       `package archive exceeds ${MAX_ARCHIVE_TOTAL_BYTES} decompressed bytes`,
     );
   }
+}
 
-  extractTarArchive(tarBytes, outputDirectory);
-  rejectUnsafeExtractedTree(outputDirectory);
+function unpackViaFile(input: Buffer, destination: string): void {
+  const directory = mkdtempSync(join(tmpdir(), "pray-unpack-"));
+  try {
+    const file = openSync(join(directory, "archive"), "wx+", 0o600);
+    try {
+      // The pipeline status belongs to head. Descriptor 3 confirms that zstd finished too.
+      const result = spawnSync(
+        "/bin/sh",
+        [
+          "-c",
+          'command -v zstd >/dev/null || exit 127; { zstd -dqc && printf ok >&3; } | /usr/bin/head -c "$1"',
+          "pray",
+          String(MAX_ARCHIVE_TOTAL_BYTES + 1),
+        ],
+        {
+          input,
+          stdio: ["pipe", file, "pipe", "pipe"],
+          maxBuffer: 65536,
+          env: { PATH: process.env.PATH },
+        },
+      );
+      if (result.status === 127)
+        throw PrayError.unsupported(
+          "zstd is required to build or unpack package archives",
+        );
+      checkExpandedSize(fstatSync(file).size);
+      if (result.status !== null && result.status !== 0) {
+        throw PrayError.io("could not write temporary package archive");
+      }
+      if (
+        result.error ||
+        result.status === null ||
+        result.output[3]?.toString() !== "ok"
+      ) {
+        throw PrayError.integrity("invalid compressed package archive");
+      }
+      extractTarArchive(file, destination);
+    } finally {
+      closeSync(file);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 export function packageArchivePath(

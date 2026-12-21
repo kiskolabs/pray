@@ -85,3 +85,41 @@ fn temp_trust_home() -> PathBuf {
     fs::create_dir_all(&home).expect("home");
     home
 }
+
+#[test]
+fn persistent_home_requires_both_windows_path_components_without_a_profile() {
+    const CASE: &str = "PRAY_TEST_WINDOWS_HOME_CASE";
+    if let Ok(case) = std::env::var(CASE) {
+        let home = persistent_pray_home();
+        if case == "complete" {
+            assert_eq!(
+                home.unwrap(),
+                PathBuf::from(r"D:\Users\local").join(".pray")
+            );
+        } else {
+            assert!(home.is_err());
+        }
+        return;
+    }
+    for (case, drive, path) in [
+        ("complete", "D:", r"\Users\local"),
+        ("drive only", "D:", ""),
+        ("path only", "", r"\Users\local"),
+    ] {
+        let status = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "persistent_home_requires_both_windows_path_components_without_a_profile",
+            ])
+            .env_remove("HOME")
+            .env_remove("PRAY_USER_HOME")
+            .env_remove("PRAY_HOME")
+            .env_remove("USERPROFILE")
+            .env("HOMEDRIVE", drive)
+            .env("HOMEPATH", path)
+            .env(CASE, case)
+            .status()
+            .unwrap();
+        assert!(status.success(), "{case}");
+    }
+}

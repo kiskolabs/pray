@@ -6,7 +6,7 @@ import {
   openSync,
   readFileSync,
 } from "node:fs";
-import { join, parse, resolve } from "node:path";
+import { dirname, join, parse, resolve } from "node:path";
 import { PrayError } from "./errors.js";
 
 export function declaredSourceDirectory(
@@ -55,8 +55,24 @@ export function readSourceFile(
   relativePath: string,
   label: string,
 ): Buffer {
-  rejectSourceSymlinks(root, relativePath, label);
-  return readRegularSource(join(root, relativePath), label);
+  // O_NOFOLLOW checks the leaf at open. Parents still need their own checks.
+  const parent =
+    constants.O_NOFOLLOW &&
+    process.platform !== "win32" &&
+    !relativePath.includes("\\")
+      ? dirname(relativePath)
+      : relativePath;
+  if (parent !== ".") rejectSourceSymlinks(root, parent, label);
+  try {
+    return readRegularSource(join(root, relativePath), label);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ELOOP") {
+      throw PrayError.integrity(
+        `${label} uses a symbolic link: ${relativePath}`,
+      );
+    }
+    throw error;
+  }
 }
 
 export function readRegularSource(path: string, label: string): Buffer {

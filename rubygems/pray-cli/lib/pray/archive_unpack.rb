@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "open3"
+require "tempfile"
 require "fileutils"
 require "find"
 require_relative "path_safety"
@@ -18,15 +19,14 @@ module Pray
         )
       end
 
-      tar_bytes = decompress_zstd(artifact_bytes)
-      if tar_bytes.bytesize > ResourceLimits::MAX_ARCHIVE_TOTAL_BYTES
-        raise Error.integrity(
-          "package archive exceeds #{ResourceLimits::MAX_ARCHIVE_TOTAL_BYTES} decompressed bytes"
-        )
+      Tempfile.create("pray-unpack", binmode: true) do |file|
+        decompress_zstd(artifact_bytes, file)
+        file.rewind
+        TarValidation.extract!(file, output_directory)
       end
-
-      TarValidation.extract!(tar_bytes, output_directory)
       reject_unsafe_extracted_tree!(output_directory)
+    rescue SystemCallError => error
+      raise Error.io(error)
     end
 
     def with_binary_process_encoding
@@ -40,15 +40,27 @@ module Pray
       $VERBOSE = verbose
     end
 
-    def decompress_zstd(artifact_bytes)
-      with_binary_process_encoding do
-        tar_bytes, status = Open3.capture2("zstd", "-d", "-q", "-c", stdin_data: artifact_bytes)
-        unless status.success?
-          raise Error.unsupported("zstd is required to unpack package archives")
+    def decompress_zstd(artifact_bytes, file)
+      limit = ResourceLimits::MAX_ARCHIVE_TOTAL_BYTES
+      Open3.popen2("zstd", "-d", "-q", "-c", err: File::NULL) do |input, output, child|
+        writer = Thread.new do # rubocop:disable ThreadSafety/NewThread
+          input.binmode.write(artifact_bytes)
+        rescue Errno::EPIPE
+          nil
+        ensure
+          input.close
         end
-
-        tar_bytes
+        if IO.copy_stream(output.binmode, file, limit + 1) > limit
+          raise Error.integrity("package archive exceeds #{limit} decompressed bytes")
+        end
+        writer.value
+        raise Error.integrity("invalid compressed package archive") unless child.value.success?
+      ensure
+        output.close
+        writer&.join
       end
+    rescue Errno::ENOENT
+      raise Error.unsupported("zstd is required to unpack package archives")
     end
 
     def reject_unsafe_extracted_tree!(output_directory)

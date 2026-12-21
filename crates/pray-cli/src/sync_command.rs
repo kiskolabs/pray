@@ -16,7 +16,7 @@ use pray_transport::{
     ArtifactRef, PackageVersion, PeerConfig, PeerInfo, SyncDirection, TransportAdapter,
     TransportRegistry, TrustLevel,
 };
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -47,7 +47,7 @@ pub(crate) fn sync_command(root: PathBuf, peers: Vec<String>) -> PrayResult<()> 
     record_root_revision(&root, RevisionAction::Sync)?;
 
     crate::cli_output::println_stdout(format!(
-        "Synchronized {} package(s) from {} peer(s); learned {} peer(s)",
+        "Synchronized {} package(s) from {} peer(s); {} known peer(s)",
         summary.packages, summary.peers, summary.known_peers
     ));
     Ok(())
@@ -62,38 +62,32 @@ pub(crate) struct SyncSummary {
 fn synchronize_registry(
     runtime: &tokio::runtime::Runtime,
     root: &Path,
-    peer_sources: Vec<String>,
+    mut peer_sources: Vec<String>,
 ) -> PrayResult<SyncSummary> {
     let registry = TransportRegistry::new();
-    let mut pending_peers: VecDeque<String> = peer_sources.into_iter().collect();
-    let mut visited_peers = BTreeSet::new();
+    let mut distinct = BTreeSet::new();
+    peer_sources.retain(|url| distinct.insert(url.clone()));
+    let peer_count = peer_sources.len();
+    if peer_count > pray_core::resource_limits::MAX_FEDERATION_PEERS {
+        return Err(PrayError::Resolution(format!(
+            "federation sync exceeded {} peers",
+            pray_core::resource_limits::MAX_FEDERATION_PEERS
+        )));
+    }
     let mut known_peers = load_known_peer_records(root)?;
     let mut package_versions_by_name: BTreeMap<String, BTreeMap<String, RegistryPackageVersion>> =
         BTreeMap::new();
-    let mut peer_count = 0usize;
 
-    for peer_source in pending_peers.clone() {
+    for peer_source in peer_sources {
         upsert_known_peer(
             &mut known_peers,
             PeerInfo {
                 name: peer_source.clone(),
-                url: peer_source,
+                url: peer_source.clone(),
                 public: false,
             },
         );
-    }
 
-    while let Some(peer_source) = pending_peers.pop_front() {
-        if !visited_peers.insert(peer_source.clone()) {
-            continue;
-        }
-        if visited_peers.len() > pray_core::resource_limits::MAX_FEDERATION_PEERS {
-            return Err(PrayError::Resolution(format!(
-                "federation sync exceeded {} peers",
-                pray_core::resource_limits::MAX_FEDERATION_PEERS
-            )));
-        }
-        peer_count += 1;
         let peer = federation_peer_config(&peer_source);
         let transport = registry.create(&peer).map_err(map_transport_error)?;
         let discovery = runtime
@@ -103,21 +97,6 @@ fn synchronize_registry(
             return Err(PrayError::Resolution(format!(
                 "peer {peer_source} does not speak the pray federation protocol"
             )));
-        }
-
-        for discovered_peer in discovery.peers {
-            let discovered_peer = normalize_peer_info(discovered_peer)?;
-            if discovered_peer.url == peer_source {
-                continue;
-            }
-            upsert_known_peer(&mut known_peers, discovered_peer.clone());
-            if !visited_peers.contains(&discovered_peer.url)
-                && !pending_peers
-                    .iter()
-                    .any(|queued| queued == &discovered_peer.url)
-            {
-                pending_peers.push_back(discovered_peer.url.clone());
-            }
         }
 
         let index = runtime

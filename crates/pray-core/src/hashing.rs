@@ -53,13 +53,21 @@ pub fn checksum_managed_body_line_refs(body_lines: &[&str]) -> String {
         if index > 0 {
             hasher.update(b"\n");
         }
+        let line = if index + 1 == body_lines.len() {
+            line.trim_end_matches(['\r', '\n'])
+        } else {
+            line
+        };
         update_line_endings_normalized(&mut hasher, line);
     }
     prefixed_hex_digest(hasher.finalize())
 }
 
 fn trim_trailing_empty_lines<'a>(mut lines: &'a [&'a str]) -> &'a [&'a str] {
-    while lines.last().is_some_and(|line| line.is_empty()) {
+    while lines
+        .last()
+        .is_some_and(|line| line.trim_end_matches(['\r', '\n']).is_empty())
+    {
         lines = &lines[..lines.len() - 1];
     }
     lines

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -8,6 +14,148 @@ import { PrayError } from "../errors.js";
 import { unpackPraypkg } from "./praypkg.js";
 
 describe("praypkg extraction", () => {
+  it("rejects GNU and PAX sparse entries before writing a file", () => {
+    const fixtures: Record<string, string> = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../../testdata/shared/archives/sparse.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    for (const encoded of Object.values(fixtures)) {
+      const output = mkdtempSync(join(tmpdir(), "pray-sparse-"));
+      try {
+        assert.throws(
+          () => unpackPraypkg(Buffer.from(encoded, "base64"), output),
+          PrayError,
+        );
+        assert.equal(existsSync(join(output, "file")), false);
+      } finally {
+        rmSync(output, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("honors the local path after a large unused PAX value", () => {
+    const output = mkdtempSync(join(tmpdir(), "pray-pax-"));
+    try {
+      const records = Buffer.from(
+        `1048593 comment=${"a".repeat(1_048_576)}\n${"0".repeat(8192)}8206 path=doc\n`,
+      );
+      const input = Buffer.concat([
+        tarEntry("header", records, posixChecksum, "x"),
+        tarEntry("file", Buffer.from("abc")),
+        Buffer.alloc(1024),
+      ]);
+      unpackPraypkg(spawnSync("zstd", ["-qc"], { input }).stdout, output);
+      assert.equal(readFileSync(join(output, "doc"), "utf8"), "abc");
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses malformed local PAX records and global sparse metadata", () => {
+    for (const [type, record] of [
+      ["x", "1 a=b\n"],
+      ["x", "9 path=\xff\n"],
+      ["g", "22 GNU.sparse.size=10\n"],
+    ] as const) {
+      const output = mkdtempSync(join(tmpdir(), "pray-pax-"));
+      try {
+        const input = Buffer.concat([
+          tarEntry(
+            "header",
+            Buffer.from(record, "latin1"),
+            posixChecksum,
+            type,
+          ),
+          tarEntry("file", Buffer.from("abc")),
+          Buffer.alloc(1024),
+        ]);
+        const frame = spawnSync("zstd", ["-qc"], { input });
+        assert.throws(() => unpackPraypkg(frame.stdout, output), PrayError);
+        assert.equal(existsSync(join(output, "file")), false);
+      } finally {
+        rmSync(output, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("reports scratch write failures as I/O errors and cleans up before extraction", (context) => {
+    if (
+      process.platform === "win32" ||
+      process.versions.bun ||
+      process.versions.deno ||
+      !existsSync("/bin/sh") ||
+      !existsSync("/usr/bin/head")
+    ) {
+      return context.skip("Requires the Unix disk-backed reader");
+    }
+    const root = mkdtempSync(join(tmpdir(), "pray-storage-"));
+    try {
+      const input = Buffer.concat([
+        tarEntry("file", Buffer.from("abc")),
+        Buffer.alloc(131072),
+      ]);
+      const frame = spawnSync("zstd", ["-qc"], { input });
+      const script = `
+        import {readFileSync} from "node:fs";
+        const {unpackPraypkg} = await import(process.argv[1]);
+        try { unpackPraypkg(readFileSync(0), process.argv[2]); }
+        catch (error) { console.log(error.kind); }
+      `;
+      const result = spawnSync(
+        "/bin/sh",
+        [
+          "-c",
+          'ulimit -f 32 && exec "$@"',
+          "pray",
+          process.execPath,
+          "--input-type=module",
+          "-e",
+          script,
+          new URL("./praypkg.js", import.meta.url).href,
+          root,
+        ],
+        {
+          env: { ...process.env, TMPDIR: root },
+          input: frame.stdout,
+          encoding: "utf8",
+        },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.trim(), "io");
+      assert.deepEqual(readdirSync(root), []);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a corrupt trailing frame without extracting the valid prefix", () => {
+    const output = mkdtempSync(join(tmpdir(), "pray-tail-"));
+    const frame = spawnSync("zstd", ["-qc"], {
+      input: Buffer.concat([
+        tarEntry("file", Buffer.from("body")),
+        Buffer.alloc(1024),
+      ]),
+    });
+    try {
+      assert.throws(
+        () =>
+          unpackPraypkg(
+            Buffer.concat([frame.stdout, Buffer.from("bad")]),
+            output,
+          ),
+        PrayError,
+      );
+      assert.equal(existsSync(join(output, "file")), false);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
   it("rejects duplicate archive paths", () => {
     const output = mkdtempSync(join(tmpdir(), "pray-archive-duplicate-"));
     const tarBytes = Buffer.concat([
@@ -127,6 +275,7 @@ function tarEntry(
   path: string,
   content: Buffer,
   writeChecksum: ChecksumWriter = posixChecksum,
+  type = "0",
 ): Buffer {
   const header = Buffer.alloc(512);
   header.write(path, 0, 100, "utf8");
@@ -140,7 +289,7 @@ function tarEntry(
   );
   header.write("00000000000\0", 136, "ascii");
   header.fill(" ", 148, 156);
-  header.write("0", 156, "ascii");
+  header.write(type, 156, "ascii");
   header.write("ustar\0", 257, "ascii");
   header.write("00", 263, "ascii");
   const checksum = [...header].reduce((sum, byte) => sum + byte, 0);

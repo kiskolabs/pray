@@ -117,13 +117,34 @@ pub(crate) fn load_package_file_bytes_excluding(
     spec: &PackageSpec,
     excluded_paths: &BTreeSet<String>,
 ) -> PrayResult<BTreeMap<String, Vec<u8>>> {
+    load_files(spec, excluded_paths, |file| {
+        read_declared_file(root, file, "package file")
+    })
+}
+
+pub(crate) fn load_resolved_files(
+    reader: &crate::package_reader::PackageReader<'_>,
+    spec: &PackageSpec,
+    path: &Path,
+    text: &str,
+) -> PrayResult<BTreeMap<String, Vec<u8>>> {
+    load_files(spec, &BTreeSet::new(), |file| {
+        reader.read_package_file(file, path, text)
+    })
+}
+
+fn load_files(
+    spec: &PackageSpec,
+    excluded_paths: &BTreeSet<String>,
+    read: impl Fn(&str) -> PrayResult<DeclaredRead>,
+) -> PrayResult<BTreeMap<String, Vec<u8>>> {
     let mut file_bytes = BTreeMap::new();
     for file in spec
         .files
         .iter()
         .filter(|file| !excluded_paths.contains(*file))
     {
-        let bytes = match read_declared_file(root, file, "package file")? {
+        let bytes = match read(file)? {
             DeclaredRead::Missing => {
                 return Err(PrayError::Integrity(format!(
                     "package file missing: {file}"

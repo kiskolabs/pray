@@ -1,7 +1,4 @@
-use crate::auth_client::{
-    current_signer as current_signer_from_session,
-    current_signer_fingerprint as current_signer_fingerprint_from_session,
-};
+use crate::auth_session_store::load_latest_session;
 use crate::project_paths::workspace_root;
 #[cfg(feature = "auth")]
 use pray_core::auth::RegistryAuthStore;
@@ -15,17 +12,37 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) fn current_signer() -> PrayResult<String> {
-    let session_root = workspace_root();
-    if let Some(email) = current_signer_from_session(&session_root) {
-        return Ok(email);
+    if let Some(session) = load_latest_session(&workspace_root())? {
+        return Ok(session.email);
     }
+    fallback_signer()
+}
 
+pub(crate) fn current_publisher() -> PrayResult<(String, Option<String>)> {
+    let session = load_latest_session(&workspace_root())?;
+    let fingerprint = active_ssh_user_fingerprint().or_else(|| {
+        session
+            .as_ref()?
+            .signer_fingerprint
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    });
+    let email = match session {
+        Some(session) => session.email,
+        None => fallback_signer()?,
+    };
+    Ok((email, fingerprint))
+}
+
+fn fallback_signer() -> PrayResult<String> {
     if let Ok(token) = std::env::var("PRAY_SESSION_TOKEN") {
         #[cfg(feature = "auth")]
         {
             let auth_root = std::env::var("PRAY_AUTH_ROOT")
                 .map(PathBuf::from)
-                .unwrap_or_else(|_| session_root.clone());
+                .unwrap_or_else(|_| workspace_root());
             if let Ok(store) = RegistryAuthStore::open(&auth_root) {
                 if let Ok(Some(session)) = store.resolve_session(&token) {
                     return Ok(session.email);
@@ -46,13 +63,6 @@ pub(crate) fn current_signer() -> PrayResult<String> {
         .or_else(|_| std::env::var("USER"))
         .or_else(|_| std::env::var("USERNAME"))
         .unwrap_or_else(|_| "unknown".to_string()))
-}
-
-pub(crate) fn current_signer_fingerprint() -> Option<String> {
-    if let Some(fingerprint) = active_ssh_user_fingerprint() {
-        return Some(fingerprint);
-    }
-    current_signer_fingerprint_from_session(&workspace_root())
 }
 
 pub(crate) fn current_timestamp() -> PrayResult<u64> {

@@ -136,3 +136,37 @@ fn serve_port_is_closed_after_process_stop() {
         "server port should refuse connections after stop"
     );
 }
+
+#[test]
+fn serve_refuses_oversized_lines_and_incomplete_headers() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::{Shutdown, TcpStream};
+    use std::time::Duration;
+    let root = temporary_directory("pray-header-limits");
+    fs::create_dir_all(root.join("v1")).unwrap();
+    fs::write(root.join("v1/index.json"), "{}").unwrap();
+    let port = find_free_port();
+    let mut server = spawn_server(&root, port);
+    wait_for_server(port);
+    let response = |request: &str| {
+        let mut socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        socket.write_all(request.as_bytes()).unwrap();
+        socket.shutdown(Shutdown::Write).unwrap();
+        let mut line = String::new();
+        BufReader::new(socket).read_line(&mut line).unwrap();
+        line.split_whitespace().nth(1).unwrap_or("").to_string()
+    };
+    let padding = " ".repeat(pray_core::resource_limits::MAX_SERVE_HEADER_BYTES);
+    let outcomes = [
+        response(&format!("GET /v1/index.json HTTP/1.1{padding}")),
+        response("GET /v1/index.json HTTP/1.1\r\nX: value\r\n"),
+        response(&format!("GET /v1/index.json HTTP/1.1\r\nX:{padding}")),
+        response("GET /v1/index.json HTTP/1.1\r\n\r\n"),
+    ];
+    let _ = server.kill();
+    let _ = server.wait();
+    assert_eq!(outcomes, ["431", "400", "431", "200"]);
+}

@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone)]
 pub(crate) struct PackageRootResolution {
     pub root: PathBuf,
+    pub directory_check: Option<crate::source_path::DirectoryCheck>,
     pub artifact: Option<String>,
     pub signer_fingerprint: Option<String>,
     pub registry_latest_version: Option<String>,
@@ -31,28 +32,17 @@ pub(crate) fn resolve_package_root(
     lockfile: Option<&Lockfile>,
     options: &ResolveOptions,
 ) -> PrayResult<PackageRootResolution> {
-    if let Some(local_path) = user_config.local.package.get(&declaration.name) {
-        return Ok(PackageRootResolution {
-            root: crate::source_path::declared_directory(
-                project_root,
-                local_path,
-                "package directory",
-            )?,
-            artifact: None,
-            signer_fingerprint: None,
-            registry_latest_version: None,
-        });
-    }
-    if let Some(path) = &declaration.path {
-        return Ok(PackageRootResolution {
-            root: crate::source_path::declared_directory(project_root, path, "package directory")?,
-            artifact: None,
-            signer_fingerprint: None,
-            registry_latest_version: None,
-        });
+    if let Some(path) = user_config
+        .local
+        .package
+        .get(&declaration.name)
+        .or(declaration.path.as_ref())
+    {
+        return declared_package(project_root, path, None);
     }
     if let Some(tarball) = &declaration.tarball {
         return Ok(PackageRootResolution {
+            directory_check: None,
             root: crate::resolve_tarball::resolve_tarball_package_root(
                 project_root,
                 tarball,
@@ -79,6 +69,7 @@ pub(crate) fn resolve_package_root(
                 &context,
             )?;
             return Ok(PackageRootResolution {
+                directory_check: None,
                 root: resolved.root,
                 artifact: None,
                 signer_fingerprint: resolved.signer_fingerprint,
@@ -88,16 +79,7 @@ pub(crate) fn resolve_package_root(
         if source.kind == "path" {
             let directory = path_source_package_directory(&source_name, &declaration.name);
             let path = Path::new(&source.url).join(directory);
-            return Ok(PackageRootResolution {
-                root: crate::source_path::declared_directory(
-                    project_root,
-                    &path.to_string_lossy(),
-                    "package directory",
-                )?,
-                artifact: None,
-                signer_fingerprint: None,
-                registry_latest_version: None,
-            });
+            return declared_package(project_root, &path.to_string_lossy(), None);
         }
         if is_host_source_kind(&source.kind) {
             let prayers_root = host_sources.prayers_root(source)?;
@@ -112,21 +94,13 @@ pub(crate) fn resolve_package_root(
                 .as_deref()
                 .unwrap_or(DEFAULT_HOST_PRAYERS_SUBDIR);
             let artifact = format!("host:{}:{}/{subdir}/{directory}", source.kind, source.url);
-            return Ok(PackageRootResolution {
-                root: crate::source_path::declared_directory(
-                    &prayers_root,
-                    &directory,
-                    "package directory",
-                )?,
-                artifact: Some(artifact),
-                signer_fingerprint: None,
-                registry_latest_version: None,
-            });
+            return declared_package(&prayers_root, &directory, Some(artifact));
         }
         if source.kind == "registry" || source.kind == "static index" || source.kind == "pray_ssh" {
             let resolved =
                 resolve_registry_package_root(project_root, &source.url, declaration, &context)?;
             return Ok(PackageRootResolution {
+                directory_check: None,
                 root: resolved.root,
                 artifact: None,
                 signer_fingerprint: resolved.signer_fingerprint,
@@ -143,6 +117,7 @@ pub(crate) fn resolve_package_root(
                 &context,
             )?;
             return Ok(PackageRootResolution {
+                directory_check: None,
                 root: resolved.root,
                 artifact: None,
                 signer_fingerprint: resolved.signer_fingerprint,
@@ -161,8 +136,25 @@ pub(crate) fn resolve_package_root(
     }
     let slug = declaration.name.replace('/', "-");
     Ok(PackageRootResolution {
+        directory_check: None,
         root: project_root.join(slug),
         artifact: None,
+        signer_fingerprint: None,
+        registry_latest_version: None,
+    })
+}
+
+fn declared_package(
+    base: &Path,
+    path: &str,
+    artifact: Option<String>,
+) -> PrayResult<PackageRootResolution> {
+    let (root, directory_check) =
+        crate::source_path::checked_directory(base, path, "package directory")?;
+    Ok(PackageRootResolution {
+        root,
+        directory_check: Some(directory_check),
+        artifact,
         signer_fingerprint: None,
         registry_latest_version: None,
     })

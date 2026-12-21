@@ -4,6 +4,7 @@ import {
   checksumManagedBodyLineRefs,
   checksumManagedSpanContent,
   sha256Hex,
+  sha256Prefixed,
 } from "./hashing.js";
 import { sha256HexBytes } from "./sha256.js";
 
@@ -24,6 +25,15 @@ describe("hashing", () => {
     const joined = checksumManagedSpanContent("alpha\nbeta\n\n");
     const refs = checksumManagedBodyLineRefs(["alpha", "beta", "", ""]);
     assert.equal(joined, refs);
+  });
+
+  it("preserves long internal blank runs and trailing spaces", () => {
+    const blanks = "\n".repeat(16_384);
+    const body = `first${blanks}last `;
+    assert.equal(
+      checksumManagedSpanContent(body + blanks),
+      sha256Prefixed(body),
+    );
   });
 
   it("matches NIST SHA-256 test vectors", () => {

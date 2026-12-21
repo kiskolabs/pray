@@ -36,7 +36,7 @@ module Pray
       end
       summary = Sync.synchronize_registry(root, peer_sources)
       puts "Synchronized #{summary[:packages]} package(s) from #{summary[:peers]} peer(s); " \
-           "learned #{summary[:known_peers]} peer(s)"
+           "#{summary[:known_peers]} known peer(s)"
     end
   end
 end

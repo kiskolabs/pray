@@ -45,16 +45,28 @@ fn update_resolve_scales_near_linearly_with_package_count() {
         ..ScaleConfig::default()
     });
     let options = update_options();
-    let _ = resolve_project_with_options(&baseline.manifest_path, &options).expect("warmup");
-    let baseline_nanos = time_operation(|| {
-        let _ = resolve_project_with_options(&baseline.manifest_path, &options).expect("update");
-    });
-    let stress_nanos = time_operation(|| {
-        let _ = resolve_project_with_options(&stress.manifest_path, &options).expect("update");
-    });
-    let latest_shaped = time_operation(|| {
-        let _ = resolve_project_with_options(&stress.manifest_path, &options).expect("preview");
-        let _ = resolve_project_with_options(&stress.manifest_path, &options).expect("apply");
+    for project in [&baseline, &stress] {
+        resolve_project_with_options(&project.manifest_path, &options).expect("warmup");
+    }
+    // Rotate the three workloads so each occupies every position equally often.
+    let workloads = [(&baseline, 1), (&stress, 1), (&stress, 2)];
+    let mut samples = [[0; 3]; 9];
+    for (round, sample) in samples.iter_mut().enumerate() {
+        for offset in 0..workloads.len() {
+            let index = (round + offset) % workloads.len();
+            let (project, passes) = workloads[index];
+            sample[index] = time_operation(|| {
+                for _ in 0..passes {
+                    resolve_project_with_options(&project.manifest_path, &options).expect("update");
+                }
+            });
+        }
+    }
+    println!("update_resolve samples_ns={samples:?}");
+    let [baseline_nanos, stress_nanos, latest_shaped] = [0, 1, 2].map(|index| {
+        let mut times = samples.map(|sample| sample[index]);
+        times.sort_unstable();
+        times[times.len() / 2]
     });
     println!(
         "update_resolve packages={}->{} ns={}->{} latest_two_resolves_ns={} ratio={:.2} latest_over_update={:.2} cpu_ns={:?} peak_rss={:?}",

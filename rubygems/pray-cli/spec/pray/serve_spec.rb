@@ -10,6 +10,15 @@ RSpec.describe Pray::Serve do
     FileUtils.rm_rf(workspace)
   end
 
+  it "refuses oversized request lines and incomplete headers before dispatch" do
+    limit = Pray::ResourceLimits::MAX_SERVE_HEADER_BYTES
+    ["GET /health HTTP/1.1" + (" " * limit), "GET /health HTTP/1.1\r\nX: value\r\n",
+      "GET /health HTTP/1.1\r\n" + (" " * limit) + "\r\n"].each do |request|
+      socket = StringIO.new(request)
+      expect { described_class.handle_connection(workspace, socket) }.to raise_error(Pray::Error)
+    end
+  end
+
   describe ".dispatch_request" do
     let(:root) { File.join(workspace, "dist") }
 

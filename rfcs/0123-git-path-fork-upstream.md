@@ -3,7 +3,7 @@
 - Type: Standards Track
 - Status: Experimental
 - Created: 2026-12-16
-- Author: Codex
+- Author: Andrei Makarov
 - Requires: RFC 0114
 - Relates: RFC 0020, RFC 0050, RFC 0060
 

@@ -29,19 +29,18 @@
     "dist",
     "README.md",
     "LICENSE.md",
-    "CHANGELOG.md",
     "SECURITY.md"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json --removeComments --declaration false && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/pack-modules.mjs",
     "prepublishOnly": "npm run build",
     "test": "npm run build && rm -rf dist-test && tsc -p tsconfig.test.json && node --test 'dist-test/**/*.test.js'",
     "test:coverage": "npm run build && rm -rf dist-test && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-lines=60 --test-coverage-include='dist-test/**/*.js' --test-coverage-exclude='dist-test/**/*.test.js' 'dist-test/**/*.test.js'",
     "test:bun": "npm run build && bun scripts/runtime-smoke.mjs",
-    "test:deno": "npm run build && rm -rf dist-test && tsc -p tsconfig.test.json && deno test --node-modules-dir=auto --allow-all dist-test/parse.test.js dist-test/parse-graph.test.js dist-test/hashing.test.js dist-test/constraint.test.js dist-test/library.test.js dist-test/lockfile.test.js dist-test/parser.test.js && deno run --node-modules-dir=auto --allow-all scripts/runtime-smoke.mjs",
+    "test:deno": "npm run build && rm -rf dist-test && tsc -p tsconfig.test.json && deno test --frozen --node-modules-dir=auto --allow-all dist-test/parse.test.js dist-test/parse-graph.test.js dist-test/hashing.test.js dist-test/constraint.test.js dist-test/library.test.js dist-test/lockfile.test.js dist-test/parser.test.js && deno run --frozen --node-modules-dir=auto --allow-all scripts/runtime-smoke.mjs",
     "test:workers-parse": "node scripts/workers-parse-smoke.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "biome check . && npm run lint:cycles",
@@ -61,6 +60,7 @@
     "@biomejs/biome": "^2.6.5",
     "@types/node": "^22.15.0",
     "@types/semver": "^7.8.0",
+    "esbuild": "0.28.2",
     "libyear": "^0.9.3",
     "typescript": "~7.0.2"
   },

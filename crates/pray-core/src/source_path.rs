@@ -1,7 +1,11 @@
 use crate::{PrayError, PrayResult};
 use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Read};
+use std::io::ErrorKind;
 use std::path::{Component, Path};
+
+#[path = "source_open.rs"]
+mod opened;
+pub(crate) use opened::{read_opened, OpenedRead};
 
 pub(crate) enum DeclaredRead {
     Missing,
@@ -13,35 +17,102 @@ pub(crate) fn declared_directory(
     relative: &str,
     label: &str,
 ) -> PrayResult<std::path::PathBuf> {
-    let path = root.join(relative);
+    match checked_directory(root, relative, label) {
+        Ok((path, _)) => Ok(path),
+        Err(PrayError::Io(error)) if error.kind() == ErrorKind::NotFound => Ok(root.join(relative)),
+        Err(error) => Err(error),
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct DirectoryCheck {
+    depth: usize,
+    identity: Option<(u64, u64)>,
+}
+
+fn directory_metadata(path: &Path) -> PrayResult<fs::Metadata> {
+    // A trailing separator can make lstat follow the final symbolic link.
+    let metadata = fs::symlink_metadata(path.components().as_path())?;
+    if crate::render_path_guard::redirected(&metadata) {
+        return Err(PrayError::Integrity(format!(
+            "package directory is a symbolic link: {}",
+            path.display()
+        )));
+    }
+    Ok(metadata)
+}
+
+impl DirectoryCheck {
+    pub(crate) fn verify(&self, path: &Path) -> PrayResult<()> {
+        self.verify_metadata(path, &directory_metadata(path)?)
+    }
+
+    pub(crate) fn verify_metadata(&self, path: &Path, metadata: &fs::Metadata) -> PrayResult<()> {
+        if !metadata.is_dir()
+            || self.identity.is_some_and(|id| {
+                crate::render_path_guard::file_identity(metadata).ok() != Some(id)
+            })
+        {
+            return Err(PrayError::Integrity(format!(
+                "package directory changed: {}",
+                path.display()
+            )));
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn verify_package_directory(
+    path: &Path,
+    check: Option<&DirectoryCheck>,
+) -> PrayResult<()> {
+    if let Some(check) = check {
+        for parent in path.ancestors().take(check.depth).skip(1) {
+            directory_metadata(parent)?;
+        }
+        check.verify(path)
+    } else {
+        directory_metadata(path).map(|_| ())
+    }
+}
+
+pub(crate) fn checked_directory(
+    root: &Path,
+    relative: &str,
+    label: &str,
+) -> PrayResult<(std::path::PathBuf, DirectoryCheck)> {
+    let mut last = None;
+    let mut depth = 0;
     let mut current = root.to_path_buf();
+    current.reserve(relative.len() + 1);
     for component in Path::new(relative).components() {
-        let part = match component {
-            Component::Normal(part) => part,
+        match component {
+            Component::Normal(_) | Component::ParentDir => current.push(component),
             Component::CurDir => continue,
-            Component::ParentDir => {
-                current.push("..");
-                continue;
-            }
             _ => {
                 return Err(PrayError::Integrity(format!(
                     "{label} escapes its root: {relative}"
                 )));
             }
-        };
-        current.push(part);
-        match fs::symlink_metadata(&current) {
-            Ok(metadata) if crate::render_path_guard::redirected(&metadata) => {
-                return Err(PrayError::Integrity(format!(
-                    "{label} is a symbolic link: {relative}"
-                )));
-            }
-            Ok(_) => {}
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(path),
-            Err(error) => return Err(error.into()),
         }
+        let metadata = fs::symlink_metadata(&current)?;
+        if crate::render_path_guard::redirected(&metadata) {
+            return Err(PrayError::Integrity(format!(
+                "{label} is a symbolic link: {relative}"
+            )));
+        }
+        last = Some(metadata);
+        depth += 1;
     }
-    Ok(path)
+    let metadata = match last {
+        Some(metadata) => metadata,
+        None => directory_metadata(root)?,
+    };
+    let check = DirectoryCheck {
+        depth,
+        identity: crate::render_path_guard::file_identity(&metadata).ok(),
+    };
+    Ok((root.join(relative), check))
 }
 
 pub(crate) fn read_declared_file(
@@ -59,10 +130,11 @@ pub(crate) fn read_declared_file_bounded(
     limit: u64,
 ) -> PrayResult<DeclaredRead> {
     let mut current = root.to_path_buf();
+    current.reserve(relative.len() + 1);
     let mut parts = Vec::new();
     for component in Path::new(relative).components() {
         match component {
-            Component::Normal(part) => parts.push(part.to_os_string()),
+            Component::Normal(part) => parts.push(part),
             Component::CurDir => {}
             _ => {
                 return Err(PrayError::Integrity(format!(
@@ -107,47 +179,7 @@ fn read_without_following(
     let mut options = OpenOptions::new();
     options.read(true);
     add_no_follow(&mut options);
-    let mut file = match options.open(path) {
-        Ok(file) => file,
-        Err(error) if is_symlink_open_error(&error) => {
-            return Err(PrayError::Integrity(format!(
-                "{label} is a symbolic link: {relative}"
-            )));
-        }
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(DeclaredRead::Missing),
-        Err(error) => return Err(error.into()),
-    };
-    let metadata = file.metadata()?;
-    if metadata.is_dir() {
-        return Err(PrayError::Integrity(format!(
-            "{label} is a directory: {relative}"
-        )));
-    }
-    if crate::render_path_guard::redirected(&metadata) || !metadata.is_file() {
-        return Err(PrayError::Integrity(format!(
-            "{label} is not a regular file: {relative}"
-        )));
-    }
-    let bytes = read_rest(&mut file.by_ref().take(limit + 1))?;
-    if bytes.len() as u64 > limit {
-        return Err(PrayError::Integrity(format!(
-            "{label} exceeds package limits: {relative}"
-        )));
-    }
-    Ok(DeclaredRead::Bytes(bytes))
-}
-
-fn read_rest(file: &mut impl Read) -> PrayResult<Vec<u8>> {
-    let mut bytes = Vec::new();
-    let mut buffer = [0u8; 8192];
-    loop {
-        match file.read(&mut buffer) {
-            Ok(0) => return Ok(bytes),
-            Ok(read) => bytes.extend_from_slice(&buffer[..read]),
-            Err(error) if error.kind() == ErrorKind::Interrupted => {}
-            Err(error) => return Err(error.into()),
-        }
-    }
+    Ok(read_opened(options.open(path), label, relative, limit)?.content)
 }
 
 #[cfg(unix)]
@@ -166,14 +198,30 @@ pub(crate) fn add_no_follow(options: &mut OpenOptions) {
 #[cfg(not(any(windows, unix)))]
 pub(crate) fn add_no_follow(_options: &mut OpenOptions) {}
 
-fn is_symlink_open_error(error: &std::io::Error) -> bool {
-    #[cfg(unix)]
-    {
-        error.raw_os_error() == Some(libc::ELOOP)
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = error;
-        false
-    }
+pub(crate) fn read_spec(root: &Path, spec_path: &Path) -> PrayResult<String> {
+    read_spec_with(root, spec_path, |name| {
+        read_declared_file(root, name, "prayspec")
+    })
+}
+
+pub(crate) fn read_spec_with(
+    root: &Path,
+    spec_path: &Path,
+    read: impl FnOnce(&str) -> PrayResult<DeclaredRead>,
+) -> PrayResult<String> {
+    let spec_name = spec_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| PrayError::Resolution(format!("no prayspec file found in {:?}", root)))?;
+    let spec_text = match read(spec_name)? {
+        DeclaredRead::Bytes(bytes) => String::from_utf8(bytes)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?,
+        DeclaredRead::Missing => {
+            return Err(PrayError::Resolution(format!(
+                "no prayspec file found in {:?}",
+                root
+            )));
+        }
+    };
+    Ok(spec_text)
 }

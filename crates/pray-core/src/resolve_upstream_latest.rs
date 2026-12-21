@@ -10,7 +10,6 @@ use crate::paths::find_prayspec_file;
 use crate::resolve_context::ResolveOptions;
 use crate::resolve_git_sources::prepare_git_sources;
 use crate::{PrayError, PrayResult};
-use std::fs;
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,7 +64,7 @@ pub fn apply_path_upstream_latest_constraints(
 ) -> PrayResult<()> {
     for plan in plans {
         let spec_path = find_prayspec_file(&plan.package_root)?;
-        let text = fs::read_to_string(&spec_path)?;
+        let text = crate::source_path::read_spec(&plan.package_root, &spec_path)?;
         let mut spec = parse_package_spec(&text)?;
         let Some(upstream) = spec.upstream.as_mut() else {
             return Err(PrayError::Resolution(format!(

@@ -61,16 +61,23 @@ fn lockfile_with_span(checksum: &str) -> Lockfile {
 #[test]
 fn inspect_locked_destinations_accepts_matching_span() {
     let root = scratch();
-    let checksum = checksum_managed_span_content("hello");
-    fs::write(
-        root.join("INSTRUCTIONS.md"),
-        "<!-- pray:abcd1234 -->\nhello\n<!-- pray:abcd1234 -->\n",
-    )
-    .expect("write dest");
-    let report =
-        inspect_locked_destinations(&root, &lockfile_with_span(&checksum)).expect("inspect");
-    let _ = fs::remove_dir_all(&root);
-    assert!(report.is_clean(), "{:?}", report.findings);
+    for body in [
+        "hello\nworld",
+        "hello\r\nworld",
+        "hello\rworld",
+        "hello\r\r\nworld\r\r",
+    ] {
+        let expected = checksum_managed_span_content(body);
+        fs::write(
+            root.join("INSTRUCTIONS.md"),
+            format!("<!-- pray:abcd1234 -->\r\n{body}\n<!-- pray:abcd1234 -->\r\n"),
+        )
+        .expect("write dest");
+        let report =
+            inspect_locked_destinations(&root, &lockfile_with_span(&expected)).expect("inspect");
+        assert!(report.is_clean(), "{body:?} {:?}", report.findings);
+    }
+    fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]

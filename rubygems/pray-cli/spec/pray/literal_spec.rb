@@ -3,6 +3,21 @@
 require "spec_helper"
 
 RSpec.describe Pray::Literal do
+  it "preserves equals signs, escaped quotes, and nested punctuation in a specification" do
+    package = Pray.parse_package_spec(<<~'SPEC')
+      Package::Specification.new do |spec|
+        spec.name = "sample/base"
+        spec.version = "1.0.0"
+        spec.summary = "Ää = \"[x]\" # y" # trailing comment
+        spec.metadata = {
+          "key" => ["🙂", {flag: true}]
+        }
+      end
+    SPEC
+    expect(package.summary).to eq('Ää = "[x]" # y')
+    expect(package.metadata.fetch("key").as_array.last.as_map.fetch("flag").as_bool).to be(true)
+  end
+
   it "finds top-level tokens after Unicode and ignores nested tokens" do
     input = '"ää:ää", metadata: { nested: true }'
 

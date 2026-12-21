@@ -56,3 +56,92 @@ fn registry_cache_path_rejects_unsafe_identity_segments() {
         );
     }
 }
+
+fn with_catalog(test: impl FnOnce(&Path)) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let directory = std::env::temp_dir().join(format!(
+        "pray-artifact-{}-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&directory).unwrap();
+    test(&directory);
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn local_artifact_reads_observe_edits_and_reject_oversized_input() {
+    with_catalog(|root| {
+        let read = || super::read_local_registry_artifact_bytes(root, "base.praypkg", true);
+        let path = root.join("base.praypkg");
+        assert!(matches!(read(), Err(crate::PrayError::Resolution(_))));
+        fs::write(&path, "first").unwrap();
+        assert_eq!(read().unwrap(), b"first");
+        fs::write(&path, "other").unwrap();
+        assert_eq!(read().unwrap(), b"other");
+        fs::File::create(path)
+            .unwrap()
+            .set_len(crate::resource_limits::MAX_ARCHIVE_TOTAL_BYTES + 1)
+            .unwrap();
+        assert!(matches!(read(), Err(crate::PrayError::Integrity(_))));
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn local_artifact_reads_reject_redirected_parents_and_leaves() {
+    with_catalog(|root| {
+        let catalog = root.join("catalog");
+        fs::create_dir(&catalog).unwrap();
+        fs::write(root.join("base.praypkg"), "outside").unwrap();
+        std::os::unix::fs::symlink(root, catalog.join("linked")).unwrap();
+        std::os::unix::fs::symlink(root.join("base.praypkg"), catalog.join("base.praypkg"))
+            .unwrap();
+        for path in ["linked/base.praypkg", "base.praypkg"] {
+            assert!(
+                matches!(
+                    super::read_local_registry_artifact_bytes(&catalog, path, true),
+                    Err(crate::PrayError::Integrity(_))
+                ),
+                "{path}"
+            );
+        }
+    });
+}
+
+#[test]
+fn rejected_archive_preserves_cache_and_discards_partial_files() {
+    with_catalog(|root| {
+        let cache = root.join("1.0.0");
+        fs::create_dir(&cache).unwrap();
+        fs::write(cache.join("old"), "original").unwrap();
+        let mut archive = tar::Builder::new(Vec::new());
+        for path in ["old", "partial"] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(3);
+            archive.append_data(&mut header, path, &b"new"[..]).unwrap();
+        }
+        let bytes = zstd::encode_all(archive.into_inner().unwrap().as_slice(), 1).unwrap();
+        let selected = super::RegistryPackageVersion {
+            version: "1.0.0".into(),
+            artifact_hash: Some(crate::hashing::sha256_prefixed(&bytes)),
+            tree_hash: Some("missing-spec".into()),
+            ..Default::default()
+        };
+        let result = super::validate_and_unpack_registry_package(
+            &cache,
+            &Default::default(),
+            &selected,
+            &bytes,
+        );
+        assert!(result.is_err());
+        assert_eq!(fs::read(cache.join("old")).unwrap(), b"original");
+        assert!(!cache.join("partial").exists());
+        assert_eq!(fs::read_dir(root).unwrap().count(), 1);
+    });
+}

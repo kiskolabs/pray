@@ -38,6 +38,81 @@ RSpec.describe Pray::Archive do
   end
 
   describe ".unpack_praypkg" do
+    it "rejects GNU and PAX sparse entries before writing a file" do
+      path = File.expand_path("../../../../testdata/shared/archives/sparse.json", __dir__)
+      JSON.parse(File.read(path)).each_value do |encoded|
+        expect do
+          described_class.unpack_praypkg(Base64.strict_decode64(encoded), workspace)
+        end.to raise_error(Pray::Error)
+        expect(File).not_to exist(File.join(workspace, "file"))
+      end
+    end
+
+    it "honors the local path after a large unused PAX value" do
+      records = "1048593 comment=#{"a" * 1_048_576}\n#{"0" * 8192}8206 path=doc\n"
+      data = ustar_entry("header", records, type: "x") + ustar_bytes("file", "abc")
+      described_class.unpack_praypkg(zstd_bytes(data), workspace)
+      expect(File.binread(File.join(workspace, "doc"))).to eq("abc")
+    end
+
+    it "refuses malformed local PAX records and global sparse metadata" do
+      [["x", "1 a=b\n"], ["x", "9 path=\xff\n".b], ["g", "22 GNU.sparse.size=10\n"]].each do |type, record|
+        data = ustar_entry("header", record, type: type) + ustar_bytes("file", "abc")
+        expect { described_class.unpack_praypkg(zstd_bytes(data), workspace) }.to raise_error(Pray::Error)
+        expect(File).not_to exist(File.join(workspace, "file"))
+      end
+    end
+
+    it "reports scratch write failures as I/O errors and cleans up before extraction" do
+      skip unless defined?(Process::RLIMIT_FSIZE) && Signal.list.key?("XFSZ")
+
+      artifact = zstd_bytes(ustar_bytes("file", "abc").ljust(131_072, "\0"))
+      script = <<~RUBY
+        Signal.trap("XFSZ", "IGNORE")
+        begin
+          Pray::Archive.unpack_praypkg(STDIN.binmode.read, ARGV.first)
+        rescue Pray::Error => error
+          puts error.category
+        end
+      RUBY
+      output, error, status = Open3.capture3(
+        {"TMPDIR" => workspace}, RbConfig.ruby, "-I", File.expand_path("../../lib", __dir__), "-rpray",
+        "-e", script, workspace, stdin_data: artifact, rlimit_fsize: 32_768
+      )
+      expect(status).to be_success, error
+      expect(output.strip).to eq("io")
+      expect(Dir.children(workspace)).to be_empty
+    end
+
+    it "accepts the exact expanded limit but extracts nothing on a late failure" do
+      bytes = ustar_bytes("file", "body")
+      stub_const("Pray::ResourceLimits::MAX_ARCHIVE_TOTAL_BYTES", bytes.bytesize)
+      frame = zstd_bytes(bytes)
+      [frame + "broken", frame + zstd_bytes("x")].each do |bad|
+        expect { described_class.unpack_praypkg(bad, workspace) }.to raise_error(Pray::Error)
+        expect(File).not_to exist(File.join(workspace, "file"))
+      end
+      described_class.unpack_praypkg(frame, workspace)
+      expect(File.binread(File.join(workspace, "file"))).to eq("body")
+    end
+
+    it "stops at the decompression limit before decoding a trailing invalid frame" do
+      stub_const("Pray::ResourceLimits::MAX_ARCHIVE_TOTAL_BYTES", 65_536)
+      artifact = zstd_bytes("a" * 262_144) + "broken frame"
+      output = File.join(workspace, "oversize-out")
+
+      expect do
+        described_class.unpack_praypkg(artifact, output)
+      end.to raise_error(Pray::Error, /exceeds 65536 decompressed bytes/)
+      expect(File).not_to exist(output)
+    end
+
+    it "distinguishes corrupt input from a missing decompressor" do
+      expect do
+        described_class.unpack_praypkg("invalid frame", workspace)
+      end.to raise_error(Pray::Error) { |error| expect(error.category).to eq(:integrity) }
+    end
+
     it "unpacks when Encoding.default_internal is UTF-8" do
       artifact_bytes = described_class.build_package_archive_bytes(package)
       output_directory = File.join(workspace, "unpacked")
@@ -180,7 +255,7 @@ RSpec.describe Pray::Archive do
 
   # checksum_format fills the eight byte checksum field. Writers differ: six octal
   # digits then NUL and space, seven digits then NUL, or space padding.
-  def ustar_entry(path, content, checksum_format: "%06o\0 ")
+  def ustar_entry(path, content, type: "0", checksum_format: "%06o\0 ")
     content = content.b
     path = path.b
     header = +"".b
@@ -191,7 +266,7 @@ RSpec.describe Pray::Archive do
     header << format("%011o\0", content.bytesize)
     header << "00000000000\0"
     header << "        "
-    header << "0"
+    header << type
     header << ("\0" * 100)
     header << "ustar\0"
     header << "00"

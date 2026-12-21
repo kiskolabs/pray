@@ -1,5 +1,9 @@
 # Dependabot bundler resolver used Ruby 3.1
 
+## Participants
+
+Andrei Makarov
+
 ## Dependency
 
 bundler ecosystem under rubygems/pray-cli (Dependabot Updates workflow).
@@ -30,9 +34,13 @@ A bare major.minor value such as 3.4 satisfies GitHub Actions ruby/setup-ruby, b
 - make release-all for 1.26.0 failed at the RubyGems surface with rbenv: version `3.4' is not installed while .ruby-version still held 3.4. Reproduced locally with a temporary .ruby-version containing 3.4.
 - RubyGems later lists pray-cli 1.26.0; resume skips an already-published gem version.
 
+### December 21, 2026
+
+The [gem update job](https://github.com/kiskolabs/pray/actions/runs/50715071670/job/156494235633) at `1677202` again reported Ruby 3.1.7 for both `json` and `rbs`. The resolver reported that `polyrun ~> 3.3` requires Ruby 3.4 or newer. `git show 1677202:rubygems/pray-cli/.ruby-version` returned `4.0.7`. The tracked pin and CI setting alone did not establish the updater's runtime.
+
 ## Next
 
-Confirm the next Dependabot bundler PR opens against the 4.0.7 pin. Keep .ruby-version as an exact patch whenever CI or local rbenv pins change.
+Check which Ruby declaration the updater reads for the gem directory. Test an explicit development bundle version against the existing pin. Confirm the selected interpreter and successful dependency resolution in a fresh updater job before closing this issue. Preserve the published gem's runtime floor.
 
 ## Source
 

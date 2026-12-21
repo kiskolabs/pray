@@ -14,7 +14,7 @@ The CLI executable is the separate [`pray-cli`](https://www.npmjs.com/package/pr
 
 **Packages:** [npmjs.com/package/pray-core](https://www.npmjs.com/package/pray-core) · [jsr.io/@kiskolabs/pray-core](https://jsr.io/@kiskolabs/pray-core)
 
-**Community docs:** [CHANGELOG.md](CHANGELOG.md) · [LICENSE.md](LICENSE.md) · [SECURITY.md](SECURITY.md)
+**Community docs:** [CHANGELOG.md](https://github.com/kiskolabs/pray/blob/main/npmjs/pray-core/CHANGELOG.md) · [LICENSE.md](LICENSE.md) · [SECURITY.md](SECURITY.md)
 
 ## Install
 

@@ -50,6 +50,7 @@ pub struct ResolvedPackage {
     pub explicit: bool,
     pub upstream: Option<crate::package_upstream::LockedUpstream>,
     pub git_upstream: Option<crate::git_upstream::LockedGitUpstream>,
+    pub(crate) directory_check: Option<crate::source_path::DirectoryCheck>,
     pub(crate) spec_before: String,
     pub(crate) fork_changes: Option<fork_changes::ForkChanges>,
 }

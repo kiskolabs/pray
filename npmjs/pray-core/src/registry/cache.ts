@@ -18,3 +18,10 @@ export function registryCacheDirectory(
     join(".pray", "cache", "registry", namespace, name, version, sourceHash),
   );
 }
+
+export function offlinePackageError(
+  packageName: string,
+  version: string,
+): string {
+  return `package ${packageName} ${version} is not cached and offline mode is enabled`;
+}

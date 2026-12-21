@@ -10,6 +10,10 @@ module Pray
 
     def synchronize_registry(root, peer_sources)
       root = File.expand_path(root)
+      peer_sources = peer_sources.uniq
+      if peer_sources.size > ResourceLimits::MAX_FEDERATION_PEERS
+        raise Error.resolution("federation exceeds #{ResourceLimits::MAX_FEDERATION_PEERS} peers")
+      end
       if peer_sources.empty?
         raise Error.unsupported("no federation peers configured")
       end
@@ -21,31 +25,13 @@ module Pray
       end
 
       known_peers = load_known_peers(root)
-      pending = peer_sources.dup
-      discovered = peer_sources.to_set
       peer_sources.each { |url| upsert_known_peer(known_peers, {"name" => url, "url" => url, "public" => false}) }
 
       package_versions = {}
-      peer_count = 0
-
-      while (peer_source = pending.shift)
-        next unless discovered.delete?(peer_source)
-
-        peer_count += 1
+      peer_sources.each do |peer_source|
         discovery = fetch_json("#{trim_slash(peer_source)}/.well-known/pray-federation.json")
         unless discovery["spec"] == "pray-federation-v1"
           raise Error.resolution("peer #{peer_source} does not speak the pray federation protocol")
-        end
-
-        Array(discovery["peers"]).each do |peer|
-          peer = normalize_peer(peer)
-          next if peer["url"] == peer_source
-
-          upsert_known_peer(known_peers, peer)
-          next if pending.include?(peer["url"]) || discovered.include?(peer["url"])
-
-          pending << peer["url"]
-          discovered << peer["url"]
         end
 
         index = fetch_json("#{trim_slash(peer_source)}/v1/sync/index")
@@ -69,7 +55,7 @@ module Pray
 
       write_known_peers(root, known_peers)
       write_local_index(root, package_versions)
-      {peers: peer_count, packages: package_versions.length, known_peers: known_peers.length}
+      {peers: peer_sources.size, packages: package_versions.length, known_peers: known_peers.length}
     end
 
     def load_sync_peers(root)
@@ -182,12 +168,7 @@ module Pray
     end
 
     def upsert_known_peer(peers, peer)
-      existing = peers.find { |entry| entry["url"] == peer["url"] }
-      if existing
-        existing.merge!(peer)
-      else
-        peers << peer
-      end
+      peers << peer unless peers.any? { |entry| entry["url"] == peer["url"] }
     end
 
     def normalize_peer(peer)

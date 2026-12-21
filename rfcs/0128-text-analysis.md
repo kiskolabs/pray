@@ -3,7 +3,7 @@
 - Type: Standards Track
 - Status: Experimental
 - Created: 2026-12-20
-- Author: Codex
+- Author: Andrei Makarov
 - Relates: RFC 0033, RFC 0106, RFC 0127
 
 ## Summary

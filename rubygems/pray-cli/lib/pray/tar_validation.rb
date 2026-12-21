@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "stringio"
 require_relative "path_safety"
 require_relative "resource_limits"
 
@@ -17,35 +18,34 @@ module Pray
     end
 
     def validate!(bytes, output_directory: nil)
-      offset = 0
+      input = bytes.is_a?(String) ? StringIO.new(bytes) : bytes
       state = State.new(paths: {}, entry_count: 0, total_bytes: 0)
 
-      while offset + BLOCK_BYTES <= bytes.bytesize
-        header = bytes.byteslice(offset, BLOCK_BYTES)
+      while input.pos + BLOCK_BYTES <= input.size
+        header = input.read(BLOCK_BYTES)
         return if header.bytes.all?(&:zero?)
 
         verify_checksum!(header)
         size = parse_octal(header.byteslice(124, 12), "entry size")
-        data_start = offset + BLOCK_BYTES
+        data_start = input.pos
         data_end = data_start + size
-        raise Error.integrity("truncated package archive entry") if data_end > bytes.bytesize
+        raise Error.integrity("truncated package archive entry") if data_end > input.size
 
-        process_entry(header, bytes.byteslice(data_start, size), size, state, output_directory)
-        offset = data_start + ((size + BLOCK_BYTES - 1) / BLOCK_BYTES * BLOCK_BYTES)
+        process_entry(header, input, size, state, output_directory)
+        input.pos = data_end + (-size % BLOCK_BYTES)
       end
       raise Error.integrity("package archive is missing its end marker")
     end
 
-    def process_entry(header, data, size, state, output_directory)
+    def process_entry(header, input, size, state, output_directory)
       type = header.byteslice(156, 1)
-      # git archive emits a pax global header (`g`); ignore without applying path.
-      return if type == "g"
-      if type == "x"
-        state.pending_path = pax_path(data)
+      if type == "x" || type == "g"
+        path = pax_path(input, input.pos + size)
+        state.pending_path = path if type == "x"
         return
       end
       if type == "L"
-        state.pending_path = c_string(data).delete_suffix("\n")
+        state.pending_path = c_string(input.read(size)).delete_suffix("\n")
         return
       end
 
@@ -60,7 +60,7 @@ module Pray
         return
       end
       validate_regular_entry!(type, path, size, state)
-      write_extracted_file(output_directory, path, data) if output_directory
+      write_extracted_file(output_directory, path, input, size) if output_directory
     end
 
     def validate_regular_entry!(type, path, size, state)
@@ -86,11 +86,11 @@ module Pray
       FileUtils.mkdir_p(extracted_destination(output_directory, path))
     end
 
-    def write_extracted_file(output_directory, path, data)
+    def write_extracted_file(output_directory, path, input, size)
       destination = extracted_destination(output_directory, path)
       FileUtils.mkdir_p(File.dirname(destination))
       File.open(destination, File::WRONLY | File::CREAT | File::EXCL | File::BINARY) do |file|
-        file.write(data)
+        IO.copy_stream(input, file, size)
       end
     end
 
@@ -136,25 +136,53 @@ module Pray
       value.to_i(8)
     end
 
-    def pax_path(data)
-      cursor = 0
-      path = nil
-      while cursor < data.bytesize
-        separator = data.index(" ".b, cursor)
-        length = separator && Integer(data.byteslice(cursor, separator - cursor), exception: false)
-        record_end = cursor + length.to_i
-        if !length || length <= 0 || record_end > data.bytesize
-          raise Error.integrity("invalid package archive pax header")
-        end
-        record = data.byteslice(separator + 1, record_end - separator - 2)
-        equals = record.index("=".b)
-        if equals && record.byteslice(0, equals) == "path"
-          value = record.byteslice(equals + 1, record.bytesize - equals - 1).force_encoding(Encoding::UTF_8)
-          raise Error.integrity("invalid package archive path encoding") unless value.valid_encoding?
+    def pax_record_end(input, limit)
+      start = input.pos
+      digits = +"".b
+      while input.pos < limit
+        chunk = input.gets(" ", [limit - input.pos, 4096].min)
+        break unless chunk
 
-          path = value
+        digits << chunk.delete_suffix(" ")
+        digits.sub!(/\A0+/, "")
+        break if digits.bytesize > (limit - start).to_s.bytesize
+        next unless chunk.end_with?(" ")
+        break unless digits.match?(/\A[0-9]+\z/)
+
+        finish = start + digits.to_i
+        return finish if finish > input.pos + 1 && finish <= limit
+
+        break
+      end
+      raise Error.integrity("invalid package archive pax header")
+    end
+
+    def pax_key(input, limit)
+      prefix = nil
+      while input.pos < limit
+        chunk = input.gets("=", [limit - input.pos, 4096].min)
+        break if !chunk || (!prefix && chunk == "=")
+
+        prefix ||= chunk.byteslice(0, "GNU.sparse.".bytesize)
+        return prefix if chunk.end_with?("=")
+      end
+      raise Error.integrity("invalid package archive pax header")
+    end
+
+    def pax_path(input, limit)
+      path = nil
+      while input.pos < limit
+        last = pax_record_end(input, limit) - 1
+        key = pax_key(input, last)
+        raise Error.integrity("unsupported sparse package entry") if key == "GNU.sparse."
+
+        if key == "path="
+          path = input.read(last - input.pos).force_encoding(Encoding::UTF_8)
+          raise Error.integrity("invalid package archive path encoding") unless path.valid_encoding?
+        else
+          input.pos = last
         end
-        cursor = record_end
+        raise Error.integrity("invalid package archive pax header") unless input.getbyte == 10
       end
       path
     end

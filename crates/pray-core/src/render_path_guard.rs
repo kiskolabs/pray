@@ -3,7 +3,22 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-pub(crate) fn redirected(metadata: &fs::Metadata) -> bool {
+#[cfg(unix)]
+pub(crate) fn file_identity(metadata: &fs::Metadata) -> std::io::Result<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    Ok((metadata.dev(), metadata.ino()))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn file_identity(metadata: &fs::Metadata) -> std::io::Result<(u64, u64)> {
+    let created = metadata
+        .created()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(std::io::Error::other)?;
+    Ok((created.as_secs(), created.subsec_nanos().into()))
+}
+
+pub fn redirected(metadata: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;

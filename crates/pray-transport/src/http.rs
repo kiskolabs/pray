@@ -1,20 +1,39 @@
 use crate::types::*;
 use async_trait::async_trait;
-use pray_core::PrayError;
+use pray_core::resource_limits::MAX_HTTP_RESPONSE_BYTES;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-fn map_core_fetch_error(error: PrayError, artifact_name: &str) -> TransportError {
-    let is_network = matches!(error, PrayError::Network(_));
-    let message = error.to_string();
-    if message.contains("404") {
-        TransportError::NotFound(format!("Artifact not found: {artifact_name}"))
-    } else if is_network || message.contains("network error") {
-        TransportError::Network(message)
-    } else {
-        TransportError::InvalidResponse(message)
+async fn bounded_body(mut response: reqwest::Response) -> Result<Vec<u8>> {
+    let oversized = || {
+        TransportError::InvalidResponse(format!(
+            "HTTP response exceeds {MAX_HTTP_RESPONSE_BYTES} bytes"
+        ))
+    };
+    if response
+        .content_length()
+        .is_some_and(|size| size > MAX_HTTP_RESPONSE_BYTES)
+    {
+        return Err(oversized());
     }
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| TransportError::Network(error.to_string()))?
+    {
+        if chunk.len() > MAX_HTTP_RESPONSE_BYTES as usize - body.len() {
+            return Err(oversized());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+async fn read_json<T: serde::de::DeserializeOwned>(response: reqwest::Response) -> Result<T> {
+    serde_json::from_slice(&bounded_body(response).await?)
+        .map_err(|error| TransportError::InvalidResponse(format!("Invalid JSON: {error}")))
 }
 
 /// HTTP transport configuration
@@ -56,6 +75,7 @@ pub struct HttpTransport {
 impl HttpTransport {
     pub fn new(config: HttpConfig) -> Result<Self> {
         let mut builder = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(config.timeout_secs))
             .danger_accept_invalid_certs(!config.tls_verify);
 
@@ -123,12 +143,7 @@ impl TransportAdapter for HttpTransport {
             )));
         }
 
-        let info: FederationInfo = response
-            .json()
-            .await
-            .map_err(|e| TransportError::InvalidResponse(format!("Invalid JSON: {}", e)))?;
-
-        Ok(info)
+        read_json(response).await
     }
 
     async fn fetch_index(&self, peer: &PeerConfig, since: Option<i64>) -> Result<IndexResponse> {
@@ -157,12 +172,7 @@ impl TransportAdapter for HttpTransport {
             )));
         }
 
-        let index: IndexResponse = response
-            .json()
-            .await
-            .map_err(|e| TransportError::InvalidResponse(format!("Invalid JSON: {}", e)))?;
-
-        Ok(index)
+        read_json(response).await
     }
 
     async fn fetch_package(&self, peer: &PeerConfig, name: &str) -> Result<PackageMetadata> {
@@ -194,29 +204,36 @@ impl TransportAdapter for HttpTransport {
             )));
         }
 
-        let metadata: PackageMetadata = response
-            .json()
-            .await
-            .map_err(|e| TransportError::InvalidResponse(format!("Invalid JSON: {}", e)))?;
-
-        Ok(metadata)
+        read_json(response).await
     }
 
     async fn fetch_artifact(&self, peer: &PeerConfig, artifact: &ArtifactRef) -> Result<Vec<u8>> {
         let base = peer
             .url
-            .clone()
+            .as_deref()
             .ok_or_else(|| TransportError::InvalidResponse("Missing URL".to_string()))?;
-        let artifact_path = artifact.url.clone();
-        let artifact_name = artifact.url.clone();
-        tokio::task::spawn_blocking(move || {
-            pray_core::fetch::reject_absolute_artifact_path(&artifact_path)
-                .map_err(|error| map_core_fetch_error(error, &artifact_name))?;
-            pray_core::fetch::download_registry_artifact(&base, &artifact_path)
-                .map_err(|error| map_core_fetch_error(error, &artifact_name))
-        })
-        .await
-        .map_err(|error| TransportError::Network(format!("fetch join failed: {error}")))?
+        pray_core::fetch::reject_absolute_artifact_path(&artifact.url)
+            .map_err(|error| TransportError::InvalidResponse(error.to_string()))?;
+        // Use the same non-redirecting client for the bytes as for the peer metadata.
+        let response = self
+            .client
+            .get(pray_core::fetch::join_url(base, &artifact.url))
+            .send()
+            .await
+            .map_err(|error| TransportError::Network(error.to_string()))?;
+        if response.status().as_u16() == 404 {
+            return Err(TransportError::NotFound(format!(
+                "Artifact not found: {}",
+                artifact.url
+            )));
+        }
+        if !response.status().is_success() {
+            return Err(TransportError::Network(format!(
+                "HTTP {}",
+                response.status()
+            )));
+        }
+        bounded_body(response).await
     }
 
     async fn push_package(&self, peer: &PeerConfig, metadata: &PackageMetadata) -> Result<()> {

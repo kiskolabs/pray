@@ -152,7 +152,7 @@ fn beta_e2e_publishes_consumes_and_syncs_across_workspaces() {
         String::from_utf8_lossy(&sync.stderr)
     );
     let stdout = String::from_utf8_lossy(&sync.stdout);
-    assert!(stdout.contains("Synchronized 1 package(s) from 1 peer(s); learned 1 peer(s)"));
+    assert!(stdout.contains("Synchronized 1 package(s) from 1 peer(s); 1 known peer(s)"));
 
     let mirror_metadata_text = fs::read_to_string(mirror_root.join("v1/packages/sample/base.json"))
         .expect("mirror metadata");

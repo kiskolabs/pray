@@ -4,7 +4,7 @@ import { PrayError } from "../errors.js";
 import { sha256Prefixed } from "../hashing.js";
 import { httpGet, joinUrl } from "../http/client.js";
 import type { ManifestPackage } from "../manifest/types.js";
-import { fetchPackageMetadata } from "../registry/index.js";
+import { parseMetadata } from "../registry/index.js";
 import {
   installArtifactToCache,
   requireIntegrityFields,
@@ -29,26 +29,20 @@ export async function syncDistributionRoot(
   peers: string[],
 ): Promise<SyncSummary> {
   const distributionRoot = root;
-  const queue = [...peers];
-  const visited = new Set<string>();
+  const visited = new Set(peers);
   const syncedPackages = new Set<string>();
+  if (visited.size > MAX_FEDERATION_PEERS) {
+    throw PrayError.resolution(
+      `federation exceeds ${MAX_FEDERATION_PEERS} peers`,
+    );
+  }
 
-  while (queue.length > 0) {
-    const peer = queue.shift()!;
-    if (visited.has(peer)) {
-      continue;
-    }
-    visited.add(peer);
-    if (visited.size > MAX_FEDERATION_PEERS) {
-      throw PrayError.resolution(
-        `federation exceeds ${MAX_FEDERATION_PEERS} peers`,
-      );
-    }
-
+  for (const peer of visited) {
     const metadata = await fetchPackageIndex(peer);
     for (const rawPackageName of metadata.packages) {
       const packageName = validatePackageName(rawPackageName);
-      const packageMetadata = await fetchPackageMetadata(peer, packageName);
+      const bytes = await peerGet(peer, `v1/packages/${packageName}.json`);
+      const packageMetadata = parseMetadata(bytes.toString("utf8"));
       if (packageMetadata.name !== packageName) {
         throw PrayError.integrity(`metadata name mismatch for ${packageName}`);
       }
@@ -61,7 +55,7 @@ export async function syncDistributionRoot(
       validatePathSegment(latest.version, "package version");
       requireIntegrityFields(packageName, latest);
       rejectAbsoluteArtifactPath(latest.artifact);
-      const artifactBytes = await httpGet(joinUrl(peer, latest.artifact));
+      const artifactBytes = await peerGet(peer, latest.artifact);
       if (sha256Prefixed(artifactBytes) !== latest.artifactHash) {
         throw PrayError.integrity(`artifact hash mismatch for ${packageName}`);
       }
@@ -120,10 +114,18 @@ function writeRegistryBytes(path: string, bytes: Buffer): void {
   writeFileSync(path, bytes);
 }
 
+function peerGet(peer: string, path: string): Promise<Buffer> {
+  const url = joinUrl(peer, path);
+  if (new URL(url).origin !== new URL(peer).origin) {
+    throw PrayError.integrity(`remote artifact path must be relative: ${path}`);
+  }
+  return httpGet(url, "manual");
+}
+
 async function fetchPackageIndex(
   peer: string,
 ): Promise<{ packages: string[] }> {
-  const text = await httpGet(joinUrl(peer, "v1/index.json")).then((buffer) =>
+  const text = await peerGet(peer, "v1/index.json").then((buffer) =>
     buffer.toString("utf8"),
   );
   const data = JSON.parse(text) as { packages?: string[] };

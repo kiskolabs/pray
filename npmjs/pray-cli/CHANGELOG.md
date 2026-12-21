@@ -4,6 +4,9 @@
 
 ## 1.31.0 (2026-12-20)
 
+- Reject sparse package files, including GNU sparse maps in PAX headers. Skip unused PAX values without buffering the whole header. Report temporary file write failures as I/O errors. Allow up to 64 MiB plus one byte of temporary disk space per unpack on Unix when Node can use the disk-backed reader.
+- Compare managed text using the same line endings as rendering. Keep interior blank lines and trailing spaces when checking for edits.
+- Keep `pray sync` downloads on the selected peer and reject HTTP redirects.
 - Declare typed inputs and defaults in a prayspec. Bind strings, booleans, integers and lists. Override project values for a prayer or one export (RFC 0127).
 - Override project strings for one local compose file. Write `((literal:pray:key))` to keep a placeholder unchanged.
 - Narrow a tree prayer with `only:` and `except:` paths.

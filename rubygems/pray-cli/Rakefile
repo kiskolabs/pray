@@ -18,15 +18,32 @@ task :libyears do
   sh "libyear-bundler --sort"
 end
 
+def build_release_gem(record:, publish:, reused: false)
+  require_relative "usr/lib/release_artifacts"
+  require_relative "usr/lib/release_metrics"
+  ReleaseMetrics.run("pray-cli", Pray::VERSION, record: record, publish: publish, reused: reused) do
+    reused ? ReleaseArtifacts.read("pkg", Pray::VERSION) : ReleaseArtifacts.build("pkg", Pray::VERSION)
+  end
+end
+
 desc "Build pray-cli gem into pkg/"
 task :build do
-  FileUtils.mkdir_p("pkg")
-  sh "gem build pray-cli.gemspec --output pkg/pray-cli-#{Pray::VERSION}.gem"
+  build_release_gem(record: false, publish: false).each do |artifact|
+    puts "#{artifact[:sha]}  #{artifact[:path]}"
+  end
+end
+
+desc "Record release measurements for the current version"
+task :record_release_metrics do
+  build_release_gem(record: true, publish: false).each do |artifact|
+    puts "#{artifact[:sha]}  #{artifact[:path]}"
+  end
 end
 
 desc "Push built gem to RubyGems (manual)"
 task release: :build do
-  sh "gem push pkg/pray-cli-#{Pray::VERSION}.gem"
+  artifacts = build_release_gem(record: false, publish: true, reused: true)
+  sh "gem push #{artifacts.fetch(0).fetch(:path)}"
 end
 
 task default: :lint

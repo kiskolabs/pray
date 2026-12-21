@@ -28,7 +28,7 @@ export function inspectLockedDestinations(
       continue;
     }
     const text = readRegularBytes(absolutePath, targetPath).toString("utf8");
-    const markers = markerPositions(text.split("\n"));
+    const markers = markerPositions(text.split(/\r?\n/));
     if (!markers) {
       report.findings.push(markerError(targetPath));
       continue;

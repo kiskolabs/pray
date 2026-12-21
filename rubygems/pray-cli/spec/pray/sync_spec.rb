@@ -8,6 +8,13 @@ RSpec.describe Pray::Sync do
 
   after { FileUtils.rm_rf(workspace) }
 
+  it "refuses too many distinct peers before contacting any of them" do
+    peers = 65.times.map { |number| "http://127.0.0.1:0/#{number}" }
+    expect do
+      described_class.synchronize_registry(workspace, peers)
+    end.to raise_error(Pray::Error, /exceeds 64 peers/)
+  end
+
   def build_package_fixture(root)
     FileUtils.mkdir_p(File.join(root, "packages", "base"))
     File.write(File.join(root, "Prayfile"), <<~PRAY)
@@ -65,10 +72,16 @@ RSpec.describe Pray::Sync do
       JSON.pretty_generate([{"name" => "upstream", "url" => peer_url, "public" => true}])
     )
 
+    # A peer may advertise topology but cannot approve another endpoint.
+    File.write(File.join(upstream, "v1", "peers.json"), JSON.generate([
+      {"name" => "unapproved", "url" => "http://127.0.0.1:0", "public" => true}
+    ]))
     peers = described_class.load_sync_peers(downstream).map { |peer| peer["url"] }
     summary = described_class.synchronize_registry(downstream, peers)
     expect(summary[:packages]).to eq(1)
+    expect(described_class.load_sync_peers(downstream).map { |peer| peer["url"] }).to eq(peers)
     expect(summary[:peers]).to eq(1)
+    expect { Pray::CLI.run(["sync", "--root", downstream]) }.to output(/1 known peer/).to_stdout
 
     expect(File.read(File.join(downstream, "v1", "index.json"))).to include("sample/base")
     expect(File).to exist(File.join(downstream, "v1", "packages", "sample", "base.json"))

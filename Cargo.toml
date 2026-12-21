@@ -21,7 +21,7 @@ pray-core = { version = "1.31.0", path = "crates/pray-core", default-features = 
 pray-transport = { version = "1.31.0", path = "crates/pray-transport" }
 
 [profile.release]
-lto = "thin"
+lto = "fat"
 codegen-units = 1
 strip = true
 panic = "abort"

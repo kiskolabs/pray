@@ -1,7 +1,10 @@
-.PHONY: release lint test properties mutate bench clean
+.PHONY: release release-build lint test properties mutate bench clean
 
 release:
 	bundle exec rake release
+
+release-build:
+	bundle exec rake build
 
 lint:
 	bundle exec rubocop
@@ -18,8 +21,12 @@ properties:
 	bundle exec polyrun --suite invariants property run --seed 1
 
 mutate:
-	mkdir -p tmp
-	bundle exec polyrun --suite properties mutate
+	@mkdir -p tmp
+	@bundle exec polyrun --suite properties mutate --output tmp/properties-mutation.json > tmp/properties-mutation.stdout; \
+	status=$$?; \
+	if [ $$status -ne 0 ]; then cat tmp/properties-mutation.stdout; exit $$status; fi; \
+	ruby -rjson -e 'report = JSON.parse(File.read(ARGV.fetch(0))); abort "properties mutate: incomplete report" unless report["ok"]; puts "properties mutate: #{report.fetch("killed")} killed, #{report.fetch("survived")} survived"' tmp/properties-mutation.json
+
 
 bench:
 	ruby benchmarks/compat_bench.rb

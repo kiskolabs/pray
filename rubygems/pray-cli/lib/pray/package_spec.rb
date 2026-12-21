@@ -219,7 +219,7 @@ module Pray
           else
             spec.upstream = parse_upstream(rest)
           end
-        when /\Aspec\.(.+) = (.+)\z/
+        when /\Aspec\.([^=]+) = (.+)\z/
           apply_assignment(spec, Regexp.last_match(1).strip, Regexp.last_match(2).strip)
         else
           raise Error.parse("prayspec", "unrecognized statement: #{statement}")
@@ -272,7 +272,7 @@ module Pray
           next if statement.empty?
 
           while !statement.end_with?(" do") && statement != "end" && @cursor < @lines.length &&
-              (statement.rstrip.end_with?(",") || !Literal.is_balanced?(statement))
+              (statement.end_with?(",") || !Literal.is_balanced?(statement))
             next_line = @lines[@cursor].strip
             @cursor += 1
             next if next_line.empty?

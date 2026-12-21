@@ -12,7 +12,7 @@ class ResolutionProbe
     directory = @copy
     raise "expected an empty directory" unless Dir.empty?(directory)
     paths = %w[Cargo.toml Cargo.lock crates testdata/shared/inputs
-      npmjs/pray-core/dist npmjs/pray-core/package.json npmjs/pray-cli/scripts/compat-bench.mjs
+      npmjs/pray-core/package.json npmjs/pray-cli/scripts/compat-bench.mjs
       rubygems/pray-cli/lib rubygems/pray-cli/benchmarks]
     paths.each do |path|
       target = File.join(directory, path)
@@ -23,14 +23,29 @@ class ResolutionProbe
     rust
     startup_controls
     ruby
+    # Insert timers before identifier minification, then use the shipping packer.
+    core = File.join(directory, "npmjs/pray-core")
+    system("npmjs/node_modules/.bin/tsc", "-p", "npmjs/pray-core/tsconfig.build.json",
+      "--outDir", File.join(core, "dist"), out: $stderr, exception: true)
     node
-    examples = %w[compat_bench startup plain corefoundation security]
-    system({"CARGO_TARGET_DIR" => File.join(directory, "target")}, "cargo", "build", "--locked", "--offline",
-      "--release", "-p", "pray-bench", *examples.flat_map { |name| ["--example", name] },
-      chdir: directory, out: $stderr, exception: true)
+    system("node", File.expand_path("npmjs/pray-core/scripts/pack-modules.mjs"),
+      chdir: core, out: $stderr, exception: true)
+    # Isolate single-framework controls from the shipping linker's initialization policy.
+    manifest = "crates/pray-bench/Cargo.toml"
+    original = File.read(File.join(directory, manifest))
+    edit(manifest, 'build = "../pray-cli/build.rs"', "build = false")
+    build_examples(%w[plain corefoundation security])
+    File.write(File.join(directory, manifest), original)
+    build_examples(%w[compat_bench startup])
   end
 
   private
+
+  def build_examples(examples)
+    system({"CARGO_TARGET_DIR" => File.join(@copy, "target")}, "cargo", "build", "--locked", "--offline",
+      "--release", "-p", "pray-bench", *examples.flat_map { |name| ["--example", name] },
+      chdir: @copy, out: $stderr, exception: true)
+  end
 
   def edit(file, before, replacement)
     path = File.join(@copy, file)
@@ -45,9 +60,9 @@ class ResolutionProbe
     markers = {
       manifest: ["let manifest_text =", "resolve_manifest_in_context(manifest_path,"],
       manifest_hash: ["let manifest_hash =", "let sources = source_map"],
-      root: ["let PackageRootResolution {", "let spec_path ="],
-      discover: ["let spec_path =", "let spec_text = read_spec"],
-      read: ["let spec_text = read_spec", "let mut spec ="],
+      root: ["let PackageRootResolution {", "let mut reader ="],
+      discover: ["let mut reader =", "let spec_text = reader.read_spec"],
+      read: ["let spec_text = reader.read_spec", "let mut spec ="],
       parse: ["let mut spec =", "if spec.name !="],
       files: ["let file_bytes =", "crate::input_render::scan("],
       scan: ["crate::input_render::scan(", "let tree_hash ="],

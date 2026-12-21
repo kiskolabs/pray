@@ -4,8 +4,7 @@ use crate::package_archive::unpack_praypkg;
 use crate::package_integrity::{require_remote_integrity_fields, verify_package_signature};
 use crate::package_spec::parse_package_spec;
 use crate::paths::{
-    find_prayspec_file, remove_path_if_exists, validate_package_relative_path,
-    validate_registry_cache_identity,
+    find_prayspec_file, validate_package_relative_path, validate_registry_cache_identity,
 };
 use crate::registry::{RegistryPackageResolution, RegistryPackageVersion};
 use crate::{PrayError, PrayResult};
@@ -16,47 +15,17 @@ use std::path::{Path, PathBuf};
 #[path = "registry_cache_unit.rs"]
 mod tests;
 
-/// Download into a staging directory, unpack, then rename into the final cache path.
-pub(crate) fn install_registry_artifact_to_cache(
-    cache_directory: &Path,
-    source_url: &str,
-    declaration: &ManifestPackage,
-    selected: &RegistryPackageVersion,
-) -> PrayResult<()> {
-    let staging_directory = cache_directory.with_extension("staging");
-    remove_path_if_exists(&staging_directory)?;
-    fs::create_dir_all(&staging_directory)?;
-    let unpacked_directory = staging_directory.join("unpacked");
-    fs::create_dir_all(&unpacked_directory)?;
-
-    let artifact_bytes = crate::fetch::download_registry_artifact(source_url, &selected.artifact)?;
-    if let Err(error) = validate_and_unpack_registry_package(
-        &unpacked_directory,
-        declaration,
-        selected,
-        &artifact_bytes,
-    ) {
-        let _ = remove_path_if_exists(&staging_directory);
-        return Err(error);
-    }
-    remove_path_if_exists(cache_directory)?;
-    fs::rename(&unpacked_directory, cache_directory).map_err(|error| {
-        let _ = remove_path_if_exists(&staging_directory);
-        PrayError::from(error)
-    })?;
-    let _ = remove_path_if_exists(&staging_directory);
-    Ok(())
-}
-
-pub(crate) fn registry_cache_matches_selected(
+fn registry_cache_matches_selected(
     cache_directory: &Path,
     selected: &RegistryPackageVersion,
 ) -> PrayResult<bool> {
+    let Ok(spec_path) = find_prayspec_file(cache_directory) else {
+        return Ok(false);
+    };
     let expected_tree_hash = selected.tree_hash.as_deref().ok_or_else(|| {
         PrayError::Integrity("cached package missing tree_hash in registry metadata".to_string())
     })?;
-    let spec_path = find_prayspec_file(cache_directory)?;
-    let spec_text = fs::read_to_string(&spec_path)?;
+    let spec_text = crate::source_path::read_spec(cache_directory, &spec_path)?;
     let spec = parse_package_spec(&spec_text)?;
     if spec.version != selected.version {
         return Ok(false);
@@ -80,9 +49,7 @@ pub(crate) fn try_reuse_cached_registry_package(
     selected: &RegistryPackageVersion,
     signer_fingerprint: Option<String>,
 ) -> PrayResult<Option<RegistryPackageResolution>> {
-    if find_prayspec_file(cache_directory).is_ok()
-        && registry_cache_matches_selected(cache_directory, selected)?
-    {
+    if registry_cache_matches_selected(cache_directory, selected)? {
         return Ok(Some(RegistryPackageResolution {
             root: cache_directory.to_path_buf(),
             signer_fingerprint,
@@ -107,10 +74,21 @@ pub(crate) fn validate_and_unpack_registry_package(
             declaration.name, selected.version
         )));
     }
-    unpack_praypkg(artifact_bytes, cache_directory)?;
+    crate::paths::write_package_output(cache_directory, true, |staging| {
+        fs::create_dir(staging)?;
+        unpack_praypkg(artifact_bytes, staging)?;
+        verify_unpacked_package(staging, declaration, selected, artifact_bytes)
+    })
+}
 
+fn verify_unpacked_package(
+    cache_directory: &Path,
+    declaration: &ManifestPackage,
+    selected: &RegistryPackageVersion,
+    artifact_bytes: &[u8],
+) -> PrayResult<()> {
     let spec_path = find_prayspec_file(cache_directory)?;
-    let spec_text = fs::read_to_string(&spec_path)?;
+    let spec_text = crate::source_path::read_spec(cache_directory, &spec_path)?;
     let spec = parse_package_spec(&spec_text)?;
 
     if spec.name != declaration.name {
@@ -175,17 +153,16 @@ pub(crate) fn try_vendored_package_root(
         .join(".pray/vendor")
         .join(package_name.replace('/', "-"))
         .join(&selected.version);
-    if find_prayspec_file(&vendored).is_err() {
+    let Ok(spec_path) = find_prayspec_file(&vendored) else {
         return Ok(None);
-    }
+    };
     let expected_tree_hash = selected.tree_hash.as_deref().ok_or_else(|| {
         PrayError::Integrity(format!(
             "package {package_name} {} is missing tree_hash",
             selected.version
         ))
     })?;
-    let spec_path = find_prayspec_file(&vendored)?;
-    let spec_text = fs::read_to_string(&spec_path)?;
+    let spec_text = crate::source_path::read_spec(&vendored, &spec_path)?;
     let spec = parse_package_spec(&spec_text)?;
     if spec.name != package_name {
         return Err(PrayError::Integrity(format!(
@@ -234,25 +211,20 @@ pub(crate) fn read_local_registry_artifact_bytes(
     }
     let artifact_path = Path::new(artifact);
     validate_package_relative_path(artifact_path)?;
-    let full_path = source_root.join(artifact_path);
-    if !full_path.is_file() {
-        crate::resolve_git_materialize::materialize_git_catalog_file(
-            source_root,
-            artifact_path,
-            offline,
-        )?;
+    let read = || crate::package_integrity::read_package_artifact(source_root, artifact);
+    if let Some(bytes) = read()? {
+        return Ok(bytes);
     }
-    fs::read(&full_path).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            PrayError::Resolution(format!(
-                "package artifact missing at {}. The distribution metadata may be stale or incomplete.",
-                full_path.display()
-            ))
-        } else {
-            PrayError::Resolution(format!(
-                "failed to read package artifact {}: {error}",
-                full_path.display()
-            ))
-        }
-    })
+    crate::resolve_git_materialize::materialize_git_catalog_file(
+        source_root,
+        artifact_path,
+        offline,
+    )?;
+    match read()? {
+        Some(bytes) => Ok(bytes),
+        None => Err(PrayError::Resolution(format!(
+            "package artifact missing at {}. The distribution metadata may be stale or incomplete.",
+            source_root.join(artifact_path).display()
+        ))),
+    }
 }

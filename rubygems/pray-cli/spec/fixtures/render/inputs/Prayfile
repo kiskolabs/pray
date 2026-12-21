@@ -1,0 +1,15 @@
+prayfile "1"
+symbols policy: :declared
+pray do
+  name "project"
+  enabled false
+  count -7
+  items [1, 2]
+end
+pray "sample/base", path: "packages/base", export: "note", file: "INSTRUCTIONS.md" do
+  name "prayer"
+  tags ["a", "b"]
+  export "note" do
+    name "winner"
+  end
+end

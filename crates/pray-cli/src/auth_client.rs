@@ -12,8 +12,6 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
 
-pub use crate::auth_session_store::{current_signer, current_signer_fingerprint};
-
 pub fn login_with_passkey(
     server_url: &str,
     credential_id: &str,

@@ -10,10 +10,9 @@ use crate::publish_plan::{
 use crate::publish_server::publish_to_server;
 use crate::publish_version::published_registry_package_version;
 use crate::registry_ops::{
-    current_signer, current_signer_fingerprint, current_timestamp, load_registry_index,
-    load_registry_package_metadata, registry_artifact_path, registry_metadata_path,
-    write_output_bytes, write_registry_index, write_registry_package_metadata,
-    write_torrent_manifest,
+    current_publisher, current_timestamp, load_registry_index, load_registry_package_metadata,
+    registry_artifact_path, registry_metadata_path, write_output_bytes, write_registry_index,
+    write_registry_package_metadata, write_torrent_manifest,
 };
 use crate::revision::{record_root_revision, RevisionAction};
 use pray_core::distribution::read_registry_distribution_settings;
@@ -33,8 +32,7 @@ pub(crate) fn publish_command(
 ) -> PrayResult<()> {
     let project = resolve_project(&manifest_path())?;
     let (_project_root, dests) = publish_destinations(PublishCliDest { to, roots, servers })?;
-    let signer = current_signer()?;
-    let signer_fingerprint = current_signer_fingerprint();
+    let (signer, signer_fingerprint) = current_publisher()?;
     let published_at = current_timestamp()?;
     let signing_key = resolve_publish_signing_key(signing_key_path.as_deref())?;
     if resign && signing_key.is_none() {

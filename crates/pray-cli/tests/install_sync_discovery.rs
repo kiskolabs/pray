@@ -10,7 +10,7 @@ use support::{
 };
 
 #[test]
-fn sync_crawls_discovered_peers_and_persists_them() {
+fn sync_requires_explicit_approval_before_fetching_advertised_peers() {
     let workspace = temporary_directory("pray-sync-crawl");
     let source_repo = workspace.join("source");
     let seed_root = workspace.join("seed");
@@ -106,9 +106,28 @@ fn sync_crawls_discovered_peers_and_persists_them() {
         "sync failed: {}",
         String::from_utf8_lossy(&sync.stderr)
     );
+    let peers_path = downstream_root.join("v1/peers.json");
+    let initially_known: Value = serde_json::from_slice(&fs::read(&peers_path).unwrap()).unwrap();
+    let first_fetch = downstream_root
+        .join("v1/packages/sample/base.json")
+        .exists();
+
+    fs::write(
+        &peers_path,
+        serde_json::json!([
+            {"name":"seed", "url":seed_url, "public":true},
+            {"name":"upstream", "url":upstream_url, "public":true}
+        ])
+        .to_string(),
+    )
+    .unwrap();
+    let sync = run_pray(
+        &workspace,
+        &["sync", "--root", downstream_root.to_str().unwrap()],
+    );
     let stdout = String::from_utf8_lossy(&sync.stdout);
     assert!(
-        stdout.contains("Synchronized 1 package(s) from 2 peer(s); learned 2 peer(s)"),
+        stdout.contains("Synchronized 1 package(s) from 2 peer(s); 2 known peer(s)"),
         "unexpected sync summary: {stdout}"
     );
 
@@ -158,4 +177,31 @@ fn sync_crawls_discovered_peers_and_persists_them() {
     let _ = seed_server.wait();
     let _ = upstream_server.kill();
     let _ = upstream_server.wait();
+    assert!(!first_fetch, "an advertisement triggered a package fetch");
+    assert_eq!(initially_known.as_array().unwrap().len(), 1);
+    assert_eq!(initially_known[0]["url"], seed_url);
+}
+
+#[test]
+fn sync_refuses_too_many_peers_before_contacting_the_first() {
+    let root = temporary_directory("pray-sync-peer-limit");
+    fs::create_dir_all(root.join("v1")).unwrap();
+    let peers: Vec<_> = (0..=pray_core::resource_limits::MAX_FEDERATION_PEERS)
+        .map(|index| {
+            serde_json::json!({
+                "name": format!("peer-{index}"),
+                "url": format!("http://127.0.0.1:0/{index}"),
+                "public": false
+            })
+        })
+        .collect();
+    fs::write(
+        root.join("v1/peers.json"),
+        serde_json::to_vec(&peers).unwrap(),
+    )
+    .unwrap();
+    let sync = run_pray(&root, &["sync", "--root", "."]);
+    let error = String::from_utf8_lossy(&sync.stderr);
+    assert!(!sync.status.success());
+    assert!(error.contains("exceeded 64 peers"), "{error}");
 }

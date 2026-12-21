@@ -193,7 +193,7 @@ function collectVerificationReport(
     }
     const text = readRegularBytes(absolutePath, targetPath).toString("utf8");
     renderedTargets.set(targetPath, text);
-    const lines = text.split("\n");
+    const lines = text.split(/\r?\n/);
     const markers = markerPositions(lines);
     if (!markers) {
       report.findings.push(markerError(targetPath));
@@ -221,7 +221,7 @@ function collectVerificationReport(
       spans,
       markers,
       lines,
-      fresh?.content.split("\n"),
+      fresh?.content.split(/\r?\n/),
       project.localFiles,
     );
     if (summary) {

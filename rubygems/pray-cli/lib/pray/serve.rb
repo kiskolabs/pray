@@ -55,8 +55,11 @@ module Pray
     end
 
     def handle_connection(root, socket)
-      request_line = socket.gets
+      request_line = socket.gets(ResourceLimits::MAX_SERVE_HEADER_BYTES + 1)
       return unless request_line
+      unless request_line.end_with?("\n") && request_line.bytesize <= ResourceLimits::MAX_SERVE_HEADER_BYTES
+        raise Error.parse("request", "invalid request line")
+      end
 
       method, path, = request_line.split
       headers = read_headers(socket)
@@ -73,12 +76,13 @@ module Pray
       headers = {}
       header_bytes = 0
       loop do
-        line = socket.gets
-        break if line.nil? || line.strip.empty?
-        header_bytes += line.bytesize
-        if header_bytes > ResourceLimits::MAX_SERVE_HEADER_BYTES
-          raise Error.parse("request", "request headers exceed server limit")
+        remaining = ResourceLimits::MAX_SERVE_HEADER_BYTES - header_bytes
+        line = socket.gets(remaining + 1)
+        unless line&.end_with?("\n") && line.bytesize <= remaining
+          raise Error.parse("request", "invalid or oversized request headers")
         end
+        break if line == "\r\n" || line == "\n"
+        header_bytes += line.bytesize
 
         name, value = line.split(":", 2)
         headers[name.strip.downcase] = value.strip if name && value

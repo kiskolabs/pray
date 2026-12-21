@@ -55,6 +55,17 @@ RSpec.describe "RFC 0100 conformance fixtures" do
     expect(rendered.first.content).to eq(dest)
   end
 
+  it "compares managed bodies with the same line endings as rendering" do
+    lock = Pray.read_lockfile(File.join(FIXTURES, "lockfile", "span-matching", "Prayfile.lock"))
+    Dir.mktmpdir do |dir|
+      ["hello\nworld", "hello\r\nworld", "hello\rworld", "hello\r\r\nworld\r\r"].each do |body|
+        lock.managed_span.first.ideal_checksum = Pray::Hashing.checksum_managed_span_content(body)
+        File.binwrite(File.join(dir, "INSTRUCTIONS.md"), "<!-- pray:abcd1234 -->\r\n#{body}\n<!-- pray:abcd1234 -->\r\n")
+        expect(Pray.inspect_locked_destinations(dir, lock).findings).to be_empty, body.inspect
+      end
+    end
+  end
+
   it "rejects a locked destination outside the project" do
     dir = File.join(FIXTURES, "lockfile", "span-matching")
     lockfile = Pray.read_lockfile(File.join(dir, "Prayfile.lock"))

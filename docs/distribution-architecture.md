@@ -32,6 +32,21 @@ graph TD
 
 Multiple distribution points sync with explicit peers.
 
+Use `pray sync --root PATH --peer URL` with the final URL of each approved
+server. Repeat `--peer` for additional servers, up to 64 distinct peers.
+The Node.js CLI requires at least one URL. Rust and Ruby can also use
+`v1/peers.json` in the distribution root when no URL is given.
+
+Before upgrading an existing mirror, review that file and remove any peer
+you have not approved. Earlier versions could save peers advertised by other
+servers. The file does not distinguish those entries from manual additions.
+The `public` flag controls which entries can be advertised.
+
+HTTP sync rejects redirects and fetches artifacts directly from the selected
+peer. An advertised peer must be configured locally before it receives a
+sync request. For example, to sync directly from both mirrors below, list
+both URLs even if Mirror A advertises Mirror B.
+
 ```mermaid
 graph TD
     Primary[Primary distribution point]

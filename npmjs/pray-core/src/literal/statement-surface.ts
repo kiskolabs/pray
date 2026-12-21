@@ -1,4 +1,10 @@
-import { isBalanced, splitTopLevel } from "./split.js";
+import {
+  findTopLevelChar,
+  isBalanced,
+  matchingCloseBrace,
+  matchingCloseParen,
+  splitTopLevel,
+} from "./split.js";
 
 export function expandStatementSurface(statement: string): string[] {
   const trimmed = statement.trim();
@@ -214,126 +220,6 @@ function unwrapOuterParens(input: string): string {
     return trimmed.slice(1, -1).trim();
   }
   return trimmed;
-}
-
-function matchingCloseParen(input: string): number | undefined {
-  return matchingCloseDelimited(input, "(", ")");
-}
-
-function matchingCloseBrace(input: string): number | undefined {
-  let depth = 1;
-  let quote: string | undefined;
-  let escaped = false;
-  for (let index = 0; index < input.length; index += 1) {
-    const character = input[index];
-    if (character === undefined) {
-      break;
-    }
-    if (quote) {
-      if (escaped) {
-        escaped = false;
-      } else if (character === "\\") {
-        escaped = true;
-      } else if (character === quote) {
-        quote = undefined;
-      }
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote = character;
-      continue;
-    }
-    if (character === "{") {
-      depth += 1;
-      continue;
-    }
-    if (character === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        return index;
-      }
-    }
-  }
-  return undefined;
-}
-
-function matchingCloseDelimited(
-  input: string,
-  open: string,
-  close: string,
-): number | undefined {
-  if (!input.startsWith(open)) {
-    return undefined;
-  }
-  let depth = 0;
-  let quote: string | undefined;
-  let escaped = false;
-  for (let index = 0; index < input.length; index += 1) {
-    const character = input[index];
-    if (character === undefined) {
-      break;
-    }
-    if (quote) {
-      if (escaped) {
-        escaped = false;
-      } else if (character === "\\") {
-        escaped = true;
-      } else if (character === quote) {
-        quote = undefined;
-      }
-      continue;
-    }
-    if (character === open) {
-      depth += 1;
-    } else if (character === close) {
-      depth -= 1;
-      if (depth === 0) {
-        return index;
-      }
-    }
-  }
-  return undefined;
-}
-
-function findTopLevelChar(input: string, needle: string): number | undefined {
-  let depth = 0;
-  let quote: string | undefined;
-  let escaped = false;
-  for (let index = 0; index < input.length; index += 1) {
-    const character = input[index];
-    if (character === undefined) {
-      break;
-    }
-    if (quote) {
-      if (escaped) {
-        escaped = false;
-      } else if (character === "\\") {
-        escaped = true;
-      } else if (character === quote) {
-        quote = undefined;
-      }
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote = character;
-      continue;
-    }
-    if (character === "(" || character === "[" || character === "{") {
-      if (depth === 0 && character === needle) {
-        return index;
-      }
-      depth += 1;
-      continue;
-    }
-    if (character === ")" || character === "]" || character === "}") {
-      depth -= 1;
-      continue;
-    }
-    if (depth === 0 && character === needle) {
-      return index;
-    }
-  }
-  return undefined;
 }
 
 export class SurfaceStatementReader {

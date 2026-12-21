@@ -1,3 +1,5 @@
+pub use crate::package_output::write_package_output;
+pub use crate::render_path_guard::redirected;
 use crate::{PrayError, PrayResult};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -70,18 +72,46 @@ pub fn validate_destination_path(value: &str) -> PrayResult<ProjectRelativePath>
 pub fn find_prayspec_file(root: &Path) -> PrayResult<PathBuf> {
     let mut found: Option<PathBuf> = None;
     for entry in fs::read_dir(root)? {
-        let path = entry?.path();
-        if path.extension().and_then(|value| value.to_str()) != Some("prayspec") {
+        let entry = entry?;
+        let name = entry.file_name();
+        if Path::new(&name)
+            .extension()
+            .is_none_or(|ext| ext != "prayspec")
+        {
             continue;
         }
-        if found.is_some() {
-            return Err(PrayError::Resolution(format!(
-                "multiple prayspec files found in {:?}",
-                root
-            )));
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            continue;
         }
-        found = Some(path);
+        record_prayspec(root, &name, kind.is_file(), &mut found)?;
     }
+    finish_prayspec(root, found)
+}
+
+pub(crate) fn record_prayspec(
+    root: &Path,
+    name: &std::ffi::OsStr,
+    regular: bool,
+    found: &mut Option<PathBuf>,
+) -> PrayResult<()> {
+    if !regular {
+        return Err(PrayError::Integrity(format!(
+            "prayspec is not a regular file: {}",
+            root.join(name).display()
+        )));
+    }
+    if found.is_some() {
+        return Err(PrayError::Resolution(format!(
+            "multiple prayspec files found in {:?}",
+            root
+        )));
+    }
+    *found = Some(root.join(name));
+    Ok(())
+}
+
+pub(crate) fn finish_prayspec(root: &Path, found: Option<PathBuf>) -> PrayResult<PathBuf> {
     found.ok_or_else(|| PrayError::Resolution(format!("no prayspec file found in {:?}", root)))
 }
 

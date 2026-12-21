@@ -94,25 +94,22 @@ module Pray
       quote = nil
       escaped = false
 
-      input.each_char do |character|
+      # Literal ASCII bytes avoid per-character conversions.
+      input.each_byte do |character|
         if quote
           if escaped
             escaped = false
-          elsif character == "\\"
+          elsif character == 92 # backslash
             escaped = true
           elsif character == quote
             quote = nil
           end
-          next
-        end
-
-        case character
-        when '"', "'"
-          quote = character
-        when "[", "{", "("
-          depth += 1
-        when "]", "}", ")"
-          depth -= 1
+        else
+          case character
+          when 34, 39 then quote = character # " and '
+          when 91, 123, 40 then depth += 1 # [ { (
+          when 93, 125, 41 then depth -= 1 # ] } )
+          end
         end
       end
 

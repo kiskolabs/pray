@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-require "net/http"
-require "uri"
-
 module Pray
   module Trust
     DEFAULT_COMPROMISED_KEYS_SOURCE =
@@ -27,16 +24,7 @@ module Pray
     def fetch_compromised_feed(source)
       url = source || DEFAULT_COMPROMISED_KEYS_SOURCE
       if url.start_with?("http://", "https://")
-        uri = URI(url)
-        response = Net::HTTP.start(
-          uri.hostname, uri.port, use_ssl: uri.scheme == "https",
-          open_timeout: 10, read_timeout: 30
-        ) { |http| http.get(uri.request_uri) }
-        unless response.is_a?(Net::HTTPSuccess)
-          raise Error.resolution("HTTP request failed for #{url}: #{response.code}")
-        end
-
-        return [url, response.body]
+        return [url, Registry.http_get(url)]
       end
 
       path = File.expand_path(url)

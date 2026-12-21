@@ -47,6 +47,12 @@ module Pray
 
       def parse_string
         quote = next_character
+        boundary = @input.index(((quote == '"') ? /["\\]/ : /['\\]/), @cursor)
+        if boundary && @input[boundary] == quote
+          value = @input[@cursor...boundary]
+          @cursor = boundary + 1
+          return LiteralValue.new(kind: :string, value: value)
+        end
         output = +""
         escaped = false
         while (character = next_character)
@@ -117,7 +123,7 @@ module Pray
 
           key = parse_map_key
           skip_whitespace
-          if remaining.start_with?("=>")
+          if @input[@cursor, 2] == "=>"
             @cursor += 2
           elsif peek == ":"
             next_character
@@ -181,14 +187,11 @@ module Pray
       end
 
       def parse_identifier_name
-        raise Error.parse("literal", "expected identifier") unless identifier_start?(peek)
+        match = %r{\G[[:alpha:]_][[:alnum:]_\-.\\/]*}.match(@input, @cursor)
+        raise Error.parse("literal", "expected identifier") unless match
 
-        start = @cursor
-        next_character
-        while peek && identifier_continue?(peek)
-          next_character
-        end
-        @input[start...@cursor]
+        @cursor = match.end(0)
+        match[0]
       end
 
       def parse_identifier_from(start)
@@ -197,8 +200,6 @@ module Pray
         end
         LiteralValue.new(kind: :string, value: @input[start...@cursor])
       end
-
-      def identifier_start?(character) = character && (character.match?(/[[:alpha:]]/) || character == "_")
 
       def identifier_continue?(character)
         character.match?(%r{[[:alnum:]_\-.\\/]})

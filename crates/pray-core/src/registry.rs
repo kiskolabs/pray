@@ -1,7 +1,6 @@
 use crate::derived_metadata::RegistryDerivedMetadata;
 use crate::manifest::ManifestPackage;
 use crate::package_integrity::{artifact_content_digest, require_remote_integrity_fields};
-use crate::paths::remove_path_if_exists;
 use crate::registry_http::{http_get, http_post, join_url};
 use crate::registry_select::{apply_yank_policy, select_package_version};
 use crate::registry_ssh::submit_confession_ssh;
@@ -189,11 +188,12 @@ pub fn resolve_registry_package_root(
         ));
     }
 
-    crate::registry_cache::install_registry_artifact_to_cache(
+    let artifact_bytes = crate::fetch::download_registry_artifact(source_url, &selected.artifact)?;
+    crate::registry_cache::validate_and_unpack_registry_package(
         &cache_directory,
-        source_url,
         declaration,
         &selected,
+        &artifact_bytes,
     )?;
 
     Ok(RegistryPackageResolution {
@@ -279,11 +279,6 @@ pub fn resolve_local_registry_package_root(
             &selected.version,
         ));
     }
-
-    if cache_directory.exists() {
-        remove_path_if_exists(&cache_directory)?;
-    }
-    fs::create_dir_all(&cache_directory)?;
 
     let artifact_bytes = crate::registry_cache::read_local_registry_artifact_bytes(
         source_root,

@@ -1,4 +1,5 @@
 use crate::hashing::sha256_prefixed;
+pub use crate::package_archive::archive_matches_prayspec;
 use crate::registry::RegistryPackageVersion;
 use crate::{PrayError, PrayResult};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -13,6 +14,20 @@ pub const SIGNING_KEY_ENV: &str = "PRAY_SIGNING_KEY";
 pub struct PackageSignatureMaterial {
     pub signature: String,
     pub signer_public_key: Option<String>,
+}
+
+/// Read a local artifact within the archive budget without following redirected paths.
+pub fn read_package_artifact(root: &Path, relative: &str) -> PrayResult<Option<Vec<u8>>> {
+    use crate::source_path::{read_declared_file_bounded, DeclaredRead};
+    match read_declared_file_bounded(
+        root,
+        relative,
+        "package artifact",
+        crate::resource_limits::MAX_ARCHIVE_TOTAL_BYTES,
+    )? {
+        DeclaredRead::Missing => Ok(None),
+        DeclaredRead::Bytes(bytes) => Ok(Some(bytes)),
+    }
 }
 
 pub fn require_remote_integrity_fields(

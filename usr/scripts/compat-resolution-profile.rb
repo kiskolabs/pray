@@ -118,14 +118,22 @@ abort "expected legacy workload" unless gate.fetch("fixture") == "legacy" &&
   gate.fetch("samples_per_load") >= 3 && gate.fetch("benchmark_iterations") == 50 && gate.fetch("benchmark_warmup") == 5
 Dir.mktmpdir("pray-resolution-") do |directory|
   ResolutionProbe.new(directory).prepare
+  delayed = {}
   binaries = CONTROLS.to_h do |name|
     binary = name == "original" ? RUST : File.join(directory, File.dirname(RUST), name)
     links, status = Open3.capture2("otool", "-L", binary)
     abort "cannot verify linkage" unless status.success?
+    commands, status = Open3.capture2("otool", "-l", binary)
+    abort "cannot verify initialization" unless status.success?
+    delayed[name] = commands.split(/^Load command /).filter_map do |command|
+      File.basename(command[/^\s*name (\S+)/, 1]) if command.include?("delay-init")
+    end.sort
     [name, links.lines.drop(1).map { |line| File.basename(line.split.first) }.sort]
   end
   abort "unmatched linkage" unless binaries.fetch("startup") == binaries.fetch("original") &&
     binaries.fetch("compat_bench") == binaries.fetch("original")
+  abort "unmatched initialization" unless %w[compat_bench startup].all? { |key| delayed[key] == delayed["original"] }
+  abort "delayed control" unless %w[plain corefoundation security].all? { |key| delayed[key].empty? }
   %w[corefoundation security].each do |control|
     added = binaries.fetch(control) - binaries.fetch("plain")
     abort "unmatched framework control" unless added.map(&:downcase) == [control] &&
@@ -134,5 +142,5 @@ Dir.mktmpdir("pray-resolution-") do |directory|
   started = Time.now.utc.iso8601
   data = run(directory, gate)
   puts JSON.generate(data.merge(started_at: started, finished_at: Time.now.utc.iso8601,
-    linkage: binaries, gate_failures: gate.fetch("gate_failures")))
+    linkage: binaries, delayed: delayed, gate_failures: gate.fetch("gate_failures")))
 end

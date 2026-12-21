@@ -36,6 +36,21 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: cli-release-macos
+      - name: Check platform trust on the native macOS runner
+        run: cargo test --release --locked -p pray-cli --test platform_trust
+      - name: Check first TLS use in a fresh release process
+        run: |
+          set -euo pipefail
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            arch="${target%%-*}"
+            if [[ "$arch" == aarch64 ]]; then arch=arm64; fi
+            if [[ "$arch" != "$(uname -m)" ]] && ! /usr/bin/arch -"$arch" /usr/bin/true; then
+              echo "::warning::Cannot run $target on this Mac. Check first TLS use on a matching runner."
+              continue
+            fi
+            cargo build --release --locked -p pray-cli --target "$target" --example trust_connect
+            ruby crates/pray-cli/tests/support/platform_trust.rb "target/$target/release/examples/trust_connect"
+          done
       - name: Build unsigned universal CLI
         env:
           MACOS_TEAM_ID: ${{ vars.MACOS_TEAM_ID }}

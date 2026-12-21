@@ -12,11 +12,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: rustup toolchain install
       - run: cargo build --release --locked -p pray-cli --target x86_64-pc-windows-msvc
-      - run: cargo test --release --locked -p pray-cli --test windows_login --target x86_64-pc-windows-msvc
-      - run: cargo test --release --locked -p pray-core --test locked_dest --test provisioned_dest --target x86_64-pc-windows-msvc
-      - run: cargo test --release --locked -p pray-core --lib --target x86_64-pc-windows-msvc -- transaction::destination_tests cli_upgrade::tests::replace
+      - run: cargo test --release --locked -p pray-cli --test windows_login --test session_migration --target x86_64-pc-windows-msvc
+      - run: cargo test --release --locked -p pray-core --test locked_dest --test provisioned_dest --test client_trust --test resolve_without_home --test source_symlink --target x86_64-pc-windows-msvc
+      - run: cargo test --release --locked -p pray-core --lib --target x86_64-pc-windows-msvc -- transaction::destination_tests cli_upgrade::tests::replace package_output::tests package_archive::tests registry_cache::tests
       - run: cargo test --release --locked -p pray-core --test write_transaction --target x86_64-pc-windows-msvc -- rolls_back excludes_a_second_writer
-      - run: cargo test --release --locked -p pray-cli --bin pray --target x86_64-pc-windows-msvc commands_materialize::tests
+      - run: cargo test --release --locked -p pray-cli --bin pray --target x86_64-pc-windows-msvc -- commands_materialize::tests materialize::tests
 
   rust:
     runs-on: ubuntu-latest
@@ -103,6 +103,10 @@ jobs:
       - name: Mutation smoke on property subjects
         working-directory: rubygems/pray-cli
         run: make mutate
+
+      - name: Check release gem sizes
+        working-directory: rubygems/pray-cli
+        run: bundle exec rake build
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:

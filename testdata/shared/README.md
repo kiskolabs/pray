@@ -4,6 +4,8 @@ Fixtures under this tree are inputs (and expected parse slices) exercised by Rus
 
 ## Layout
 
+- `archives/sparse.json` contains base64-encoded zstd tar streams in old GNU, PAX 0.1 and PAX 1.0 formats. Each describes a 1,024-byte file with three stored bytes (`abc`) followed by a hole. All clients must refuse the entry before writing it.
+
 - `manifest/<case>/Prayfile` — Prayfile text
 - `manifest/<case>/expected.json` — destination-focused parse expectations
 - `manifest-invalid/<case>/Prayfile` — Prayfile text every implementation must reject

@@ -37,6 +37,7 @@ impl ResolvedPackage {
         if self.declaration.path.is_none() {
             return Ok(());
         }
+        self.verify_directory()?;
         let spec_path = crate::paths::find_prayspec_file(&self.root)?;
         let changed = || {
             PrayError::Integrity(format!(
@@ -49,7 +50,7 @@ impl ResolvedPackage {
             .as_ref()
             .filter(|_| applied)
             .map_or(&self.spec_before, |changes| &changes.next_spec);
-        if super::one::read_spec(&self.root, &spec_path)? != *expected {
+        if crate::source_path::read_spec(&self.root, &spec_path)? != *expected {
             return Err(changed());
         }
         if let Some(changes) = &self.fork_changes {

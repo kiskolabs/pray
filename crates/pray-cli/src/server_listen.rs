@@ -59,8 +59,29 @@ pub fn run_server(root: PathBuf, host: String, port: u16, allow_open_push: bool)
 fn handle_connection(root: PathBuf, auth: ServeAuth, mut stream: TcpStream) -> PrayResult<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut request_line = String::new();
-    if reader.read_line(&mut request_line)? == 0 {
+    if reader
+        .by_ref()
+        .take(MAX_SERVE_HEADER_BYTES as u64 + 1)
+        .read_line(&mut request_line)?
+        == 0
+    {
         return Ok(());
+    }
+    if request_line.len() > MAX_SERVE_HEADER_BYTES {
+        return write_response(
+            &mut stream,
+            431,
+            "text/plain",
+            b"request line too large".to_vec(),
+        );
+    }
+    if !request_line.ends_with('\n') {
+        return write_response(
+            &mut stream,
+            400,
+            "text/plain",
+            b"incomplete request".to_vec(),
+        );
     }
     let request_line = request_line.trim_end_matches(['\r', '\n']);
     if request_line.is_empty() {
@@ -80,7 +101,11 @@ fn handle_connection(root: PathBuf, auth: ServeAuth, mut stream: TcpStream) -> P
     let mut range = None;
     loop {
         let mut header_line = String::new();
-        reader.read_line(&mut header_line)?;
+        let remaining = MAX_SERVE_HEADER_BYTES - header_bytes;
+        reader
+            .by_ref()
+            .take(remaining as u64 + 1)
+            .read_line(&mut header_line)?;
         header_bytes = header_bytes.saturating_add(header_line.len());
         if header_bytes > MAX_SERVE_HEADER_BYTES {
             write_response(
@@ -90,6 +115,14 @@ fn handle_connection(root: PathBuf, auth: ServeAuth, mut stream: TcpStream) -> P
                 b"headers too large".to_vec(),
             )?;
             return Ok(());
+        }
+        if !header_line.ends_with('\n') {
+            return write_response(
+                &mut stream,
+                400,
+                "text/plain",
+                b"incomplete headers".to_vec(),
+            );
         }
         let trimmed = header_line.trim_end_matches(['\r', '\n']);
         if trimmed.is_empty() {

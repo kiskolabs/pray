@@ -27,10 +27,10 @@ failures=0
 
 while IFS= read -r file; do
   [[ -f "$file" ]] || continue
-  lines="$(wc -l <"$file" | tr -d ' ')"
+  lines="$(awk 'END { print NR }' "$file")"
   rel="${file#./}"
 
-  if ((lines <= WARN_MAX)); then
+  if ((lines < WARN_MAX)); then
     continue
   fi
 
@@ -57,6 +57,7 @@ done < <(
   find \
     crates/*/src \
     rubygems/pray-cli/lib \
+    npmjs/pray-core/src \
     npmjs/pray-cli/src \
     -type f \( -name '*.rs' -o -name '*.rb' -o -name '*.ts' \) \
     ! -name '*.test.ts' \

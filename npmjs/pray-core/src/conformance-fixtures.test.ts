@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { PrayError } from "./errors.js";
+import { checksumManagedSpanContent } from "./hashing.js";
 import { parseLockfile } from "./lockfile/index.js";
 import { parseManifest } from "./manifest/index.js";
 import { parsePackageSpec } from "./package-spec/index.js";
@@ -94,6 +96,37 @@ describe("RFC 0100 conformance fixtures", () => {
       "utf8",
     );
     assert.equal(rendered[0]?.content, dest);
+  });
+
+  it("compares managed bodies with the same line endings as rendering", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pray-lines-"));
+    try {
+      const lock = parseLockfile(
+        readFileSync(
+          join(fixturesRoot, "lockfile/span-matching/Prayfile.lock"),
+          "utf8",
+        ),
+      );
+      for (const body of [
+        "hello\nworld",
+        "hello\r\nworld",
+        "hello\rworld",
+        "hello\r\r\nworld\r\r",
+      ]) {
+        lock.managed_span[0]!.ideal_checksum = checksumManagedSpanContent(body);
+        writeFileSync(
+          join(dir, "INSTRUCTIONS.md"),
+          `<!-- pray:abcd1234 -->\r\n${body}\n<!-- pray:abcd1234 -->\r\n`,
+        );
+        assert.deepEqual(
+          inspectLockedDestinations(dir, lock).findings,
+          [],
+          JSON.stringify(body),
+        );
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("rejects a locked destination outside the project", () => {
