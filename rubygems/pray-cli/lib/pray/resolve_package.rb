@@ -10,7 +10,10 @@ module Pray
         next unless File.extname(entry) == ".prayspec"
 
         path = File.join(root, entry)
-        next unless File.file?(path)
+        status = File.lstat(path)
+        next if status.directory?
+        raise Error.integrity("prayspec is not a regular file: #{path}") unless status.file?
+
         raise Error.resolution("multiple prayspec files found in #{root.inspect}") if found
 
         found = path

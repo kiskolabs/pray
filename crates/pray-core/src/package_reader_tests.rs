@@ -2,6 +2,20 @@ use crate::source_path::{checked_directory, DeclaredRead};
 use std::fs;
 
 #[test]
+fn finishing_resolution_refuses_a_redirected_parent_of_the_same_package() {
+    let workspace = std::env::temp_dir().join(format!("pray-parent-{}", std::process::id()));
+    let parent = workspace.join("packages");
+    let saved = workspace.join("saved");
+    fs::create_dir_all(parent.join("base")).unwrap();
+    let (root, check) = checked_directory(&workspace, "packages/base", "package").unwrap();
+    fs::rename(&parent, &saved).unwrap();
+    std::os::unix::fs::symlink(&saved, &parent).unwrap();
+    let result = check.verify(&root);
+    fs::remove_dir_all(&workspace).unwrap();
+    assert!(matches!(result, Err(crate::PrayError::Integrity(_))));
+}
+
+#[test]
 fn restored_directory_cannot_mix_specification_and_export() {
     let workspace = std::env::temp_dir().join(format!("pray-reader-{}", std::process::id()));
     fs::create_dir(&workspace).unwrap();

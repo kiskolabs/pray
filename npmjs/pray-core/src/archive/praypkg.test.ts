@@ -83,7 +83,7 @@ describe("praypkg extraction", () => {
     }
   });
 
-  it("reports scratch write failures as I/O errors and cleans up before extraction", (context) => {
+  it("reports scratch creation and write failures as I/O errors before extraction", (context) => {
     if (
       process.platform === "win32" ||
       process.versions.bun ||
@@ -95,16 +95,19 @@ describe("praypkg extraction", () => {
     }
     const root = mkdtempSync(join(tmpdir(), "pray-storage-"));
     try {
-      const input = Buffer.concat([
-        tarEntry("file", Buffer.from("abc")),
-        Buffer.alloc(131072),
-      ]);
-      const frame = spawnSync("zstd", ["-qc"], { input });
+      const entry = tarEntry("file", Buffer.from("abc"));
+      const frame = spawnSync("zstd", ["-qc"], {
+        input: Buffer.concat([entry, Buffer.alloc(131072)]),
+      });
       const script = `
         import {readFileSync} from "node:fs";
         const {unpackPraypkg} = await import(process.argv[1]);
-        try { unpackPraypkg(readFileSync(0), process.argv[2]); }
-        catch (error) { console.log(error.kind); }
+        const input = readFileSync(0);
+        for (const dir of [process.argv[2] + "/missing", process.argv[2]]) {
+          process.env.TMPDIR = dir;
+          try { unpackPraypkg(input, process.argv[2]); }
+          catch (error) { console.log(error.kind); }
+        }
       `;
       const result = spawnSync(
         "/bin/sh",
@@ -119,14 +122,10 @@ describe("praypkg extraction", () => {
           new URL("./praypkg.js", import.meta.url).href,
           root,
         ],
-        {
-          env: { ...process.env, TMPDIR: root },
-          input: frame.stdout,
-          encoding: "utf8",
-        },
+        { input: frame.stdout, encoding: "utf8" },
       );
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stdout.trim(), "io");
+      assert.equal(result.stdout.trim(), "io\nio");
       assert.deepEqual(readdirSync(root), []);
     } finally {
       rmSync(root, { recursive: true, force: true });

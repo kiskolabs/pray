@@ -4,7 +4,9 @@
 
 ## 1.31.0 (2026-12-20)
 
-- Reject sparse package files, including GNU sparse maps in PAX headers. Skip unused PAX values without buffering the whole header. Report temporary file write failures as I/O errors. Allow up to 64 MiB plus one byte of temporary disk space per unpack on Unix when Node can use the disk-backed reader.
+- Keep the previous archive if the resolved specification or package contents change before packing. Reject linked package files.
+- Use a temporary tar file when packing so compression can finish without waiting for input from Node.
+- Reject sparse package files, including GNU sparse maps in PAX headers. Skip unused PAX values without buffering the whole header. Report failures to create or write temporary files as I/O errors. Allow up to 64 MiB plus one byte of temporary disk space per unpack on Unix when Node can use the disk-backed reader.
 - Compare managed text using the same line endings as rendering. Keep interior blank lines and trailing spaces when checking for edits.
 - Keep sync requests on the selected peer. Reject redirects and artifact URLs that point to another origin.
 - Validate typed prayspec inputs, defaults and export placeholders. Resolve export, prayer and project values in that order before using defaults (RFC 0127).

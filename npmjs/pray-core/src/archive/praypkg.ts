@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
   closeSync,
-  copyFileSync,
   existsSync,
   fstatSync,
   lstatSync,
@@ -16,8 +15,13 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { PrayError } from "../errors.js";
 import { findPrayspecFile } from "../package-spec/index.js";
+import {
+  readPackageFiles,
+  treeHashFromFileBytes,
+} from "../package-spec/tree-hash.js";
 import type { ResolvedPackage } from "../resolve/types.js";
 import { MAX_ARCHIVE_TOTAL_BYTES } from "../resource-limits.js";
+import { readSourceFile } from "../source-path.js";
 import { validateArchiveMemberPath } from "./path-safety.js";
 import { extractTarArchive } from "./tar.js";
 
@@ -29,6 +33,9 @@ export function buildPackageArchiveBytes(
       `Run \`pray install\` to import the Git upstream for ${packageEntry.declaration.name} first.`,
     );
   }
+  if (!lstatSync(packageEntry.root).isDirectory()) {
+    throw PrayError.integrity("package directory changed");
+  }
   const prayspecPath = findPrayspecFile(packageEntry.root);
   const prayspecName = validateArchiveMemberPath(basename(prayspecPath));
   const writtenPaths = new Set<string>();
@@ -37,8 +44,10 @@ export function buildPackageArchiveBytes(
   for (const file of packageEntry.spec.files) {
     recordArchivePath(writtenPaths, file, prayspecName);
   }
-  const staging = mkdtempSync(join(tmpdir(), "pray-package-"));
+  const directory = mkdtempSync(join(tmpdir(), "pray-package-"));
   try {
+    const staging = join(directory, "files");
+    mkdirSync(staging);
     writeFileSync(
       join(staging, "metadata.json"),
       packageMetadataJson(packageEntry),
@@ -52,20 +61,41 @@ export function buildPackageArchiveBytes(
         "Remove the package's prayspec from spec.files before publishing the Git fork.",
       );
     }
-    copyFileSync(prayspecPath, join(staging, prayspecName));
-    for (const file of packageEntry.spec.files) {
-      const member = validateArchiveMemberPath(file);
-      if (member === prayspecName) {
-        continue;
-      }
-      const destination = join(staging, member);
-      mkdirSync(dirname(destination), { recursive: true });
-      copyFileSync(join(packageEntry.root, file), destination);
-    }
-    const tarBytes = runCommand("tar", ["-cf", "-", "-C", staging, "."]);
-    return runCommand("zstd", ["-q", "-c"], tarBytes);
+    stageFiles(packageEntry, prayspecName, staging);
+    // Give the compressor a complete file so it never waits on the parent's input pipe.
+    const archive = join(directory, "archive.tar");
+    runCommand("tar", ["-cf", archive, "-C", staging, "."]);
+    checkExpandedSize(lstatSync(archive).size);
+    return runCommand("zstd", ["-q", "-c", "--", archive]);
   } finally {
-    rmSync(staging, { recursive: true, force: true });
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function stageFiles(
+  entry: ResolvedPackage,
+  name: string,
+  staging: string,
+): void {
+  const files = readPackageFiles(entry.root, entry.spec);
+  const spec = files.get(name) ?? readSourceFile(entry.root, name, "prayspec");
+  if (
+    (entry.specBefore && !spec.equals(entry.specBefore)) ||
+    treeHashFromFileBytes(files) !== entry.treeHash
+  ) {
+    throw PrayError.integrity("package changed after resolution");
+  }
+  let total = spec.byteLength;
+  checkExpandedSize(total);
+  writeFileSync(join(staging, name), spec);
+  for (const [file, bytes] of files) {
+    const member = validateArchiveMemberPath(file);
+    if (member === name) continue;
+    total += bytes.byteLength;
+    checkExpandedSize(total);
+    const destination = join(staging, member);
+    mkdirSync(dirname(destination), { recursive: true });
+    writeFileSync(destination, bytes);
   }
 }
 
@@ -102,7 +132,14 @@ export function unpackPraypkg(
     existsSync("/bin/sh") &&
     existsSync("/usr/bin/head")
   ) {
-    unpackViaFile(artifactBytes, outputDirectory);
+    try {
+      unpackViaFile(artifactBytes, outputDirectory);
+    } catch (error) {
+      if (error instanceof Error && "syscall" in error) {
+        throw PrayError.io("could not unpack package archive");
+      }
+      throw error;
+    }
   } else {
     const bytes = runCommand("zstd", ["-d", "-q", "-c"], artifactBytes);
     checkExpandedSize(bytes.length);

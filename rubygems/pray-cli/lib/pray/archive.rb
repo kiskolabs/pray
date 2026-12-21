@@ -13,6 +13,8 @@ module Pray
 
     def build_package_archive_bytes(package)
       GitFork.require_imported!(package)
+      raise Error.integrity("package directory changed") unless File.lstat(package.root).directory?
+
       prayspec_path = Resolve.find_prayspec_file(package.root)
       prayspec_name = PathSafety.validate_archive_member_path!(File.basename(prayspec_path))
       metadata = package_metadata_json(package)
@@ -25,15 +27,7 @@ module Pray
 
       Dir.mktmpdir("pray-package-") do |staging|
         File.write(File.join(staging, "metadata.json"), metadata)
-        File.binwrite(File.join(staging, prayspec_name), archive_prayspec_bytes(package, prayspec_path, prayspec_name))
-        package.spec.files.each do |file|
-          member = PathSafety.validate_archive_member_path!(file)
-          next if member == prayspec_name
-
-          destination = File.join(staging, member)
-          FileUtils.mkdir_p(File.dirname(destination))
-          File.binwrite(destination, File.binread(File.join(package.root, file)))
-        end
+        stage_files(package, prayspec_name, staging)
 
         with_binary_process_encoding do
           tar_bytes, status = Open3.capture2(
@@ -52,14 +46,28 @@ module Pray
       end
     end
 
-    def archive_prayspec_bytes(package, path, name)
+    def stage_files(package, name, staging)
       if package.spec.git_upstream && package.spec.files.include?(name)
         raise Error.integrity("Remove the package's prayspec from spec.files before publishing the Git fork.")
       end
 
-      File.binread(path)
+      files = Resolve.load_package_file_bytes(package.root, package.spec)
+      spec = files.fetch(name) { SourcePath.read(package.root, name, "prayspec") }
+      if (package.spec_before && spec != package.spec_before.b) || PackageSpec.tree_hash_from_file_bytes(files) != package.tree_hash
+        raise Error.integrity("package changed after resolution")
+      end
+
+      File.binwrite(File.join(staging, name), spec)
+      files.each do |file, bytes|
+        member = PathSafety.validate_archive_member_path!(file)
+        next if member == name
+
+        destination = File.join(staging, member)
+        FileUtils.mkdir_p(File.dirname(destination))
+        File.binwrite(destination, bytes)
+      end
     end
-    private_class_method :archive_prayspec_bytes
+    private_class_method :stage_files
 
     def write_package_archive(package, output_path)
       FileUtils.mkdir_p(File.dirname(output_path))

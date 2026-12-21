@@ -4,8 +4,11 @@
 
 ## 1.31.0 (2026-12-20)
 
+- In Ruby and Node, keep the previous archive if the resolved specification or package contents change before packing. Reject linked package files.
+- In Node, use a temporary tar file when packing so compression can finish without waiting for input.
+- In Rust, recheck parent directories for symbolic links when finishing local package resolution.
 - Reduce startup memory for local commands on supported Apple silicon Macs. The first HTTPS request can increase peak memory. Intel builds keep the usual startup behavior.
-- Reject sparse package files, including GNU sparse maps in PAX headers. Skip unused PAX values without buffering the whole header. Report temporary file write failures as I/O errors. Ruby and Node on supported Unix systems now use temporary disk space during decompression.
+- Reject sparse package files, including GNU sparse maps in PAX headers. Skip unused PAX values without buffering the whole header. Report failures to create or write temporary files as I/O errors. Ruby and Node on supported Unix systems now use temporary disk space during decompression.
 - In Rust, recheck local package directories before packaging or applying an update plan. On macOS and Linux, keep reads in the same directory during resolution and reject conflicting copies of the specification read through a hard link.
 - In Rust, stop if the package output directory changes during preparation. Preserve the backup if a writer edits old files during replacement. Check it before retrying.
 - Compare managed text using the same line endings as rendering. Keep interior blank lines and trailing spaces when checking for edits.

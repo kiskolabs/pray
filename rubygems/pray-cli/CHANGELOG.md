@@ -4,6 +4,7 @@
 
 ## 1.31.0 (2026-12-20)
 
+- Keep the previous archive if the resolved specification or package contents change before packing. Reject linked package files.
 - Reject sparse package files, including GNU sparse maps in PAX headers. Skip unused PAX values without buffering the whole header. Report temporary file write failures as I/O errors. Allow up to 64 MiB plus one byte of temporary disk space per unpack.
 - Compare managed text using the same line endings as rendering. Keep interior blank lines and trailing spaces when checking for edits.
 - Sync only with configured peers. Review existing `v1/peers.json` files for peers learned by older versions.

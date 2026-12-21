@@ -5,8 +5,13 @@ import { PrayError } from "../errors.js";
 export function findPrayspecFile(root: string): string {
   let found: string | undefined;
   for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith(".prayspec")) {
+    if (!entry.name.endsWith(".prayspec") || entry.isDirectory()) {
       continue;
+    }
+    if (!entry.isFile()) {
+      throw PrayError.integrity(
+        `prayspec is not a regular file: ${entry.name}`,
+      );
     }
     if (found !== undefined) {
       throw PrayError.resolution(`multiple prayspec files found in ${root}`);

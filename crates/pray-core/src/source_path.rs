@@ -44,6 +44,9 @@ fn directory_metadata(path: &Path) -> PrayResult<fs::Metadata> {
 
 impl DirectoryCheck {
     pub(crate) fn verify(&self, path: &Path) -> PrayResult<()> {
+        for parent in path.ancestors().take(self.depth).skip(1) {
+            directory_metadata(parent)?;
+        }
         self.verify_metadata(path, &directory_metadata(path)?)
     }
 
@@ -67,9 +70,6 @@ pub(crate) fn verify_package_directory(
     check: Option<&DirectoryCheck>,
 ) -> PrayResult<()> {
     if let Some(check) = check {
-        for parent in path.ancestors().take(check.depth).skip(1) {
-            directory_metadata(parent)?;
-        }
         check.verify(path)
     } else {
         directory_metadata(path).map(|_| ())
