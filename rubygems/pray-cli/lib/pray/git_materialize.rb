@@ -36,7 +36,7 @@ module Pray
     def materialize_catalog_tree(git_dir, dest, revision, subdir, refresh, offline: false)
       require_revision_present!(git_dir, revision, offline: offline)
       GitStore.with_git_cache_lock(dest) do
-        return if !refresh && catalog_matches?(dest, git_dir, revision)
+        return if !refresh && catalog_matches?(dest, git_dir, revision, subdir)
 
         staging = "#{dest}.partial"
         FileUtils.rm_rf(staging)
@@ -143,7 +143,7 @@ module Pray
       )
     end
 
-    def catalog_matches?(dest, git_dir, revision)
+    def catalog_matches?(dest, git_dir, revision, subdir)
       revision_path = File.join(dest, REVISION_MARKER)
       git_dir_path = File.join(dest, GIT_DIR_MARKER)
       return false unless File.file?(revision_path) && File.file?(git_dir_path)
@@ -151,9 +151,7 @@ module Pray
       return false unless File.read(git_dir_path).strip == git_dir
       return false unless GitRun.try_run_git(git_dir, "cat-file", "-e", revision)
 
-      File.directory?(File.join(dest, "v1", "packages")) ||
-        File.directory?(File.join(dest, "prayers", "v1", "packages")) ||
-        Dir.children(dest).any? { |name| File.directory?(File.join(dest, name, "v1", "packages")) }
+      GitClone.catalog_sparse_cones(subdir).any? { |prefix| File.directory?(File.join(dest, prefix)) }
     rescue Errno::ENOENT
       false
     end

@@ -3,14 +3,17 @@ import { lstatSync, readFileSync } from "node:fs";
 import { summarize } from "./context-map/trials.mjs";
 import { collect, requireValid } from "./context-map/read.mjs";
 import { simulate } from "./context-map/simulate.mjs";
+import { influence } from "./context-map/influence.mjs";
 
 const usage = `pray analyze --format jsonl | node usr/scripts/context-map.mjs
   [--format json|html] [--case NAME] [--export NAME] [--limit N] [--terms]
   [--base PATH ...] [--add SKILL[,SKILL...] ...] [--trials FILE]
+  [--influence FILE [--show-rules]]  Paired edits with optional attention weights
   [--watch FILE]  JSON array of 1–32 exact markers, incompatible with --terms
 Use complete word and sentence rows with originals and locations.
 Defaults to AGENTS.md plus each skill separately. Keep reports local.
---terms includes normalized words which can expose confidential data.`;
+--terms includes normalized words. --show-rules includes original measured segments.
+Both may expose confidential data and cannot be combined with --watch.`;
 
 function localJson(path, limit) {
   const stat = lstatSync(path);
@@ -53,6 +56,8 @@ async function main() {
       terms: flag,
       help: flag,
       trials: string,
+      influence: string,
+      "show-rules": flag,
       watch: string,
     },
   });
@@ -64,10 +69,18 @@ async function main() {
     requireValid(!options.terms);
     const markers = localJson(options.watch, 65536);
     requireValid(Array.isArray(markers) && markers.length > 0 && markers.length <= 32);
-    requireValid(markers.every((item) => typeof item === "string" && item.trim() && item.length <= 512));
+    requireValid(
+      markers.every((item) => typeof item === "string" && item.trim() && item.length <= 512),
+    );
     options.markers = markers;
   }
-  const data = await collect(process.stdin, options);
+  const showRules = options["show-rules"];
+  requireValid(!showRules || (options.influence !== undefined && options.watch === undefined));
+  const measure =
+    options.influence === undefined
+      ? undefined
+      : (corpus) => influence(localJson(options.influence, 1024 * 1024), corpus, showRules);
+  const data = await collect(process.stdin, options, measure);
   const sets = select(data.paths, options);
   const weights = data.paths.map(() => 0);
   for (const { hits } of data.terms) for (const [doc] of hits) weights[doc]++;
@@ -82,12 +95,14 @@ async function main() {
     return;
   }
   const scenarios = sets.map((set) => simulate(data, set, limit, sets[0]));
-  process.stdout.write(`${JSON.stringify({ paths: data.paths, scenarios, trials })}\n`);
+  process.stdout.write(
+    `${JSON.stringify({ paths: data.paths, scenarios, trials, influence: data.influence })}\n`,
+  );
 }
 
 main().catch(() => {
   console.error(
-    `Context map failed. Check the complete JSONL export, selected paths, case and limits.\n${usage}`,
+    `Context map failed. Check the complete JSONL export, selected paths, case, measurements and limits.\n${usage}`,
   );
   process.exitCode = 1;
 });

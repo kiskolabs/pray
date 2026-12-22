@@ -17,6 +17,7 @@ fn assert_success(output: &Output, label: &str) {
 
 fn git(directory: &Path, arguments: &[&str]) -> Output {
     Command::new("git")
+        .args(["-c", "commit.gpgsign=false"])
         .current_dir(directory)
         .args(arguments)
         .output()

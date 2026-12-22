@@ -17,7 +17,7 @@ pub(crate) struct GitSourceSet {
     pins: BTreeMap<String, String>,
     refresh: BTreeSet<String>,
     offline: bool,
-    checkouts: RefCell<BTreeMap<String, GitSourceCheckout>>,
+    checkouts: RefCell<BTreeMap<String, Option<GitSourceCheckout>>>,
 }
 
 impl GitSourceSet {
@@ -57,29 +57,26 @@ impl GitSourceSet {
 
     pub(crate) fn ensure(&self, name: &str) -> PrayResult<GitSourceCheckout> {
         if let Some(existing) = self.checkouts.borrow().get(name).cloned() {
-            return Ok(existing);
+            return existing
+                .ok_or_else(|| PrayError::Resolution(format!("git source {name} is unavailable")));
         }
         let Some(source) = self.sources.get(name) else {
             return Err(PrayError::Resolution(format!(
                 "git source {name} was not prepared"
             )));
         };
-        let Some(checkout) = prepare_one_git_source(
+        let checkout = prepare_one_git_source(
             &self.project_root,
             source,
             self.pins.get(name).map(String::as_str),
             self.refresh.contains(name),
             self.offline,
-        )?
-        else {
-            return Err(PrayError::Resolution(format!(
-                "git source {name} was not prepared"
-            )));
-        };
+        );
+        // A failed checkout affects every package in this pass. Retry on the next resolution.
         self.checkouts
             .borrow_mut()
-            .insert(name.to_string(), checkout.clone());
-        Ok(checkout)
+            .insert(name.to_string(), checkout.as_ref().ok().cloned());
+        checkout
     }
 
     pub(crate) fn revisions(&self) -> BTreeMap<String, String> {
@@ -87,6 +84,7 @@ impl GitSourceSet {
             .borrow()
             .iter()
             .filter_map(|(name, checkout)| {
+                let checkout = checkout.as_ref()?;
                 if checkout.revision.is_empty() {
                     None
                 } else {
@@ -118,17 +116,17 @@ fn prepare_one_git_source(
     pinned_revision: Option<&str>,
     refresh: bool,
     offline: bool,
-) -> PrayResult<Option<GitSourceCheckout>> {
+) -> PrayResult<GitSourceCheckout> {
     let clone_url = source.url.strip_prefix("git+").unwrap_or(&source.url);
     if is_local_filesystem_source(clone_url)
         && local_git_repo_path(project_root, clone_url).is_none()
     {
         if let Some(source_root) = local_git_source_root(project_root, clone_url) {
-            return Ok(Some(GitSourceCheckout {
+            return Ok(GitSourceCheckout {
                 cache_directory: source_root,
                 revision: String::new(),
                 subdir: source.subdir.clone(),
-            }));
+            });
         }
     }
     let (cache_directory, revision) = ensure_git_repository(
@@ -139,9 +137,9 @@ fn prepare_one_git_source(
         source.subdir.as_deref(),
         offline,
     )?;
-    Ok(Some(GitSourceCheckout {
+    Ok(GitSourceCheckout {
         cache_directory,
         revision,
         subdir: source.subdir.clone(),
-    }))
+    })
 }

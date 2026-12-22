@@ -108,20 +108,19 @@ module Pray
     end
 
     def outdated_command(arguments)
-      previous_lockfile = File.exist?(lockfile_path) ? Pray.read_lockfile(lockfile_path) : nil
-      project = resolve_current_project
+      remote = arguments.include?("--remote")
+      options = ResolveOptions.new(refresh_source_revisions: remote, ignore_locked_versions: remote)
+      project = resolve_current_project(options)
+      previous_lockfile = project.previous_lockfile
       rendered = Render.render_project(project)
       latest_lockfile = build_lockfile(project, rendered)
-      Terminal.println_stdout("Outdated packages")
-      remote_lines = arguments.include?("--remote") ? GitFork.remote_lines(project) : []
-      remote_lines.each { |line| Terminal.println_stdout(line) }
-      if previous_lockfile && Pray.lockfiles_equivalent?(latest_lockfile, previous_lockfile)
-        Terminal.println_stdout("All packages up to date") if remote_lines.empty?
-      else
-        Plan.package_summary_lines(previous_lockfile, latest_lockfile, project).each do |line|
-          Terminal.println_stdout(line)
-        end
+      lines = Plan.package_summary_lines(previous_lockfile, latest_lockfile, project)
+      if remote
+        lines.concat(GitFork.remote_lines(project))
+        lines.concat(blocked_version_lines(project))
       end
+      Terminal.println_stdout("Outdated packages")
+      lines.each { |line| Terminal.println_stdout(line) }
       local_lines = ApplyReport.outdated_local_lines(previous_lockfile, project)
       unless local_lines.empty?
         Terminal.println_stdout("Outdated local files")
@@ -132,6 +131,19 @@ module Pray
         Terminal.println_stdout("Outdated path forks")
         fork_lines.each { |line| Terminal.println_stdout(line) }
       end
+      Terminal.println_stdout("All packages up to date") if lines.empty? && local_lines.empty? && fork_lines.empty?
+    end
+
+    def blocked_version_lines(project)
+      project.packages.filter_map do |package|
+        latest = package.registry_latest_version
+        next unless latest && Registry.compare_versions(latest, package.spec.version).positive?
+
+        declaration = package.declaration
+        next if Constraint.version_satisfies(latest, declaration.constraint)
+
+        "Available package #{declaration.name} #{package.spec.version} -> #{latest} (blocked by #{declaration.constraint})"
+      end.sort
     end
   end
 end

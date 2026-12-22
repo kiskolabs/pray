@@ -47,6 +47,52 @@ Use `--watch FILE` with a private JSON array of 1–32 **non-secret test markers
 
 The reader accepts up to 128 MiB of JSONL and the usual 250,000 words and 512 documents. Use at most 64 alternatives, 32 files per selection, 1.5 million words summed over presets and 50,000 review cues and references before pairing. Reduce the input scope or split the scenarios if needed. The reader retains locations in memory.
 
+## Compare attention with the effect of an edit
+
+Try the [recorded study](../testdata/shared/analysis/influence/study.json) without installing a model. From the checkout root, run these commands in Bash or Zsh and open the resulting file locally.
+
+```sh
+set -o pipefail
+umask 077
+D=$(mktemp -d)
+F=testdata/shared/analysis/influence
+pray analyze --prayspec "$F/rules.prayspec" --format jsonl |
+  node usr/scripts/context-map.mjs --base rules.txt --influence "$F/study.json" \
+    --show-rules --format html > "$D/influence.html"
+printf '%s\n' "$D/influence.html"
+```
+
+Select a task under **Instruction influence**. Each row describes a separate change to the original prompt. In the [plan](../testdata/shared/analysis/influence/plan.json), changing the patch code from B to A changed the model's choice from B to A for the patch question. The rule received 5.48% of the original attention. The conditional probability of choosing B fell by 95.01 percentage points. Changing the release rule moved it by only +2.10 points. An edit can deliberately change the right answer.
+
+- **Attention** sums weights for the rule's tokens, including its trailing newline. The denominator includes the full prompt, even the question and chat formatting. Purple uses the same scale across tasks. A dash means no attention measurement. Longer rules can accumulate more weight.
+- **After edit** compares the next-token probabilities of A and B. The larger one wins. Equal scores give a tie. **Change** measures the signed shift for the original expected letter, conditional on those two alternatives. Color intensity uses the absolute change from 0 to 100 percentage points.
+- This experiment stays fixed when simulated loads change. Only measured rules appear. An omitted or unmeasured rule has no score. Neither a low weight nor an unchanged choice justifies removing a requirement. Repeat with the option order reversed and with unrelated edits as controls, then [test the actual task](text-analysis.md#test-a-context-edit).
+
+**Keep the plan, study and map private.** The plan includes questions, source text and replacements. Study files contain source hashes, paths, task and model labels and scores. The map normally omits hashes and original text. `--show-rules` embeds all measured originals, including rules outside the current simulation. It requires `--influence` and rejects `--watch`. Use non-sensitive labels.
+
+### Measure a local model
+
+The optional [probe](../usr/scripts/prayer-corpus/influence.py) runs in a dedicated process on a trusted local single-file Qwen2 checkpoint. The example used [Qwen2.5-0.5B-Instruct 4-bit](https://huggingface.co/mlx-community/Qwen2.5-0.5B-Instruct-4bit/tree/a5339a4131f135d0fdc6a5c8b5bbed2753bbe0f3) on Apple silicon with Python 3.11, MLX 0.30.3, mlx-lm 0.30.5 and tokenizers 0.22.2. Set `PY` to that environment's interpreter and `QWEN` to the checkpoint directory. Use the private directory above.
+
+```sh
+"$PY" -B usr/scripts/prayer-corpus/influence.py "$QWEN" "$F/plan.json" > "$D/study.json"
+```
+
+Use the new study as the argument to `--influence`. For another experiment, copy the plan and use the exact sentence originals, locations and report name from the corresponding JSONL export. Use `null` for the workspace export field. The probe reads text only from the plan. It never follows rule paths or edits files. Keep the plan and checkpoint revision with the run.
+
+The probe joins the rules in plan order in a system message and asks one user question per task. The expected letter stays outside the prompt. Each replacement must change exactly one token without changing length or crossing a segment boundary. Limits are 64 KiB for the plan, 2,048 tokens per prompt and one original plus one forward pass per rule for each task. The [MLX adapter](../usr/scripts/prayer-corpus/qwen_attention.py) reconstructs the final query's weights from the rotated queries and keys. It checks the weighted values against each layer's actual output and averages equally across heads and layers. This measures a controlled prompt, not a live agent session.
+
+### Import measurements
+
+`--influence` accepts a local JSON file up to 1 MiB. Use the recorded study as the example for `pray.influence/1`. The two measurements share one file so their rule order and task labels travel together.
+
+- Set `report` to the selected report, `model` to a label and `order` to `AB` or `BA`. Model and task labels use 1–128 ASCII letters, digits, dots, underscores, plus or minus signs.
+- List 1–64 unique `rules` in prompt order with at most 8 MiB of originals in total. Each has a path, export, one-based line and Unicode scalar column, positive model token count and lowercase SHA-256 of the UTF-8 sentence original without an added newline. The map checks the location and digest against the selected export and rejects missing or changed originals. It cannot verify the producer's tokenizer, model, intervention or scores.
+- Supply 1–128 distinct `tasks`. Each includes a task label, total input tokens, expected letter, `before` and `after`. The latter two contain the conditional probability of A, first as a single number and then as one number per edited rule. Optional `attention` contains one original mass per rule, summing to at most one with rounding tolerance. Use fractions throughout.
+- In the JSON map, `influence.rules[].at` holds the document index into `paths`, line and column. Each task gives the original choice and expected-letter probability. Its `cells` follow rule order and give the edited choice, signed probability difference and available attention.
+
+For the checkout tests, build the test modules with `npmjs/node_modules/.bin/tsc -p npmjs/pray-core/tsconfig.test.json`. The packaged npm build folds the analysis internals into their callers. Run `node --test usr/scripts/context-map/*.test.mjs usr/scripts/prayer-corpus/*.test.mjs` and `python3 -B usr/scripts/prayer-corpus/influence_test.py`.
+
 ## Measure task outcomes separately
 
 The optional [study](../usr/scripts/prayer-corpus/request_study.py) needs a trusted checkout, a local MLX checkpoint, the existing MLX study environment and a built Rust CLI. Run it only on approved local text. Point `PY` at that Python interpreter and `QWEN` at the local model directory. Use the private directory above.

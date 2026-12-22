@@ -7,6 +7,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { PrayError } from "../errors.js";
+import { reportProgress } from "../resolve/session.js";
 
 const LOCK_ATTEMPTS = 2_400;
 const LOCK_RETRY_MS = 25;
@@ -16,6 +17,7 @@ export function withGitCacheLock<T>(db: string, body: () => T): T {
   const lockDirectory = `${db}.lock.d`;
   mkdirSync(join(lockDirectory, ".."), { recursive: true });
   let acquired = false;
+  let wait: Int32Array | undefined;
   for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt += 1) {
     try {
       mkdirSync(lockDirectory);
@@ -30,11 +32,10 @@ export function withGitCacheLock<T>(db: string, body: () => T): T {
       if (code !== "EEXIST") {
         throw error;
       }
+      if (attempt === 0) reportProgress("Waiting for the Git cache lock...");
       clearStaleLock(lockDirectory);
-      const until = Date.now() + LOCK_RETRY_MS;
-      while (Date.now() < until) {
-        // wait for the other process to release the exclusive lock directory
-      }
+      wait ??= new Int32Array(new SharedArrayBuffer(4));
+      Atomics.wait(wait, 0, 0, LOCK_RETRY_MS);
     }
   }
   if (!acquired) {

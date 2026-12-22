@@ -1,3 +1,5 @@
+#[path = "support/git_trace.rs"]
+mod git_trace;
 #[path = "support/update_fixture.rs"]
 mod support;
 
@@ -188,3 +190,6 @@ fn symlink_lock_refusal_preserves_manifest_outputs_and_prune_candidates() {
         );
     }
 }
+
+#[path = "support/update_progress.rs"]
+mod progress;

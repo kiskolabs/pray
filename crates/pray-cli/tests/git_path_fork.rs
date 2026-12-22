@@ -1,3 +1,5 @@
+#[path = "support/git_trace.rs"]
+mod git_trace;
 #[path = "install_support.rs"]
 mod install_support;
 #[path = "git_path_fork/lifecycle.rs"]
@@ -167,4 +169,19 @@ fn fixture_git_blobs_exercise_the_existing_three_way_merge() {
     assert!(error
         .to_string()
         .contains("base lines 5, upstream lines 5, local lines 5"));
+}
+
+#[test]
+fn latest_selects_the_branch_once_for_both_passes() {
+    let project = Project::new();
+    project.success(&["install"]);
+    project.origin.branch(&project.origin.updated);
+    let events = git_trace::run(
+        &project.root,
+        project.command(&["-v", "update", "--latest"]),
+    );
+    project.assert_lock(&project.origin.updated, &project.origin.history.upstream);
+    let fetch = events.iter().position(|line| line == "fetch").unwrap();
+    assert!(events[..fetch].iter().any(|line| line.contains("Fetching")));
+    assert_eq!(events.iter().filter(|event| *event == "fetch").count(), 1);
 }

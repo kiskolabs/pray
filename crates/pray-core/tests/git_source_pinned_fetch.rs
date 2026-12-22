@@ -44,3 +44,30 @@ fn offline_install_refuses_a_locked_revision_missing_from_a_shallow_cache() {
         "offline error should not mention --locked:\n{message}"
     );
 }
+
+#[test]
+fn refresh_keeps_its_revision_when_another_command_moves_the_shared_cache() {
+    use git_catalog::{git, git_head};
+    use pray_core::resolve::with_resolution_session;
+
+    let fixture = pinned_shallow_cache_fixture(false);
+    let initial = git_head(&fixture.origin);
+    let resolve = |refresh_source_revisions| {
+        let options = ResolveOptions {
+            refresh_source_revisions,
+            ..ResolveOptions::default()
+        };
+        resolve_project_with_options(&fixture.root.join("Prayfile"), &options)
+            .unwrap()
+            .source_revisions["used"]
+            .clone()
+    };
+    with_resolution_session(None, || {
+        assert_eq!(resolve(true), initial);
+        git(&fixture.origin, &["update-ref", "HEAD", &fixture.pinned]);
+        with_resolution_session(None, || assert_eq!(resolve(true), fixture.pinned));
+        assert_eq!(resolve(false), fixture.pinned);
+        assert_eq!(resolve(true), initial);
+    });
+    assert_eq!(resolve(true), fixture.pinned);
+}

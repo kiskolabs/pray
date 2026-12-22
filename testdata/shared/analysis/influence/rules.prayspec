@@ -1,0 +1,6 @@
+Package::Specification.new do |spec|
+  spec.name = "sample/influence"
+  spec.version = "1.0.0"
+  spec.files = ["rules.txt"]
+  spec.exports = {"rules" => {type: "file", path: "rules.txt"}}
+end

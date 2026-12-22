@@ -8,6 +8,7 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { PrayError } from "../errors.js";
+import { reportProgress } from "../resolve/session.js";
 import { cloneBareGitDb } from "./clone.js";
 import { requireOwnGitDir } from "./own-git-dir.js";
 import { cacheKey } from "./paths.js";
@@ -67,14 +68,14 @@ export function ensureGlobalGitDb(
     throw PrayError.resolution("git object cache is not configured");
   }
   return withGitCacheLock(db, () => {
-    if (!globalGitCacheReady(db)) {
+    if (globalGitCacheReady(db)) {
+      if (refresh && !offline) fetchOriginTip(db, cloneUrl);
+    } else {
       if (offline) {
         offlineGitSourceUncached(cloneUrl);
       }
+      reportProgress("Cloning Git catalog...");
       installBareClone(workingDirectory, cloneUrl, db);
-    }
-    if (refresh && !offline) {
-      fetchOriginTip(db, cloneUrl);
     }
     if (pinnedRevision) {
       ensureRevisionInDb(db, cloneUrl, pinnedRevision, !offline);
@@ -132,6 +133,7 @@ function ensureRevisionInDb(
       `git source ${JSON.stringify(db)} is locked to revision ${revision}, but that commit is not available locally and offline mode is enabled`,
     );
   }
+  reportProgress("Fetching Git catalog...");
   ensureGitRemoteOrigin(db, cloneUrl);
   if (existsSync(join(db, "shallow"))) {
     fetchUnshallow(db);
@@ -157,6 +159,7 @@ function ensureGitRemoteOrigin(repository: string, cloneUrl: string): void {
 }
 
 function fetchOriginTip(db: string, cloneUrl: string): void {
+  reportProgress("Fetching Git catalog...");
   ensureGitRemoteOrigin(db, cloneUrl);
   if (!tryRunGit(db, "fetch", "--depth", "1", "--filter=blob:none", "origin")) {
     runGit(db, "fetch", "--depth", "1", "origin");

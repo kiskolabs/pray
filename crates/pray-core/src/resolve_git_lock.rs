@@ -1,3 +1,4 @@
+use crate::resolve_session::{report, ResolutionProgress};
 use crate::{PrayError, PrayResult};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,6 +30,7 @@ pub(crate) fn acquire_git_cache_lock(db: &Path) -> PrayResult<GitCacheLock> {
     if let Some(parent) = lock_directory.parent() {
         fs::create_dir_all(parent)?;
     }
+    let mut waiting = false;
     for _ in 0..LOCK_ATTEMPTS {
         match fs::create_dir(&lock_directory) {
             Ok(()) => {
@@ -39,6 +41,10 @@ pub(crate) fn acquire_git_cache_lock(db: &Path) -> PrayResult<GitCacheLock> {
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                 if try_clear_stale_lock(&lock_directory) {
                     continue;
+                }
+                if !waiting {
+                    report(ResolutionProgress::WaitingForGitCache);
+                    waiting = true;
                 }
                 thread::sleep(Duration::from_millis(LOCK_RETRY_MILLIS));
             }

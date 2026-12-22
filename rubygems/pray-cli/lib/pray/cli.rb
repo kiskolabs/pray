@@ -3,6 +3,7 @@
 require "fileutils"
 
 require_relative "invocation"
+require_relative "resolution_session"
 require_relative "cache_clean"
 require_relative "cli/global_flags"
 require_relative "cli/parse"
@@ -37,10 +38,11 @@ module Pray
         next if maybe_print_help(remaining)
 
         command = parse_command(remaining)
-        if ephemeral
-          TrustHome.with_ephemeral_home { execute(command) }
+        operation = -> { ephemeral ? TrustHome.with_ephemeral_home { execute(command) } : execute(command) }
+        if %i[update plan install apply add remove unlock render outdated].include?(command.first)
+          ResolutionSession.run(json: remaining.include?("--json"), &operation)
         else
-          execute(command)
+          operation.call
         end
       ensure
         Invocation.context = previous_context

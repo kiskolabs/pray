@@ -7,7 +7,7 @@ export function requireValid(value) {
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 const label = (value) => typeof value === "string" && value.length > 0 && value.length <= 4096;
 
-export async function collect(input, options) {
+export async function collect(input, options, measure) {
   const paths = [],
     terms = [],
     sentences = [];
@@ -97,5 +97,6 @@ export async function collect(input, options) {
   requireValid(balance.every((n) => n === 0));
   const signals = review(sentences, paths, options.markers);
   const groups = sentences.filter((s) => s.hits.length > 1).map(({ words, hits }) => ({ words, hits }));
-  return { paths, terms, groups, ...signals };
+  const influence = measure?.({ report, paths, exports, sentences });
+  return { paths, terms, groups, ...signals, influence };
 }

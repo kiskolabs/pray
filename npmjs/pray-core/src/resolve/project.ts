@@ -50,6 +50,7 @@ import {
   resolvePackageRoot,
   vendoredPackageRoot,
 } from "./package-root.js";
+import { reportProgress } from "./session.js";
 
 import { sourceMap } from "./source-map.js";
 import type {
@@ -65,6 +66,7 @@ export async function resolveProject(
   options: ResolveOptions = defaultResolveOptions(),
   manifest: Manifest = parseManifest(readManifestText(manifestPath)),
 ): Promise<ResolvedProject> {
+  reportProgress("Resolving packages...");
   const projectRoot = canonicalProjectRoot(manifestPath);
   const lockfilePath = defaultLockfilePath(projectRoot);
   const lockfile = existsSync(lockfilePath)

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
-import { analyze } from "../../../npmjs/pray-core/dist/analysis/index.js";
-import { read, normalize } from "../../../npmjs/pray-core/dist/analysis/corpus.js";
-import { Budget, settings } from "../../../npmjs/pray-core/dist/analysis/options.js";
-import { Report, decode } from "../../../npmjs/pray-core/dist/analysis/report.js";
-import { parseLockfile } from "../../../npmjs/pray-core/dist/lockfile/index.js";
+import { analyze } from "../../../npmjs/pray-core/dist-test/analysis/index.js";
+import { read, normalize } from "../../../npmjs/pray-core/dist-test/analysis/corpus.js";
+import { Budget, settings } from "../../../npmjs/pray-core/dist-test/analysis/options.js";
+import { Report, decode } from "../../../npmjs/pray-core/dist-test/analysis/report.js";
+import { parseLockfile } from "../../../npmjs/pray-core/dist-test/lockfile/index.js";
 
 function collect(root, specs) {
   const paths = new Set(),

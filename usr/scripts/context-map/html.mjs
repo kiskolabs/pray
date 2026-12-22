@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { simulate } from "./simulate.mjs";
 import { view } from "./view.mjs";
+import { heatmap } from "./heatmap.mjs";
 
 export function html(data, sets, limit, trials) {
   const payload = JSON.stringify({ data, sets, limit, trials }).replaceAll("<", "\\u003c");
-  const script = `(${view.toString()})(${payload},${simulate.toString()});`;
+  const chart = data.influence ? `,${heatmap.toString()}` : "";
+  const script = `(${view.toString()})(${payload},${simulate.toString()}${chart});`;
   const digest = createHash("sha256").update(script).digest("base64");
   return `<!doctype html>
 <html lang="en"><meta charset="utf-8">
@@ -38,6 +40,19 @@ label{display:block;font-weight:600;min-width:0}select{display:block;margin-top:
 summary{cursor:pointer;padding:7px 10px;background:white;border-bottom:1px solid #dde7e6}
 .locations{white-space:pre-wrap;font:13px/1.6 monospace;max-height:220px;overflow:auto}
 #trials select{margin-bottom:12px}
+#influence tbody th{white-space:pre-wrap;font-weight:500}
+#influence thead th{overflow-wrap:normal}
+.decrease1{background:#ffefd6}.decrease2{background:#ffce86}.decrease3{background:#934800;color:white}.decrease4{background:#623000;color:white}
+.attention1{background:#e8eaff}.attention2{background:#c2c9fc}
+.attention3{background:#50519f;color:white}.attention4{background:#313271;color:white}
+@media(max-width:640px){
+ #influence table,#influence tbody{display:block}
+ #influence thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #influence tr{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px}
+ #influence tbody th{grid-column:1/-1;max-width:none;font-weight:600}
+ #influence td{text-align:left}
+ #influence td:before{display:block;content:attr(data-label);font-size:12px}
+}
 </style>
 <main><header><small>Pray / Local analysis</small><h1>Context map</h1>
 <p>Explore word frequency, repeated instructions and potential conflicts. Frequency alone cannot predict model behavior. Keep this file private.</p>

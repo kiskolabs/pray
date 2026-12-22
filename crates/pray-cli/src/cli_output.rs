@@ -2,7 +2,9 @@
 mod report;
 pub(crate) use report::{after_commit, data_line, status_line};
 
+use pray_core::resolve::ResolutionProgress;
 use std::env;
+use std::io::{self, IsTerminal, Write};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 static VERBOSE_LEVEL: AtomicU32 = AtomicU32::new(0);
@@ -80,6 +82,23 @@ pub(crate) fn verbose() -> bool {
             .ok()
             .and_then(|value| value.parse::<u32>().ok())
             .is_some_and(|level| level > 0)
+}
+
+pub(crate) fn resolution_progress(event: ResolutionProgress) {
+    progress(match event {
+        ResolutionProgress::Resolving => "Resolving packages...",
+        ResolutionProgress::CloningGitCatalog => "Cloning Git catalog...",
+        ResolutionProgress::FetchingGitCatalog => "Fetching Git catalog...",
+        ResolutionProgress::FetchingGitUpstream => "Fetching Git upstream...",
+        ResolutionProgress::WaitingForGitCache => "Waiting for the Git cache lock...",
+        _ => return,
+    });
+}
+
+pub(crate) fn progress(message: &str) {
+    if !quiet() && (verbose() || io::stderr().is_terminal()) {
+        let _ = writeln!(io::stderr().lock(), "{message}");
+    }
 }
 
 pub(crate) fn println_stdout(message: impl AsRef<str>) {

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Show package resolution, Git transfers and cache waits in the Rust, Ruby and TypeScript CLIs. Use `-v` to see progress outside a terminal. Keep update results until writes succeed.
+- Refresh each Git catalog and upstream branch once per update, including previews. Reuse the selected commit when constraints change.
+- In Rust, check the configured catalog subdirectory before saving an update.
+- In Ruby, make `outdated --remote` check Git catalogs for newer packages and show versions blocked by constraints.
+
 ## 1.31.0 (2026-12-20)
 
 - In Ruby and Node, keep the previous archive if the resolved specification or package contents change before packing. Reject linked package files.

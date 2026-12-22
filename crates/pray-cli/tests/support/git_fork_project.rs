@@ -102,6 +102,10 @@ impl Project {
     }
 
     pub fn run(&self, arguments: &[&str]) -> Output {
+        self.command(arguments).output().unwrap()
+    }
+
+    pub fn command(&self, arguments: &[&str]) -> Command {
         let origin_url = format!("file://{}", self.origin.path.display());
         let mut command = Command::new(env!("CARGO_BIN_EXE_pray"));
         git_environment(&mut command);
@@ -121,9 +125,8 @@ impl Project {
             .env("GIT_CONFIG_KEY_2", "protocol.file.allow")
             .env("GIT_CONFIG_VALUE_2", "always")
             .args(["--no-input"])
-            .args(arguments)
-            .output()
-            .unwrap()
+            .args(arguments);
+        command
     }
 
     pub fn success(&self, arguments: &[&str]) -> String {

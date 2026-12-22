@@ -125,6 +125,9 @@ fn write_update(
         lock,
         latest: _,
     } = request;
+    if !json {
+        crate::cli_output::progress("Preparing update...");
+    }
     let previous_lockfile = lock
         .as_deref()
         .map(pray_core::lockfile::parse_lockfile)
@@ -197,6 +200,9 @@ fn write_update(
         }
         writeln!(std::io::stdout(), "plan: {id}")?;
         return Ok(());
+    }
+    if !json {
+        crate::cli_output::progress("Applying update...");
     }
     pray_core::resolve::apply_git_fork_changes(&project)?;
     write_rendered_targets_with_previous_lockfile(&project, &rendered, previous_lockfile.as_ref())?;

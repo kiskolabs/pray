@@ -117,6 +117,25 @@ RSpec.describe "pinned git revision fetch" do
     expect(seeded_revision).to eq(revision)
   end
 
+  it "keeps the selected commit when another invocation moves the shared cache" do
+    fixture = pinned_shallow_cache
+    selected = run_git(fixture[:origin], "rev-parse", "HEAD").strip
+    resolve = lambda do |pin = nil|
+      Pray::GitCache.ensure_git_repository(
+        workspace, fixture[:clone_url], refresh: pin.nil?, pinned_revision: pin, sparse_subdir: nil
+      ).last
+    end
+
+    Pray::ResolutionSession.run(json: true) do
+      expect(resolve.call).to eq(selected)
+      run_git(fixture[:origin], "update-ref", "HEAD", fixture[:pinned])
+      Pray::ResolutionSession.run(json: true) { expect(resolve.call).to eq(fixture[:pinned]) }
+      expect(resolve.call(fixture[:pinned])).to eq(fixture[:pinned])
+      expect(resolve.call).to eq(selected)
+    end
+    expect(resolve.call).to eq(fixture[:pinned])
+  end
+
   def pinned_shallow_cache
     GitCatalogFixture.pinned_shallow_cache(workspace)
   end

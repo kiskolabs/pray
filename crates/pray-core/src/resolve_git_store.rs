@@ -7,6 +7,7 @@ use crate::resolve_git::{
 use crate::resolve_git_clone::clone_bare_git_db;
 use crate::resolve_git_command::run_git_success;
 use crate::resolve_git_lock::acquire_git_cache_lock;
+use crate::resolve_session::{report, ResolutionProgress};
 use crate::{PrayError, PrayResult};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -25,9 +26,9 @@ pub(crate) fn ensure_global_git_db(
         if offline {
             return Err(offline_git_source_uncached(clone_url));
         }
+        report(ResolutionProgress::CloningGitCatalog);
         install_bare_clone(working_directory, clone_url, &db)?;
-    }
-    if refresh && !offline {
+    } else if refresh && !offline {
         fetch_origin_tip(&db, clone_url)?;
     }
     let revision = if let Some(revision) = pinned_revision {
@@ -96,6 +97,7 @@ fn ensure_revision_in_db(
             db
         )));
     }
+    report(ResolutionProgress::FetchingGitCatalog);
     ensure_git_remote_origin(db, clone_url)?;
     if db.join("shallow").is_file() {
         fetch_unshallow(db)?;
@@ -114,6 +116,7 @@ fn ensure_revision_in_db(
 }
 
 fn fetch_origin_tip(db: &Path, clone_url: &str) -> PrayResult<()> {
+    report(ResolutionProgress::FetchingGitCatalog);
     ensure_git_remote_origin(db, clone_url)?;
     if run_git_success(
         db,

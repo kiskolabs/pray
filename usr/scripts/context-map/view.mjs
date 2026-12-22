@@ -1,4 +1,4 @@
-export function view({ data, sets, limit, trials }, simulate) {
+export function view({ data, sets, limit, trials }, simulate, heatmap) {
   function node(parent, tag, text) {
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
@@ -17,6 +17,7 @@ export function view({ data, sets, limit, trials }, simulate) {
     return menu;
   }
   function table(parent, columns) {
+    const mobileLabels = parent.closest("#influence");
     const box = node(parent, "div");
     box.className = "scroll";
     box.tabIndex = 0;
@@ -30,9 +31,10 @@ export function view({ data, sets, limit, trials }, simulate) {
       cell.scope = "row";
       if (action) button(cell, name, action);
       else cell.textContent = name;
-      for (const [value, intensity] of values) {
+      for (const [value, intensity, scale = "level"] of values) {
         const td = node(row, "td", value);
-        if (intensity > 0) td.className = `level${Math.ceil(4 * intensity)}`;
+        if (mobileLabels) td.dataset.label = columns[td.cellIndex];
+        if (intensity > 0) td.className = `${scale}${Math.ceil(4 * intensity)}`;
       }
     };
   }
@@ -65,6 +67,7 @@ export function view({ data, sets, limit, trials }, simulate) {
     }
     next();
   }
+  if (data.influence) heatmap(data.influence, main, { node, select, table, location });
   const run = (set) => simulate(data, set, limit, base);
   const baseline = run(base);
   const summaries = sets.map((set) => {

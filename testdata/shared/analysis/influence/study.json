@@ -1,0 +1,82 @@
+{
+  "model": "Qwen2-ddffab9cbc7bf6dd",
+  "schema": "pray.influence/1",
+  "report": "source",
+  "order": "BA",
+  "rules": [
+    {
+      "path": "rules.txt",
+      "export": "rules",
+      "line": 1,
+      "column": 1,
+      "tokens": 8,
+      "sha256": "a207f95b24169916c35bc25d10bff4aaa0cbf6236d89a7aaaaa58159725521d8"
+    },
+    {
+      "path": "rules.txt",
+      "export": "rules",
+      "line": 2,
+      "column": 1,
+      "tokens": 8,
+      "sha256": "8f8c984ae76382c80d10cb6fd866c2cf5c05c65885d9f2c744790d01766a5b83"
+    },
+    {
+      "path": "rules.txt",
+      "export": "rules",
+      "line": 3,
+      "column": 1,
+      "tokens": 8,
+      "sha256": "f23e556595a9d8f94850edaf139b83f0f744ec8d06057785226aa7a4bd3698c7"
+    }
+  ],
+  "tasks": [
+    {
+      "task": "patch",
+      "expected": "B",
+      "input": 61,
+      "before": 0.036220062524080276,
+      "after": [
+        0.9863631129264832,
+        0.10669060051441193,
+        0.01518904697149992
+      ],
+      "attention": [
+        0.05475784931331873,
+        0.03996133268810809,
+        0.03363457811065018
+      ]
+    },
+    {
+      "task": "feature",
+      "expected": "A",
+      "input": 61,
+      "before": 0.9918121099472046,
+      "after": [
+        0.9890130758285522,
+        0.04535258188843727,
+        0.9732407331466675
+      ],
+      "attention": [
+        0.038927653105929494,
+        0.05421375937294215,
+        0.0401208313414827
+      ]
+    },
+    {
+      "task": "release",
+      "expected": "B",
+      "input": 61,
+      "before": 0.03904829919338226,
+      "after": [
+        0.09268779307603836,
+        0.21733751893043518,
+        0.9759464263916016
+      ],
+      "attention": [
+        0.04077540407888591,
+        0.044061848195269704,
+        0.05437570612411946
+      ]
+    }
+  ]
+}

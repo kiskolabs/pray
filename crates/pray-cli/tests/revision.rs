@@ -39,6 +39,16 @@ fn git(directory: &Path, arguments: &[&str]) -> Output {
     run_command("git", directory, arguments, &[])
 }
 
+fn configure_git_fixture(repository: &Path) {
+    for (name, value) in [
+        ("user.name", "Pray Test"),
+        ("user.email", "pray@pray-fixture.7c3e9a1b"),
+        ("commit.gpgsign", "false"),
+    ] {
+        assert_success(&git(repository, &["config", name, value]), name);
+    }
+}
+
 fn hg(directory: &Path, arguments: &[&str], environment: &[(&str, &str)]) -> Output {
     run_command("hg", directory, arguments, environment)
 }
@@ -77,17 +87,7 @@ fn publish_records_git_revision_and_pushes_to_remote() {
         "git init --bare",
     );
     assert_success(&git(&repository, &["init", "-b", "main"]), "git init");
-    assert_success(
-        &git(&repository, &["config", "user.name", "Pray Test"]),
-        "git user.name",
-    );
-    assert_success(
-        &git(
-            &repository,
-            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
-        ),
-        "git user.email",
-    );
+    configure_git_fixture(&repository);
     assert_success(
         &git(
             &repository,
@@ -163,17 +163,7 @@ fn publish_rejects_git_push_when_remote_has_advanced() {
         "git init --bare",
     );
     assert_success(&git(&repository, &["init", "-b", "main"]), "git init");
-    assert_success(
-        &git(&repository, &["config", "user.name", "Pray Test"]),
-        "git user.name",
-    );
-    assert_success(
-        &git(
-            &repository,
-            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
-        ),
-        "git user.email",
-    );
+    configure_git_fixture(&repository);
     assert_success(
         &git(
             &repository,
@@ -229,17 +219,7 @@ fn publish_rejects_git_push_when_remote_has_advanced() {
         ),
         "git clone",
     );
-    assert_success(
-        &git(&competing_clone, &["config", "user.name", "Pray Test"]),
-        "competing user.name",
-    );
-    assert_success(
-        &git(
-            &competing_clone,
-            &["config", "user.email", "pray@pray-fixture.7c3e9a1b"],
-        ),
-        "competing user.email",
-    );
+    configure_git_fixture(&competing_clone);
     fs::write(
         competing_clone.join("remote-note.txt"),
         "remote moved ahead\n",

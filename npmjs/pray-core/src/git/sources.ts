@@ -23,6 +23,7 @@ export interface GitSourceCheckout {
 }
 
 export class GitSourceSet {
+  private readonly failures = new Map<string, unknown>();
   private readonly checkouts = new Map<string, GitSourceCheckout>();
   private readonly sourcesByName: Map<string, ManifestSource>;
 
@@ -49,18 +50,26 @@ export class GitSourceSet {
     if (!source) {
       return undefined;
     }
-    const checkout = prepareOneGitSource(
-      this.projectRoot,
-      source,
-      this.lockfile,
-      typeof this.refresh === "boolean" ? this.refresh : this.refresh.has(name),
-      this.offline,
-    );
-    if (!checkout) {
-      return undefined;
+    if (this.failures.has(name)) throw this.failures.get(name);
+    try {
+      const checkout = prepareOneGitSource(
+        this.projectRoot,
+        source,
+        this.lockfile,
+        typeof this.refresh === "boolean"
+          ? this.refresh
+          : this.refresh.has(name),
+        this.offline,
+      );
+      if (!checkout) {
+        return undefined;
+      }
+      this.checkouts.set(name, checkout);
+      return checkout;
+    } catch (error) {
+      this.failures.set(name, error);
+      throw error;
     }
-    this.checkouts.set(name, checkout);
-    return checkout;
   }
 
   entries(): IterableIterator<[string, GitSourceCheckout]> {

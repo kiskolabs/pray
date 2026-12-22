@@ -14,28 +14,26 @@ import {
   writeRenderedTargets,
 } from "pray-core/render/project.js";
 import {
-  defaultResolveOptions,
-  type ResolveOptions,
-} from "pray-core/resolve/context.js";
-import {
   applyGitForkChanges,
   remoteGitForkLines,
 } from "pray-core/resolve/git-fork-project.js";
+import { reportProgress } from "pray-core/resolve/session.js";
 import type { ResolvedProject } from "pray-core/resolve/types.js";
 import { updateDiff } from "pray-core/resolve/update-diff.js";
 import {
   projectPlan,
   verifyUpdateInputs,
 } from "pray-core/resolve/update-plan.js";
-import { formatForkPaths } from "pray-core/resolve/upstream-merge.js";
 import { replaceProjectFile } from "pray-core/transaction/hooks.js";
 import { canonicalPlan, canonicalPlanId } from "pray-core/update-preview.js";
+import { lockfilePath, resolveCurrentProject } from "../invocation.js";
 import {
-  lockfilePath,
-  manifestPath,
-  resolveCurrentProject,
-} from "../invocation.js";
+  lockBytes,
+  type UpdateInputs,
+  updateResolveOptions,
+} from "./update-inputs.js";
 import {
+  printLineMerges,
   printUpdateDestinations,
   updateDestinations,
 } from "./update-outputs.js";
@@ -107,43 +105,6 @@ function remoteSummary(
   printlnStdout("All packages up to date");
 }
 
-export function updateResolveOptions(
-  packageName: string | undefined,
-): ResolveOptions {
-  return {
-    ...defaultResolveOptions(),
-    refreshSourceRevisions: true,
-    refreshGitUpstreams: true,
-    ignoreLockedVersions: packageName === undefined,
-    unlockedPackages: packageName ? new Set([packageName]) : new Set<string>(),
-  };
-}
-
-export interface UpdateFlags {
-  packageName?: string;
-  major: boolean;
-  latest: boolean;
-  dryRun: boolean;
-  json: boolean;
-  diff: boolean;
-  expect?: string;
-}
-
-export type UpdateInputs = UpdateFlags & {
-  before: string;
-  lock: Buffer | undefined;
-};
-function lockBytes() {
-  return existsSync(lockfilePath()) ? readFileSync(lockfilePath()) : undefined;
-}
-export function updateInputs(flags: UpdateFlags): UpdateInputs {
-  return {
-    ...flags,
-    before: readFileSync(manifestPath(), "utf8"),
-    lock: lockBytes(),
-  };
-}
-
 export async function updateWithManifestConstraints(
   inputs: UpdateInputs,
 ): Promise<void> {
@@ -151,11 +112,6 @@ export async function updateWithManifestConstraints(
   options.upstreamConstraints = new Map();
   const project = await resolveCurrentProject(options);
   await writeUpdate(project, inputs, [], inputs.before, []);
-}
-
-function printLineMerges(name: string, paths: readonly string[]): void {
-  if (paths.length > 0)
-    printlnStdout(`${name} line-merged: ${formatForkPaths(paths, "paths")}`);
 }
 
 export async function writeUpdate(
@@ -176,6 +132,7 @@ export async function writeUpdate(
   const previous = existsSync(lockfilePath())
     ? readLockfile(lockfilePath())
     : undefined;
+  reportProgress("Preparing update...");
   const rendered = renderProject(project);
   const laidOut = layoutRenderedTargets(project, rendered, previous);
   const updatedLockfile = buildLockfile({
@@ -227,6 +184,7 @@ export async function writeUpdate(
   }
   verifyUpdateInputs(project, "before");
   if (dryRun) {
+    for (const print of inputs.reports) print();
     if (json) {
       console.log(
         JSON.stringify({
@@ -245,6 +203,7 @@ export async function writeUpdate(
     process.stdout.write(`plan: ${id}\n`);
     return;
   }
+  reportProgress("Applying update...");
   applyGitForkChanges(project);
   writeRenderedTargets(project, rendered, previous);
   if (manifestUpdate !== before)
@@ -270,29 +229,34 @@ export async function writeUpdate(
     );
   }
 
-  if (json) {
-    printUpdateJsonReport(
-      manifestConstraintUpdates,
+  inputs.reports.push(() => {
+    if (json) {
+      printUpdateJsonReport(
+        manifestConstraintUpdates,
+        previous,
+        merged,
+        packageName,
+        project,
+        upstreamConstraintUpdates,
+      );
+      return;
+    }
+    printUpdateDestinations(destinations);
+    const updateReported = printUpdateSummary(
       previous,
       merged,
       packageName,
       project,
-      upstreamConstraintUpdates,
+      "Update summary",
     );
-    return;
-  }
-  printUpdateDestinations(destinations);
-  const updateReported = printUpdateSummary(
-    previous,
-    merged,
-    packageName,
-    project,
-    "Update summary",
-  );
-  printConstraintBlockedPackages(project, "Update summary", !updateReported);
-  for (const entry of project.packages) {
-    if (entry.gitForkChanges) {
-      printLineMerges(entry.declaration.name, entry.gitForkChanges.lineMerged);
+    printConstraintBlockedPackages(project, "Update summary", !updateReported);
+    for (const entry of project.packages) {
+      if (entry.gitForkChanges) {
+        printLineMerges(
+          entry.declaration.name,
+          entry.gitForkChanges.lineMerged,
+        );
+      }
     }
-  }
+  });
 }

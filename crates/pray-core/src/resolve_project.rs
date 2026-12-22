@@ -16,6 +16,7 @@ pub fn resolve_manifest_in_context(
     manifest: Manifest,
     options: &ResolveOptions,
 ) -> PrayResult<ResolvedProject> {
+    let _session = crate::resolve_session::begin_resolution();
     let user_config = crate::config::load_user_config()?;
     let lockfile_path = project_root.join("Prayfile.lock");
     let lockfile_hints = match crate::lockfile::read_lockfile(&lockfile_path) {

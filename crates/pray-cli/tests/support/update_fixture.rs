@@ -124,17 +124,25 @@ end
     }
 
     fn run_at(&self, directory: &Path, arguments: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_pray"))
-            .args(arguments)
+        self.command(arguments)
             .current_dir(directory)
+            .output()
+            .unwrap()
+    }
+
+    pub fn command(&self, arguments: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_pray"));
+        command
+            .args(arguments)
+            .current_dir(&self.consumer)
             .env_remove("PRAY_PATH")
             .env_remove("PRAY_FILE_PATH")
             .env_remove("PRAY_ENV")
             .env("PRAY_HOME", self.root.join("home"))
             .env("PRAY_CACHE", self.root.join("cache"))
-            .env("PRAY_TRUST_ASSUME_YES", "1")
-            .output()
-            .unwrap()
+            .env("PRAY_NO_VERSION_CHECK", "1")
+            .env("PRAY_TRUST_ASSUME_YES", "1");
+        command
     }
 
     fn git(&self, arguments: &[&str]) {

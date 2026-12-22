@@ -97,6 +97,7 @@ mod resolve_git_sources;
 mod resolve_git_store;
 mod resolve_host_sources;
 mod resolve_queue;
+mod resolve_session;
 mod resolve_tarball;
 pub mod resource_limits;
 mod source_path;

@@ -18,11 +18,8 @@ import {
   manifestPath,
   resolveCurrentProject,
 } from "../invocation.js";
-import {
-  type UpdateInputs,
-  updateResolveOptions,
-  writeUpdate,
-} from "./update-core.js";
+import { writeUpdate } from "./update-core.js";
+import { type UpdateInputs, updateResolveOptions } from "./update-inputs.js";
 
 export async function updateLatestCommand(inputs: UpdateInputs): Promise<void> {
   const { packageName, json, before: originalText } = inputs;
@@ -92,27 +89,29 @@ export async function updateLatestCommand(inputs: UpdateInputs): Promise<void> {
     latest_version: plan.latestVersion,
   }));
 
-  if (!json) {
-    if (manifestUpdates.length === 0 && upstreamPlans.length === 0) {
-      printlnStdout("All package constraints already allow latest versions");
-    } else {
-      for (const update of manifestUpdates) {
-        printlnStdout(
-          `Prayfile: ${update.name} constraint ${update.from_constraint} -> ${update.to_constraint} (registry latest ${update.registry_latest_version})`,
-        );
+  if (!json)
+    inputs.reports.push(() => {
+      if (manifestUpdates.length === 0 && upstreamPlans.length === 0) {
+        printlnStdout("All package constraints already allow latest versions");
+      } else {
+        for (const update of manifestUpdates) {
+          printlnStdout(
+            `Prayfile: ${update.name} constraint ${update.from_constraint} -> ${update.to_constraint} (registry latest ${update.registry_latest_version})`,
+          );
+        }
+        printLatestUpstreamConstraints(upstreamPlans);
       }
-      printLatestUpstreamConstraints(upstreamPlans);
-    }
-  }
+    });
 
   options.upstreamConstraints = new Map(
     upstreamPlans.map((plan) => [plan.packageName, plan.newConstraint]),
   );
-  const candidate = await resolveProject(
-    path,
-    options,
-    parseManifest(manifestText),
-  );
+  const needsResolution =
+    manifestUpdates.length > 0 ||
+    project.packages.some((entry) => entry.upstream || entry.gitUpstream);
+  const candidate = needsResolution
+    ? await resolveProject(path, options, parseManifest(manifestText))
+    : project;
   await writeUpdate(
     candidate,
     inputs,

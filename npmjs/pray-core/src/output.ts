@@ -1,10 +1,7 @@
-let verboseLevel = 0;
-
 export function configureOutput(quiet: boolean, verbose: number): void {
   if (quiet) {
     process.env.PRAY_QUIET = "1";
   }
-  verboseLevel = verbose;
   if (verbose > 0) {
     process.env.PRAY_VERBOSE = String(verbose);
   }
@@ -16,9 +13,6 @@ export function quiet(): boolean {
 }
 
 export function verbose(): boolean {
-  if (verboseLevel > 0) {
-    return true;
-  }
   const level = Number.parseInt(process.env.PRAY_VERBOSE ?? "0", 10);
   return Number.isFinite(level) && level > 0;
 }

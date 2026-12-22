@@ -11,6 +11,7 @@ import {
 } from "pray-core/render/destination-io.js";
 import type { RenderedTarget } from "pray-core/render/types.js";
 import type { ResolvedProject } from "pray-core/resolve/types.js";
+import { formatForkPaths } from "pray-core/resolve/upstream-merge.js";
 
 export function updateDestinations(
   project: ResolvedProject,
@@ -46,4 +47,9 @@ export function printUpdateDestinations(changes: ReadonlyMap<string, string>) {
   const paths = [...changes.keys()].sort();
   for (const path of paths) printlnStdout(`${path}: ${changes.get(path)}`);
   printlnStdout(`rendered files affected: ${paths.join(", ") || "none"}`);
+}
+
+export function printLineMerges(name: string, paths: readonly string[]): void {
+  if (paths.length > 0)
+    printlnStdout(`${name} line-merged: ${formatForkPaths(paths, "paths")}`);
 }

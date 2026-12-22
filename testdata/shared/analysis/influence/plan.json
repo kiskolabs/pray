@@ -1,0 +1,23 @@
+{
+  "report": "source",
+  "order": "BA",
+  "rules": [
+    {
+      "path": "rules.txt", "export": "rules", "line": 1, "column": 1,
+      "text": "For a patch, use code B.", "replacement": "For a patch, use code A."
+    },
+    {
+      "path": "rules.txt", "export": "rules", "line": 2, "column": 1,
+      "text": "For a feature, use code A.", "replacement": "For a feature, use code B."
+    },
+    {
+      "path": "rules.txt", "export": "rules", "line": 3, "column": 1,
+      "text": "For a release, use code B.", "replacement": "For a release, use code A."
+    }
+  ],
+  "tasks": [
+    {"task": "patch", "question": "Which code should I use for a patch?", "expected": "B"},
+    {"task": "feature", "question": "Which code should I use for a feature?", "expected": "A"},
+    {"task": "release", "question": "Which code should I use for a release?", "expected": "B"}
+  ]
+}

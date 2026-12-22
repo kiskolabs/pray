@@ -234,3 +234,20 @@ function parseListing(
   }
   return entries;
 }
+
+export function remoteObject(
+  directory: string,
+  url: string,
+  revision: string,
+): string {
+  const output = forkGit(
+    dirname(directory),
+    ["ls-remote", "--refs", "--", url, revision],
+    { protocol: networkGitProtocols() },
+  );
+  for (const line of output.toString().trim().split("\n")) {
+    const [object, ref] = line.split("\t");
+    if (object && ref === revision) return object;
+  }
+  throw PrayError.resolution(`Git upstream ref ${revision} was not found`);
+}

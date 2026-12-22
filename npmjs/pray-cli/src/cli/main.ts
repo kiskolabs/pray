@@ -15,11 +15,16 @@
 
 import { rmSync } from "node:fs";
 import { PrayError } from "pray-core/errors.js";
-import { configureOutput } from "pray-core/output.js";
+import {
+  configureOutput,
+  quiet as isQuiet,
+  verbose as isVerbose,
+} from "pray-core/output.js";
 import {
   activeInvocationContext,
   setActiveInvocationContext,
 } from "pray-core/project-context/runtime.js";
+import { withResolutionSession } from "pray-core/resolve/session.js";
 import { checkProject, runTransaction } from "pray-core/transaction/index.js";
 import { prepareEphemeralHome } from "pray-core/trust/home.js";
 import { dispatchCommand } from "./dispatch.js";
@@ -69,6 +74,8 @@ async function runWithInvocation(argumentsList: string[]): Promise<number> {
       previousEnvironment.set(name, process.env[name]);
       process.env[name] = value;
     }
+    for (const key of ["PRAY_QUIET", "PRAY_VERBOSE"])
+      previousEnvironment.set(key, process.env[key]);
     configureOutput(quiet, verbose);
 
     const helpResult = maybePrintHelp(filteredArguments);
@@ -98,7 +105,28 @@ async function runWithInvocation(argumentsList: string[]): Promise<number> {
       previousEnvironment.set("PRAY_HOME", process.env.PRAY_HOME);
       process.env.PRAY_HOME = ephemeralHome;
     }
-    const execute = async (): Promise<number> => dispatchCommand(command, rest);
+    const dispatch = () => dispatchCommand(command, rest);
+    const visible =
+      !rest.includes("--json") &&
+      !isQuiet() &&
+      (isVerbose() || process.stderr.isTTY);
+    const progress = visible
+      ? (message: string) => process.stderr.write(`${message}\n`)
+      : undefined;
+    const execute = () =>
+      [
+        "update",
+        "plan",
+        "install",
+        "apply",
+        "add",
+        "remove",
+        "unlock",
+        "render",
+        "outdated",
+      ].includes(command ?? "")
+        ? withResolutionSession(progress, dispatch)
+        : dispatch();
     if (
       command === "verify" ||
       command === "drift" ||

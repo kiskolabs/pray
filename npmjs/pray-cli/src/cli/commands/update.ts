@@ -1,14 +1,11 @@
 import { PrayError } from "pray-core/errors.js";
 import { checkProject, runTransaction } from "pray-core/transaction/index.js";
 import { projectRoot } from "../invocation.js";
-import {
-  type UpdateFlags,
-  updateInputs,
-  updateWithManifestConstraints,
-} from "./update-core.js";
+import { updateWithManifestConstraints } from "./update-core.js";
+import { type UpdateFlags, updateInputs } from "./update-inputs.js";
 import { updateLatestCommand } from "./update-latest.js";
 
-export type { UpdateFlags } from "./update-core.js";
+export type { UpdateFlags } from "./update-inputs.js";
 export function parseUpdateArguments(argumentsList: string[]): UpdateFlags {
   let packageName: string | undefined;
   let major = false;
@@ -109,11 +106,16 @@ async function executeUpdate(flags: UpdateFlags) {
     throw PrayError.usage("--json is not supported with --diff");
   const execute = async () => {
     const inputs = updateInputs(flags);
-    if (flags.major || flags.latest) return updateLatestCommand(inputs);
-    await updateWithManifestConstraints(inputs);
+    if (flags.major || flags.latest) await updateLatestCommand(inputs);
+    else await updateWithManifestConstraints(inputs);
+    return inputs.reports;
   };
-  if (flags.dryRun) return checkProject(projectRoot(), execute);
-  return runTransaction(projectRoot(), execute);
+  if (flags.dryRun) {
+    await checkProject(projectRoot(), execute);
+    return;
+  }
+  const reports = await runTransaction(projectRoot(), execute);
+  for (const print of reports) print();
 }
 
 export { previewRemoteUpdates } from "./update-core.js";

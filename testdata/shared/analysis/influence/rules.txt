@@ -1,0 +1,3 @@
+For a patch, use code B.
+For a feature, use code A.
+For a release, use code B.

@@ -14,6 +14,7 @@ pub use crate::resolve_git_refresh::{
     resolution_may_benefit_from_git_source_refresh,
 };
 pub use crate::resolve_git_sources::refresh_git_sources;
+pub use crate::resolve_session::{with_resolution_session, ResolutionProgress};
 use crate::{PrayError, PrayResult};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

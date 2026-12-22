@@ -48,6 +48,7 @@ module Pray
     end
 
     def resolve_project_in_context(manifest_path, project_root, options = ResolveOptions.new)
+      ResolutionSession.progress("Resolving packages...")
       user_config = Config.load_user_config
       lockfile_path = File.join(project_root, "Prayfile.lock")
       lockfile_hints = File.exist?(lockfile_path) ? Pray.read_lockfile(lockfile_path) : nil

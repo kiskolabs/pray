@@ -103,6 +103,21 @@ pub(super) fn update_latest_command(mut request: Update) -> PrayResult<()> {
         }
     }
 
+    // Only forks need a merge plan when the manifest already admits every update.
+    if manifest_updates.is_empty()
+        && !project
+            .packages
+            .iter()
+            .any(|package| package.upstream.is_some() || package.git_upstream.is_some())
+    {
+        return write_update(
+            project,
+            request,
+            manifest_constraint_updates,
+            upstream_constraint_updates,
+        );
+    }
+
     options.environment = project.environment.clone();
     options.plan_path_upstreams = true;
     options.upstream_constraints = upstream_plans

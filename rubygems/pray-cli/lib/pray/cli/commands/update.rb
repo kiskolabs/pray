@@ -43,9 +43,13 @@ module Pray
     def update_command(arguments)
       flags = update_arguments(arguments)
       root = Invocation.invocation_context.project_root
-      return Transaction.check(root) { execute_update(flags) } if flags["--dry-run"]
-
-      Transaction.run(root) { execute_update(flags) }
+      reports = [] unless flags["--json"]
+      if flags["--dry-run"]
+        Transaction.check(root) { execute_update(flags, reports) }
+      else
+        Transaction.run(root) { execute_update(flags, reports) }
+        reports.each(&:call)
+      end
     rescue Error, SystemCallError => error
       raise unless arguments.include?("--json") && arguments.include?("--dry-run")
 
@@ -56,7 +60,7 @@ module Pray
       raise failure
     end
 
-    def execute_update(flags)
+    def execute_update(flags, reports)
       package = flags[:package]
       before = Pray.read_manifest_text(manifest_path)
       lock = TransactionJournal.snapshot(lockfile_path)
@@ -67,8 +71,13 @@ module Pray
         offline: !!flags["--offline"], refresh: true, refresh_source_revisions: true, refresh_git_upstreams: true,
         ignore_locked_versions: package.nil?, unlocked_packages: package ? Set[package] : Set.new
       )
-      options.update_manifest = flags["--latest"] ? latest_manifest(package, options, before, json: flags["--json"]) : before
-      project = resolve_current_project(options)
+      options.update_manifest = before
+      project = if flags["--latest"]
+        latest_project(package, options, before, reports)
+      else
+        resolve_current_project(options)
+      end
+      ResolutionSession.progress("Preparing update...")
       rendered = Render.render_project(project)
       updated = build_lockfile(project, rendered)
       previous = project.previous_lockfile
@@ -86,12 +95,21 @@ module Pray
       end
       verify_update_files(before, lock)
       UpdatePreview.verify_local(project)
-      return print_update_preview(flags, project, preview, canonical, id) if flags["--dry-run"]
+      if flags["--dry-run"]
+        reports&.each(&:call)
+        return print_update_preview(flags, project, preview, canonical, id)
+      end
 
+      lines = apply_update(project, rendered, previous, updated, before, options.update_manifest, lock)
+      reports << -> { print_installed_update(preview, lines) }
+    end
+
+    def apply_update(project, rendered, previous, updated, before, manifest, lock)
+      ResolutionSession.progress("Applying update...")
       lines = {}
       GitFork.apply(project, line_merges: lines)
       Render.write_rendered_targets(project, rendered, previous)
-      Transaction.replace(manifest_path, before.b, options.update_manifest.b)
+      Transaction.replace(manifest_path, before.b, manifest.b)
       serialized = if previous && Pray.lockfiles_equivalent?(updated, previous)
         lock
       else
@@ -101,7 +119,11 @@ module Pray
         raise Error.render("update requires a project write transaction")
       end
       UpdatePreview.verify_local(project, applied: true)
-      verify_update_files(options.update_manifest, serialized)
+      verify_update_files(manifest, serialized)
+      lines
+    end
+
+    def print_installed_update(preview, lines)
       print_update_destinations(preview, :install)
       lines.each do |name, paths|
         Terminal.println_stdout("#{name} line-merged: #{Upstream.format_fork_paths(paths, "paths")}")

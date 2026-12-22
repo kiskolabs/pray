@@ -31,6 +31,7 @@ module Pray
       rescue Error
         raise if offline
 
+        ResolutionSession.progress("Fetching Git upstream...")
         initialize_cache(lock.commit)
         Objects.fetch(directory, @spec.url, lock.commit, refetch: true)
         read(directory, lock.commit)
@@ -54,9 +55,15 @@ module Pray
       end
       raise Error.resolution("the selected Git upstream is unavailable offline") if offline
 
-      initialize_cache(@spec.fixed? ? revision : remote_object(revision)) unless ready?
-      Objects.fetch(directory, @spec.url, revision)
-      commit = Objects.git(directory, "rev-parse", "--verify", "FETCH_HEAD^{commit}").strip
+      session = ResolutionSession.current
+      key = [@spec.url, revision]
+      commit = session&.revisions&.dig(key)
+      unless commit
+        session&.progress("Fetching Git upstream...")
+        initialize_cache(@spec.fixed? ? revision : remote_object(revision)) unless ready?
+        Objects.fetch(directory, @spec.url, revision)
+        commit = Objects.git(directory, "rev-parse", "--verify", "FETCH_HEAD^{commit}").strip
+      end
       raise Error.integrity("Git revision is not the selected commit") if @spec.fixed? && revision != commit
 
       snapshot = begin
@@ -68,6 +75,7 @@ module Pray
         read(directory, commit)
       end
       trust(directory, commit)
+      session.revisions[key] = commit if session
       snapshot
     end
 

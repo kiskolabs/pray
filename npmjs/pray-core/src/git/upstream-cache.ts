@@ -14,6 +14,7 @@ import {
   validateGitCommit,
 } from "../package-spec/git-upstream.js";
 import { treeHashFromFileBytes } from "../package-spec/tree-hash.js";
+import { reportProgress, resolutionSession } from "../resolve/session.js";
 import { effectiveRule, normalizeKey } from "../trust/policy-helpers.js";
 import { loadTrustPolicy } from "../trust/store.js";
 import type { TrustRule } from "../trust/types.js";
@@ -27,8 +28,8 @@ import {
   fetchForkObjects,
   forkGit,
   initForkCache,
-  networkGitProtocols,
   readForkTree,
+  remoteObject,
 } from "./upstream-objects.js";
 
 interface Snapshot {
@@ -84,6 +85,7 @@ class GitUpstreamCache {
       snapshot = this.read(this.directory, lock.commit);
     } catch (error) {
       if (offline) throw error;
+      reportProgress("Fetching Git upstream...");
       this.initialize(lock.commit);
       fetchForkObjects(this.directory, this.spec.url, lock.commit, {
         refetch: true,
@@ -112,19 +114,27 @@ class GitUpstreamCache {
       throw PrayError.resolution(
         "the selected Git upstream is unavailable offline",
       );
-    if (!globalGitCacheReady(this.directory)) {
-      this.initialize(
-        this.spec.pinKind === "commit" ? revision : this.remoteObject(revision),
-      );
+    const session = resolutionSession();
+    const key = JSON.stringify([this.spec.url, revision]);
+    let commit = session?.revisions.get(key);
+    if (!commit) {
+      reportProgress("Fetching Git upstream...");
+      if (!globalGitCacheReady(this.directory)) {
+        this.initialize(
+          this.spec.pinKind === "commit"
+            ? revision
+            : remoteObject(this.directory, this.spec.url, revision),
+        );
+      }
+      fetchForkObjects(this.directory, this.spec.url, revision);
+      commit = forkGit(this.directory, [
+        "rev-parse",
+        "--verify",
+        "FETCH_HEAD^{commit}",
+      ])
+        .toString()
+        .trim();
     }
-    fetchForkObjects(this.directory, this.spec.url, revision);
-    const commit = forkGit(this.directory, [
-      "rev-parse",
-      "--verify",
-      "FETCH_HEAD^{commit}",
-    ])
-      .toString()
-      .trim();
     if (this.spec.pinKind === "commit" && revision !== commit) {
       throw PrayError.integrity("Git revision is not the selected commit");
     }
@@ -140,6 +150,7 @@ class GitUpstreamCache {
       snapshot = this.read(this.directory, commit);
     }
     this.trust(this.directory, commit);
+    session?.revisions.set(key, commit);
     return snapshot;
   }
 
@@ -212,19 +223,6 @@ class GitUpstreamCache {
     validateGitCommit(commit);
     initForkCache(this.directory, commit);
     markGitCacheReady(this.directory);
-  }
-
-  private remoteObject(revision: string): string {
-    const output = forkGit(
-      dirname(this.directory),
-      ["ls-remote", "--refs", "--", this.spec.url, revision],
-      { protocol: networkGitProtocols() },
-    );
-    for (const line of output.toString().trim().split("\n")) {
-      const [object, ref] = line.split("\t");
-      if (object && ref === revision) return object;
-    }
-    throw PrayError.resolution(`Git upstream ref ${revision} was not found`);
   }
 
   private trust(repository: string, commit: string): void {

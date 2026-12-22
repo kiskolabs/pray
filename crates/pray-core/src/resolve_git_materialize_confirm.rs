@@ -1,3 +1,4 @@
+use crate::resolve_git_clone::catalog_sparse_cones;
 use crate::resolve_git_command::run_git_command_with_env;
 use crate::resolve_git_materialize_check::require_revision_present;
 use crate::resolve_git_materialize_markers::catalog_root_markers;
@@ -24,14 +25,15 @@ pub fn confirm_git_source_revisions_materializable(
             clone_url,
             source.subdir.as_deref(),
         );
-        confirm_catalog_revision_materializable(&catalog, revision)?;
+        confirm_catalog_revision_materializable(&catalog, revision, source.subdir.as_deref())?;
     }
     Ok(())
 }
 
-pub(crate) fn confirm_catalog_revision_materializable(
+fn confirm_catalog_revision_materializable(
     catalog: &Path,
     expected_revision: &str,
+    subdir: Option<&str>,
 ) -> PrayResult<()> {
     let Some((git_dir, revision, catalog_root)) = catalog_root_markers(catalog) else {
         return Err(PrayError::Resolution(format!(
@@ -53,11 +55,11 @@ pub(crate) fn confirm_catalog_revision_materializable(
         )));
     }
     require_revision_present(&git_dir, &revision)?;
-    if require_tree_prefix_within_limits(&git_dir, &revision, "v1/packages", false)? {
-        return Ok(());
-    }
-    if require_tree_prefix_within_limits(&git_dir, &revision, "prayers/v1/packages", false)? {
-        return Ok(());
+    let prefixes = catalog_sparse_cones(subdir);
+    for prefix in &prefixes {
+        if require_tree_prefix_within_limits(&git_dir, &revision, prefix, false)? {
+            return Ok(());
+        }
     }
     // Fallback for older trees: presence probe without buffering the archive body.
     let listed = run_git_command_with_env(
@@ -68,7 +70,7 @@ pub(crate) fn confirm_catalog_revision_materializable(
             "--name-only",
             &revision,
             "--",
-            "v1/packages",
+            &prefixes[0],
         ],
         &[],
     )?;

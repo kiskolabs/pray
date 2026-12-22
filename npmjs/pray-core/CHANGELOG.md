@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refresh each Git catalog and upstream branch once per update, including previews. Use the same commit when constraints change.
+- Wait for a busy Git cache without consuming a CPU core.
+
 ## 1.31.0 (2026-12-20)
 
 - Keep the previous archive if the resolved specification or package contents change before packing. Reject linked package files.

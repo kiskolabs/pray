@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Show package resolution, Git transfers and cache waits in the terminal or with `-v`. Report update results after the write succeeds.
+- Refresh each Git catalog and upstream branch once per update, including previews. Use the same commit when constraints change.
+
 ## 1.31.0 (2026-12-20)
 
 - Keep the previous archive if the resolved specification or package contents change before packing. Reject linked package files.

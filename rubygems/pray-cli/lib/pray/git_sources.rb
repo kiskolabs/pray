@@ -14,18 +14,23 @@ module Pray
       @offline = offline
       @sources = sources.select { |source| source.kind == "git" }.to_h { |source| [source.name, source] }
       @checkouts = {}
+      @failures = {}
     end
 
     def [](name)
+      raise @failures[name] if @failures.key?(name)
       return @checkouts[name] if @checkouts.key?(name)
 
       source = @sources[name]
       return nil unless source
 
       refresh = @refresh.is_a?(Set) ? @refresh.include?(name) : @refresh
-      checkout = GitSources.prepare_one_git_source(@project_root, source, @lockfile, refresh: refresh, offline: @offline)
-      @checkouts[name] = checkout if checkout
-      checkout
+      @checkouts[name] = begin
+        GitSources.prepare_one_git_source(@project_root, source, @lockfile, refresh: refresh, offline: @offline)
+      rescue Error => error
+        @failures[name] = error
+        raise
+      end
     end
 
     def revisions

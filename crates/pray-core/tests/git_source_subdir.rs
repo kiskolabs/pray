@@ -56,15 +56,43 @@ fn same_git_url_with_different_subdirs_resolves_both_distributions() {
     )
     .expect("Prayfile");
 
-    let project = resolve_project_with_options(
-        &root.join("Prayfile"),
-        &ResolveOptions {
-            refresh_source_revisions: true,
-            ignore_locked_versions: true,
-            ..ResolveOptions::default()
-        },
+    let options = ResolveOptions {
+        refresh_source_revisions: true,
+        ignore_locked_versions: true,
+        ..ResolveOptions::default()
+    };
+    resolve_project_with_options(&root.join("Prayfile"), &options).expect("cold clone");
+    let cached_right = pray_core::resolve::git_source_cache_directory_with_subdir(
+        &root,
+        &format!("file://{repo}"),
+        Some("right"),
+    );
+    fs::write(
+        cached_right.join("right/v1/packages/sample/two.json"),
+        b"broken",
     )
-    .expect("resolve both subdirs");
+    .unwrap();
+    let trace = root.join("git-trace.jsonl");
+    std::env::set_var("GIT_TRACE2_EVENT", &trace);
+    let project = resolve_project_with_options(&root.join("Prayfile"), &options);
+    std::env::remove_var("GIT_TRACE2_EVENT");
+    let project = project.expect("resolve both subdirs");
+    let fetches = fs::read_to_string(trace)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .filter(|event| {
+            event["event"] == "start"
+                && event["argv"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|arg| arg == "fetch")
+        })
+        .count();
+    assert_eq!(fetches, 1);
+    pray_core::resolve::confirm_git_source_revisions_materializable(&project)
+        .expect("update can commit both catalog revisions");
 
     let mut names: Vec<_> = project
         .packages

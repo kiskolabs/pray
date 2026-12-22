@@ -9,6 +9,7 @@ use crate::resolve_git::{
     global_git_cache_directory, global_git_cache_ready, mark_git_cache_ready,
 };
 use crate::resolve_git_lock::{acquire_git_cache_lock, GitCacheLock};
+use crate::resolve_session::{self, report, ResolutionProgress};
 use crate::{PrayError, PrayResult};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -60,6 +61,7 @@ impl<'a> GitUpstreamCache<'a> {
             Ok(snapshot) => snapshot,
             Err(error) if offline => return Err(error),
             Err(_) => {
+                report(ResolutionProgress::FetchingGitUpstream);
                 self.initialize(&locked.commit)?;
                 self.fetch(&self.spec.url, &locked.commit, false, true)?;
                 self.read(&locked.commit)?
@@ -82,6 +84,11 @@ impl<'a> GitUpstreamCache<'a> {
                 "the selected Git upstream is unavailable offline".into(),
             ));
         }
+        if let Some(commit) = resolve_session::revision(&self.spec.url, &revspec) {
+            self.trust(&commit)?;
+            return self.read(&commit);
+        }
+        report(ResolutionProgress::FetchingGitUpstream);
         if !global_git_cache_ready(&self.db) {
             let object = match &self.spec.pin {
                 GitPin::Commit(commit) => commit.clone(),
@@ -121,13 +128,15 @@ impl<'a> GitUpstreamCache<'a> {
             ));
         }
         self.trust(&commit)?;
-        match self.read(&commit) {
+        let snapshot = match self.read(&commit) {
             Err(PrayError::Resolution(_)) => {
                 self.fetch(&self.spec.url, &commit, false, true)?;
                 self.read(&commit)
             }
             result => result,
-        }
+        }?;
+        resolve_session::remember(&self.spec.url, &revspec, &commit);
+        Ok(snapshot)
     }
 
     pub(crate) fn recover(

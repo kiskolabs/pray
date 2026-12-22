@@ -65,6 +65,82 @@ RSpec.describe "pray update --latest" do
     expect(File.read(File.join(consumer, "Prayfile.lock"))).to eq(lockfile)
   end
 
+  [[], ["--dry-run"]].each do |flags|
+    it "announces a single refresh before Git starts for --latest #{flags.join(" ")}" do
+      consumer = consumer_after_published_version("2.0.0")
+      unless flags.empty?
+        origin = File.join(workspace, "distribution")
+        FileUtils.mkdir_p(File.join(origin, "nested"))
+        GitDistributionFixture.run_git(origin, "mv", "prayers", "nested/catalog")
+        GitDistributionFixture.run_git(origin, "commit", "-m", "nested distribution")
+        path = File.join(consumer, "Prayfile")
+        File.write(path, File.read(path).sub(%("git+file://#{origin}"), %(git: "file://#{origin}", subdir: "nested/catalog")))
+      end
+      trace = File.join(workspace, "trace")
+      command = [RbConfig.ruby, File.expand_path("../../bin/pray", __dir__), "-v", "update", "--latest", *flags]
+      success = system({"GIT_TRACE2_EVENT" => trace}, *command, chdir: consumer, err: [trace, "a"], out: File::NULL)
+      expect(success).to be(true), File.read(trace).byteslice(-500..)
+      lines = File.readlines(trace, chomp: true)
+      starts = lines.select { |line| line.start_with?("{") && JSON.parse(line)["event"] == "start" }
+      fetches = starts.select { |line| JSON.parse(line)["argv"].include?("fetch") }
+      expect(fetches.size).to eq(1)
+      expect(starts.count { |line| JSON.parse(line)["argv"].include?("archive") }).to eq(1)
+      expect(lines.index("Resolving packages...")).to be < lines.index("Fetching Git catalog...")
+      expect(lines.index("Fetching Git catalog...")).to be < lines.index(fetches.first)
+      expect(lines.include?("Applying update...")).to eq(flags.empty?)
+    end
+  end
+
+  it "keeps write reports off stdout when the plan fails validation" do
+    consumer = consumer_after_published_version("2.0.0")
+    Dir.chdir(consumer) do
+      expect do
+        Pray::CLI.run(["update", "--latest", "--expect", "0" * 24])
+      end.to raise_error(Pray::Error, /plan mismatch/).and output("").to_stdout
+    end
+  end
+
+  it "reports the cold clone once and keeps quiet and JSON progress silent" do
+    consumer = consumer_after_published_version("1.4.4")
+    FileUtils.rm_rf(ENV.fetch("PRAY_CACHE"))
+    Dir.chdir(consumer) do
+      expect { Pray::CLI.run(%w[-v update --latest]) }.to output(
+        "Resolving packages...\nCloning Git catalog...\nPreparing update...\nApplying update...\n"
+      ).to_stderr
+      expect { Pray::CLI.run(%w[-v update --latest --dry-run --json]) }.not_to output.to_stderr
+      expect { Pray::CLI.run(%w[-q -v update]) }.not_to output.to_stderr
+    end
+  end
+
+  it "shares a failed refresh across packages and retries on the next command" do
+    consumer = consumer_after_published_version("2.0.0")
+    File.open(File.join(consumer, "Prayfile"), "a") { |file| file.puts 'pray "sample/other", source: "dist"' }
+    origin = File.join(workspace, "distribution")
+    File.rename(origin, "#{origin}.away")
+    Dir.chdir(consumer) do
+      expect do
+        Pray::CLI.run(%w[-v update])
+      end.to raise_error(Pray::Error, /fetch/).and output("Resolving packages...\nFetching Git catalog...\n").to_stderr
+      File.rename("#{origin}.away", origin)
+      File.write("Prayfile", File.readlines("Prayfile")[0...-1].join)
+      expect { Pray::CLI.run(%w[-v update]) }.to output(/Fetching Git catalog/).to_stderr
+    end
+  end
+
+  {"1.4.4" => "1.4.3 -> 1.4.4", "2.0.0" => "2.0.0 (blocked by ~> 1.4)"}.each do |version, expected|
+    it "checks the remote catalog for #{version} without changing the lock" do
+      consumer = consumer_after_published_version(version)
+      Dir.chdir(consumer) do
+        original = File.binread("Prayfile.lock")
+        expect { Pray::CLI.run(%w[-v outdated]) }.to output("Resolving packages...\n").to_stderr
+        expect do
+          Pray::CLI.run(%w[-v outdated --remote])
+        end.to output(include(expected)).to_stdout.and output("Resolving packages...\nFetching Git catalog...\n").to_stderr
+        expect(File.binread("Prayfile.lock")).to eq(original)
+      end
+    end
+  end
+
   def consumer_after_published_version(version)
     source_repo = File.join(workspace, "source")
     distribution_repo = File.join(workspace, "distribution")
@@ -77,7 +153,11 @@ RSpec.describe "pray update --latest" do
     GitDistributionFixture.create_add_fixture(source_repo)
     GitDistributionFixture.publish_source_to_prayers(source_repo, prayers_root)
     GitDistributionFixture.init_distribution_repo(distribution_repo, prayers_root)
-    GitDistributionFixture.write_consumer_prayfile(consumer_repo, distribution_repo)
+    File.write(File.join(consumer_repo, "Prayfile"), <<~PRAYFILE)
+      prayfile "1"
+      source "dist", "git+file://#{distribution_repo}"
+      pray "sample/base", "~> 1.4", source: "dist"
+    PRAYFILE
     Dir.chdir(consumer_repo) { Pray::CLI.run(["install"]) }
     expect(File.read(File.join(consumer_repo, "Prayfile.lock"))).to include("1.4.3")
 

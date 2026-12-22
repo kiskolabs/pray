@@ -90,6 +90,30 @@ pub(crate) fn run_project_command<T>(
     execute: impl FnOnce(crate::Command) -> PrayResult<T>,
 ) -> PrayResult<T> {
     use crate::Command;
+    let progress = match command {
+        Command::Update { json: false, .. }
+        | Command::Install { .. }
+        | Command::Apply
+        | Command::Plan { .. }
+        | Command::Outdated { .. }
+        | Command::Add { .. }
+        | Command::Remove { .. }
+        | Command::Unlock { .. }
+        | Command::Render { .. } => true,
+        Command::Update { json: true, .. } => false,
+        _ => return run_transaction(command, execute),
+    };
+    pray_core::resolve::with_resolution_session(
+        progress.then_some(crate::cli_output::resolution_progress),
+        || run_transaction(command, execute),
+    )
+}
+
+fn run_transaction<T>(
+    command: crate::Command,
+    execute: impl FnOnce(crate::Command) -> PrayResult<T>,
+) -> PrayResult<T> {
+    use crate::Command;
     match command {
         Command::Install { frozen: true, .. }
         | Command::Render { check: true }

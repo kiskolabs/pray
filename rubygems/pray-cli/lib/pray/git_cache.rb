@@ -13,13 +13,16 @@ module Pray
     module_function
 
     def ensure_git_repository(project_root, clone_url, refresh:, pinned_revision:, sparse_subdir:, offline: false)
+      session = ResolutionSession.current if refresh && !offline && !pinned_revision
+      selected = session&.revisions&.dig(clone_url)
       db, revision = GitStore.ensure_global_git_db(
         clone_url,
-        pinned_revision: pinned_revision,
-        refresh: refresh,
+        pinned_revision: selected || pinned_revision,
+        refresh: refresh && !selected,
         offline: offline,
         working_directory: project_root
       )
+      session.revisions[clone_url] = revision if session
       if Terminal.env_truthy?("PRAY_TRUST_IMPORT")
         require_relative "trust_prompt"
         TrustPrompt.import_signing_keys(clone_url, db, revision)
@@ -31,9 +34,10 @@ module Pray
         catalog,
         revision,
         sparse_subdir,
-        refresh,
+        refresh && !session&.catalogs&.include?(catalog),
         offline: offline
       )
+      session&.catalogs&.add(catalog)
       [catalog, revision]
     end
 

@@ -638,7 +638,7 @@ Measure installed context with `pray analyze --format text`. Use `pray analyze -
 
 Use `pray analyze --frequency` for complete word, sentence and phrase rankings. Export directly with `pray analyze --format csv` or `pray analyze --format jsonl`. [Frequency settings](docs/text-analysis.md#export-frequency-tables) select multiple phrase lengths, occurrence bounds, original spellings and source locations. Keep these files private.
 
-From a source checkout, pipe JSONL into the [local context map](docs/context-map.md) to compare skill combinations, inspect possible instruction conflicts and review measured task outcomes.
+From a source checkout, pipe JSONL into the [local context map](docs/context-map.md) to compare skill combinations, inspect possible instruction conflicts and review measured task outcomes. The [instruction heatmap](docs/context-map.md#compare-attention-with-the-effect-of-an-edit) compares attention weights with the effect of changing one rule at a time. Try the recorded example without a model.
 
 Use `pray analyze --format counts` to omit text, paths and case names from successful output. Keep diagnostics private. To review long repetitions locally, try `pray analyze --config testdata/shared/analysis/review.json` in this checkout. Matching text alone does not establish that a rule can be removed.
 

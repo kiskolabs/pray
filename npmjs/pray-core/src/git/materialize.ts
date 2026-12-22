@@ -2,10 +2,10 @@ import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -38,7 +38,7 @@ export function materializeCatalogTree(
 ): void {
   requireRevisionPresent(gitDir, revision, offline);
   withGitCacheLock(dest, () => {
-    if (!refresh && catalogMatches(dest, gitDir, revision)) {
+    if (!refresh && catalogMatches(dest, gitDir, revision, subdir)) {
       return;
     }
     const staging = `${dest}.partial`;
@@ -73,6 +73,7 @@ function catalogMatches(
   dest: string,
   gitDir: string,
   revision: string,
+  subdir: string | undefined,
 ): boolean {
   const revisionPath = join(dest, REVISION_MARKER);
   const gitDirPath = join(dest, GIT_DIR_MARKER);
@@ -88,13 +89,8 @@ function catalogMatches(
   if (!tryRunGit(gitDir, "cat-file", "-e", revision)) {
     return false;
   }
-  return (
-    existsSync(join(dest, "v1/packages")) ||
-    existsSync(join(dest, "prayers/v1/packages")) ||
-    (existsSync(dest) &&
-      readdirSync(dest).some((name) =>
-        existsSync(join(dest, name, "v1/packages")),
-      ))
+  return catalogSparseCones(subdir).some((prefix) =>
+    statSync(join(dest, prefix), { throwIfNoEntry: false })?.isDirectory(),
   );
 }
 

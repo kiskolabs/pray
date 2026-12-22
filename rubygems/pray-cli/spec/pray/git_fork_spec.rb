@@ -58,6 +58,14 @@ RSpec.describe "Git path forks" do
     Pray.read_lockfile(File.join(@project, "Prayfile.lock")).package.first.git_upstream
   end
 
+  it "selects a Git branch once per latest update" do
+    cli("install")
+    revision = commit("upstream")
+    output = cli("-v", "update", "--latest")
+    expect(output.lines.count { |line| line.chomp == "Fetching Git upstream..." }).to eq(1)
+    expect(locked.commit).to eq(revision)
+  end
+
   it "rejects credentials in Git declarations before contacting the origin" do
     path = File.join(@project, "fork/fork.prayspec")
     spec = File.read(path)

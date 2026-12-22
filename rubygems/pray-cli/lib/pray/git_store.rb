@@ -5,6 +5,7 @@ require_relative "error"
 require_relative "hashing"
 require_relative "git_run"
 require_relative "git_clone"
+require_relative "resolution_session"
 
 module Pray
   module GitStore
@@ -17,12 +18,14 @@ module Pray
       raise Error.resolution("git object cache is not configured") unless db
 
       with_git_cache_lock(db) do
-        unless global_git_cache_ready?(db)
+        if global_git_cache_ready?(db)
+          fetch_origin_tip(db, clone_url) if refresh && !offline
+        else
           raise Error.resolution(offline_git_source_uncached(clone_url)) if offline
 
+          ResolutionSession.progress("Cloning Git catalog...")
           install_bare_clone(working_directory, clone_url, db)
         end
-        fetch_origin_tip(db, clone_url) if refresh && !offline
         if pinned_revision
           ensure_revision_in_db(db, clone_url, pinned_revision, !offline)
           return [db, pinned_revision]
@@ -100,12 +103,13 @@ module Pray
       lock_directory = "#{db}.lock.d"
       FileUtils.mkdir_p(File.dirname(lock_directory))
       acquired = false
-      LOCK_ATTEMPTS.times do
+      LOCK_ATTEMPTS.times do |attempt|
         Dir.mkdir(lock_directory)
         write_lock_owner!(lock_directory)
         acquired = true
         break
       rescue Errno::EEXIST
+        ResolutionSession.progress("Waiting for the Git cache lock...") if attempt.zero?
         clear_stale_lock!(lock_directory)
         sleep LOCK_RETRY_SECONDS
       end
@@ -169,6 +173,7 @@ module Pray
         )
       end
 
+      ResolutionSession.progress("Fetching Git catalog...")
       ensure_git_remote_origin(db, clone_url)
       fetch_unshallow(db) if File.file?(File.join(db, "shallow"))
       return if GitRun.try_run_git(db, "cat-file", "-e", revision)
@@ -214,6 +219,7 @@ module Pray
     end
 
     def fetch_origin_tip(db, clone_url)
+      ResolutionSession.progress("Fetching Git catalog...")
       ensure_git_remote_origin(db, clone_url)
       unless GitRun.try_run_git(db, "fetch", "--depth", "1", "--filter=blob:none", "origin")
         GitRun.run_git(db, "fetch", "--depth", "1", "origin")

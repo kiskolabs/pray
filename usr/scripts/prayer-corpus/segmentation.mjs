@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { settings, Budget } from "../../../npmjs/pray-core/dist/analysis/options.js";
-import { Report } from "../../../npmjs/pray-core/dist/analysis/report.js";
+import { settings, Budget } from "../../../npmjs/pray-core/dist-test/analysis/options.js";
+import { Report } from "../../../npmjs/pray-core/dist-test/analysis/report.js";
 
 export function measure(texts, numbers = false) {
   const { options } = settings(JSON.stringify({ numbers, top: 100, modules: ["words", "duplicates"] }));
