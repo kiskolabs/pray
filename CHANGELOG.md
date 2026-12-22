@@ -2,10 +2,13 @@
 
 ## Unreleased
 
+## 1.32.0 (2026-12-22)
+
 - Show package resolution, Git transfers and cache waits in the Rust, Ruby and TypeScript CLIs. Use `-v` to see progress outside a terminal. Keep update results until writes succeed.
 - Refresh each Git catalog and upstream branch once per update, including previews. Reuse the selected commit when constraints change.
 - In Rust, check the configured catalog subdirectory before saving an update.
 - In Ruby, make `outdated --remote` check Git catalogs for newer packages and show versions blocked by constraints.
+- In Node, wait for a busy Git cache without consuming a CPU core.
 
 ## 1.31.0 (2026-12-20)
 

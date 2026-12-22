@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.32.0 (2026-12-22)
+
 - Refresh each Git catalog and upstream branch once per update, including previews. Use the same commit when constraints change.
 - Wait for a busy Git cache without consuming a CPU core.
 
