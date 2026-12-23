@@ -109,11 +109,12 @@ describe("praypkg extraction", () => {
           catch (error) { console.log(error.kind); }
         }
       `;
+      // The file size limit also caps the child's V8 coverage file, which breaks the coverage report.
       const result = spawnSync(
         "/bin/sh",
         [
           "-c",
-          'ulimit -f 32 && exec "$@"',
+          'unset NODE_V8_COVERAGE; ulimit -f 32 && exec "$@"',
           "pray",
           process.execPath,
           "--input-type=module",
