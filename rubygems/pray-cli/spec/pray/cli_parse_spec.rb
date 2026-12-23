@@ -10,8 +10,8 @@ RSpec.describe Pray::CLI do
     end
 
     it "parses install flags" do
-      expect(described_class.parse_command(["install", "--locked", "--offline"])).to eq(
-        [:install, {check: false, strict: false, semantic: false, locked: true, frozen: false, offline: true, targets: []}]
+      expect(described_class.parse_command(["install", "--locked", "--offline", "--adopt"])).to eq(
+        [:install, {check: false, strict: false, semantic: false, adopt: true, locked: true, frozen: false, offline: true, targets: []}]
       )
     end
 

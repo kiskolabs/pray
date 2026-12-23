@@ -92,7 +92,7 @@ pub(super) fn resolve_git_fork(
         cache.retain(&next.lock.commit)?;
     }
     drop(cache);
-    let previous_files = base
+    let mut previous_files = base
         .as_ref()
         .map(|base| mapped_files(&upstream, &base.files))
         .unwrap_or_default();
@@ -103,6 +103,16 @@ pub(super) fn resolve_git_fork(
         .cloned()
         .collect();
     let local = read_mapped_files(root, &managed)?;
+    if base.is_none() && options.adopt_git_forks && !local.is_empty() {
+        if !matches!(upstream.pin, GitPin::Commit(_)) {
+            return Err(PrayError::Resolution(format!(
+                "`--adopt` needs a `commit:` pin for {}: pin the revision the copy came from",
+                declaration.name
+            )));
+        }
+        // The pin is the copy's source, so a difference is a local edit and an absence a deletion.
+        previous_files = next_files.clone();
+    }
     // An identical preexisting file can be adopted. A different file is a local addition.
     let merged = merge_file_trees(&previous_files, &next_files, &local).map_err(|conflicts| {
         let paths = describe_conflicts(&conflicts);
@@ -112,10 +122,7 @@ pub(super) fn resolve_git_fork(
             || format!("importing {selected}"),
             |base| format!("refreshing {} to {selected}", base.lock.commit),
         );
-        let hint = match (&base, &declaration.path) {
-            (None, Some(path)) => adoption_hint(path, &upstream.into),
-            _ => String::new(),
-        };
+        let hint = if base.is_none() { ADOPTION_HINT } else { "" };
         PrayError::Resolution(format!(
             "upstream merge conflict for {name} while {transition} in {paths}{hint}"
         ))
@@ -156,12 +163,7 @@ pub(super) fn resolve_git_fork(
     }))
 }
 
-fn adoption_hint(package_path: &str, into: &str) -> String {
-    let directory = format!("{}/{into}", package_path.trim_end_matches('/'));
-    format!(
-        ". To adopt an edited copy, pin `commit:` to the revision it came from, move {directory} aside, run `pray install`, replace {directory} with your copy, remove the files it lacks from `spec.files`, and run `pray install` again"
-    )
-}
+const ADOPTION_HINT: &str = ". To adopt an edited copy, pin `commit:` to the revision it came from and run `pray install --adopt`";
 
 fn mapped_files(upstream: &GitUpstream, files: &Files) -> Files {
     files

@@ -20,6 +20,7 @@ pub(crate) enum Command {
         frozen: bool,
         offline: bool,
         strict: bool,
+        adopt: bool,
     },
     Add {
         name: String,

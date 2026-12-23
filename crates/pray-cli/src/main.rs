@@ -98,7 +98,7 @@ use commands_inspect::{
     tree_command,
 };
 use commands_manifest_edit::{add_command, remove_command};
-use commands_materialize::{apply_command, install_command};
+use commands_materialize::{apply_command, install_from_flags};
 use commands_package::{format_command, login_command, package_command, vendor_command};
 use commands_search::search_command;
 use commands_update::{unlock_command, update_command};
@@ -107,7 +107,6 @@ use completion::completion_command;
 use confess::confess_command;
 use help::maybe_print_help;
 use pray_core::client_trust::prepare_ephemeral_home;
-use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
 use publish::publish_command;
 use std::fs;
@@ -182,19 +181,8 @@ fn run(arguments: Vec<String>, json_preview: &mut bool) -> PrayResult<()> {
             frozen,
             offline,
             strict,
-        } => {
-            install_command(
-                locked,
-                frozen,
-                ResolveOptions {
-                    offline,
-                    fail_on_yanked: strict,
-                    ..ResolveOptions::default()
-                },
-                false,
-            )?;
-            Ok(())
-        }
+            adopt,
+        } => install_from_flags(locked, frozen, offline, strict, adopt),
         Command::Plan { remote } => plan_command(remote),
         Command::Apply => apply_command(),
         Command::Render { check } => render_command(check),

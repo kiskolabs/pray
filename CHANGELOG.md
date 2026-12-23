@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Name the steps to adopt an edited copy when the first Git fork import refuses preexisting files that differ from the imported revision (RFC-0123).
+- Add `pray install --adopt` to adopt an edited copy on the first Git fork import: on a `commit:` pin, differing files stay as local edits and missing files stay deleted and leave `spec.files`. Without the flag, the refusal names it (RFC-0123).
 
 ## 1.32.0 (2026-12-22)
 

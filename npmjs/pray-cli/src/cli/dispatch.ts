@@ -118,13 +118,14 @@ export async function dispatchCommand(
         "--frozen",
         "--locked",
         "--offline",
-        ...(command === "install" ? ["--strict"] : []),
+        ...(command === "install" ? ["--strict", "--adopt"] : []),
       ]);
       await materializeProject({
         frozen: rest.includes("--frozen"),
         locked: rest.includes("--locked"),
         offline: rest.includes("--offline"),
         strict: rest.includes("--strict"),
+        adopt: rest.includes("--adopt"),
       });
       return 0;
     case "plan":

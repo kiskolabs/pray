@@ -46,6 +46,7 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
             let mut frozen = false;
             let mut offline = false;
             let mut strict = false;
+            let mut adopt = false;
             for argument in iter {
                 match argument.as_str() {
                     "--locked" => locked = true,
@@ -55,6 +56,7 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
                     }
                     "--offline" => offline = true,
                     "--strict" => strict = true,
+                    "--adopt" => adopt = true,
                     other if other.starts_with("--") => {
                         return Err(PrayError::Unsupported(format!(
                             "unknown install flag: {other}"
@@ -72,6 +74,7 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
                 frozen,
                 offline,
                 strict,
+                adopt,
             })
         }
         "add" => parse_add_command(iter),

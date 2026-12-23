@@ -22,9 +22,9 @@ module Pray
       after = mapped(upstream, selected.files)
       paths = before.keys | after.keys
       local = local_files(root, paths)
+      before = adoption_base(declaration.name, upstream, after) if !base && options.adopt_git_forks && !local.empty?
       line_merged = []
-      merged = merge_files(declaration.name, before, after, local, base&.lock&.commit, selected.lock.commit, line_merged,
-        directory: "#{declaration.path.chomp("/")}/#{upstream.into}")
+      merged = merge_files(declaration.name, before, after, local, base&.lock&.commit, selected.lock.commit, line_merged)
 
       files, next_spec = combined_files(root, spec, paths, merged, unchanged, local, spec_text)
       Result.new(selected.lock, files, Changes.new(spec_path, spec_text.b, local, files, line_merged, before, after, next_spec))
@@ -41,20 +41,24 @@ module Pray
       [files, PackageSpecRender.render_package_spec(spec).b]
     end
 
-    def merge_files(name, before, after, local, base, selected, line_merged, directory:)
+    def merge_files(name, before, after, local, base, selected, line_merged)
       merged, conflicts = Upstream.merge_file_trees(before, after, local, line_merged: line_merged)
       return merged if conflicts.empty?
 
       details = Upstream.format_fork_entries(conflicts, "conflicts", &:describe)
       transition = base ? "refreshing #{base} to #{selected}" : "importing #{selected}"
-      hint = base ? "" : adoption_hint(directory)
+      hint = base ? "" : ADOPTION_HINT
       raise Error.resolution("upstream merge conflict for #{name} while #{transition} in #{details}#{hint}")
     end
 
-    def adoption_hint(directory)
-      ". To adopt an edited copy, pin `commit:` to the revision it came from, move #{directory} aside, " \
-        "run `pray install`, replace #{directory} with your copy, remove the files it lacks from `spec.files`, " \
-        "and run `pray install` again"
+    ADOPTION_HINT = ". To adopt an edited copy, pin `commit:` to the revision it came from " \
+      "and run `pray install --adopt`"
+
+    # The pin is the copy's source, so a difference is a local edit and an absence a deletion.
+    def adoption_base(name, upstream, pinned)
+      return pinned if upstream.fixed?
+
+      raise Error.resolution("`--adopt` needs a `commit:` pin for #{name}: pin the revision the copy came from")
     end
 
     def select_snapshots(upstream, name, previous, refresh, offline)

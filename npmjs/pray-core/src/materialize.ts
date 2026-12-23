@@ -52,6 +52,8 @@ export interface MaterializeOptions {
   offline?: boolean;
   /** Reject yanked releases that would otherwise be retained from the lock. */
   strict?: boolean;
+  /** Keep preexisting mapped files as local edits on a first Git fork import. */
+  adopt?: boolean;
   /** Refresh pinned git source revisions during resolve. */
   refreshSourceRevisions?: boolean;
   /** Require any path-owned Git forks to have been imported already. */
@@ -115,6 +117,7 @@ async function materializeWithOptions(
     ...defaultResolveOptions(),
     offline: options.offline ?? false,
     strict: options.strict,
+    adoptGitForks: options.adopt,
     refreshSourceRevisions: options.refreshSourceRevisions ?? false,
     environment: context.environment,
   };

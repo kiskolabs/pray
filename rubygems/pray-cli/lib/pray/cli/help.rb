@@ -4,7 +4,7 @@ module Pray
   module CLI
     module Help
       WORKFLOW_COMMANDS = [
-        "install [--locked|--frozen|--offline]  keep locked versions, re-embed listed locals",
+        "install [--locked|--frozen|--offline|--adopt]  keep locked versions, re-embed listed locals",
         "plan [--remote]                        dry-run of install: dest after patch",
         "apply                                  apply the current plan",
         "verify [--strict]                      dest managed spans versus Prayfile.lock",
@@ -58,7 +58,7 @@ module Pray
         "install" => <<~TEXT.strip,
           keep locked package versions and re-embed listed local compose sources
 
-          Usage: pray install [--locked|--frozen|--offline]
+          Usage: pray install [--locked|--frozen|--offline|--adopt]
 
           Install renders dest and writes Prayfile.lock. Package versions stay at the lock.
           Listed local compose files are re-embedded and their span checksums refresh.
@@ -69,6 +69,7 @@ module Pray
           --locked   require an existing lockfile
           --frozen   fail if dest or lock would change
           --offline  use cache only
+          --adopt    keep an edited copy as local edits on its first Git import (commit: pin)
         TEXT
         "verify" => <<~TEXT.strip,
           compare dest managed spans versus Prayfile.lock

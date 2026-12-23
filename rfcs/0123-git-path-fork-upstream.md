@@ -24,7 +24,7 @@ spec.upstream git: "https://pray-git.f1a7c92e/shared/skills.git",
 
 Use `tag:` to follow a named tag or `commit:` to use an immutable revision. `rev:` is an alternative spelling for `commit:`. On the first install, Pray imports the directory and records its base in `Prayfile.lock`. Run `pray update` to bring in a later upstream tree while retaining independent edits. Run `pray outdated --remote` to inspect whether the mapped tree differs from its locked base.
 
-To adopt a copy that already has local edits, such as a vendored skill with installer frontmatter, pin `commit:` to the revision the copy came from. Move the mapped directory aside and run `pray install` to import that revision. Replace the mapped directory with the copy, remove any mapped file the copy lacks from `spec.files`, and run `pray install` again. The lock then records the pinned revision as the base, and `pray update` line-merges the edits into later upstream trees. Switch to `branch:` or `tag:` after the import. The first import refuses differing files because Pray cannot tell a local edit from older upstream text: a pin newer than the copy's source would keep that older text as an edit in every later update.
+To adopt a copy that already has local edits, such as a vendored skill with installer frontmatter, pin `commit:` to the revision the copy came from and run `pray install --adopt`. Pray keeps every differing file as a local edit and every missing file as a local deletion, removes the missing files from `spec.files`, and records the pinned revision as the base. `pray update` then line-merges the edits into later upstream trees. Switch to `branch:` or `tag:` after the import. Without `--adopt`, the first import refuses differing files, because Pray cannot tell a local edit from older upstream text. The flag states that the pin is the copy's source. A pin older than the copy's source conflicts at a later update. A pin newer than the source keeps the older text as a local edit, and every later update preserves it without an error.
 
 If the locked base is missing, run `pray upstream recover PACKAGE` to fetch the exact commit from the declared repository. If the origin no longer has it, run `pray upstream recover PACKAGE --from PATH` with a local Git repository or bundle that contains the commit and mapped files. Retry the original command after recovery. If every copy is lost, import the current upstream into a new fork and reapply the saved local changes by hand.
 
@@ -36,7 +36,9 @@ If the locked base is missing, run `pray upstream recover PACKAGE` to fetch the 
 
 The Git upstream URL becomes public provenance when the fork is published. A network URL MUST omit credentials, query, and fragment. SSH URLs MAY include a login name. Use Git's credential configuration or SSH keys for authentication.
 
-`path:` and `into:` MUST be relative directory paths. The implementation MUST validate every imported path and reject traversal, symlinks, submodules, and mapped prayspec files. The first import MUST preserve unrelated local paths and reject preexisting mapped files whose contents differ from the imported bytes. That rejection SHOULD name the steps to adopt an edited copy. The local prayspec defines package identity and exports. After a successful import or merge, the file list MUST include the resulting mapped files.
+`path:` and `into:` MUST be relative directory paths. The implementation MUST validate every imported path and reject traversal, symlinks, submodules, and mapped prayspec files. The first import MUST preserve unrelated local paths and reject preexisting mapped files whose contents differ from the imported bytes. That rejection SHOULD name `pray install --adopt`.
+
+`pray install --adopt` changes only a first import that finds preexisting mapped files. For such an import, the implementation MUST require a `commit:` or `rev:` pin and fail without writing when the pin is `branch:` or `tag:`. It MUST use the pinned tree as the merge base for the local mapped files under RFC 0114: a mapped file that differs from the pinned bytes is a local edit and keeps its local bytes, and a mapped file that is absent locally is a local deletion and stays absent. The file list MUST then omit the deleted mapped files. A first import without preexisting mapped files and an install with a locked base MUST behave as without the flag. The local prayspec defines package identity and exports. After a successful import or merge, the file list MUST include the resulting mapped files.
 
 ### Lock and updates
 
@@ -75,6 +77,8 @@ Retained bases consume object storage until the operator explicitly clears the o
 ## Rationale and alternatives
 
 The prayspec defines the fork mapping. The lock binds the selected commit to the imported bytes. A Prayfile Git catalog resolves prayspec packages, whereas this mapping reads the selected directory directly.
+
+Adoption needs an explicit flag rather than following from any `commit:` pin. Bytes alone cannot show that the pin is the copy's source, and a pin newer than the source fails silently. An agent evaluation showed the manual alternative is also unsafe. That alternative is to import the pin into an empty directory, restore the copy, prune `spec.files`, and install again. Its midpoint passes `pray verify` with the edits gone, and an agent that stopped there lost them. An implementation could instead search the upstream history for the commit whose mapped tree is closest to the copy. That costs a history walk per import, and it can still pick the wrong commit when the copy changed many lines.
 
 ## Prior art
 

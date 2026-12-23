@@ -31,6 +31,23 @@ pub(crate) fn install_command(
     materialize_command(locked, frozen, report_mode, resolve_options, silent_report)
 }
 
+pub(crate) fn install_from_flags(
+    locked: bool,
+    frozen: bool,
+    offline: bool,
+    strict: bool,
+    adopt: bool,
+) -> PrayResult<()> {
+    let options = ResolveOptions {
+        offline,
+        fail_on_yanked: strict,
+        adopt_git_forks: adopt,
+        ..ResolveOptions::default()
+    };
+    install_command(locked, frozen, options, false)?;
+    Ok(())
+}
+
 pub(crate) fn apply_command() -> PrayResult<()> {
     materialize_command(
         false,

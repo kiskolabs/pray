@@ -11,6 +11,8 @@ pub struct ResolveOptions {
     /// Resolve newer Git fork bases for packages selected for update.
     pub refresh_git_upstreams: bool,
     pub plan_path_upstreams: bool,
+    /// Keep preexisting mapped files as local edits on a first Git fork import (RFC 0123 `--adopt`).
+    pub adopt_git_forks: bool,
     pub upstream_constraints: BTreeMap<String, String>,
     /// When true, resolve against registry constraints instead of versions pinned in Prayfile.lock.
     pub ignore_locked_versions: bool,

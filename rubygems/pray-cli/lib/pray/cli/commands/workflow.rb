@@ -12,6 +12,7 @@ module Pray
         strict: flags[:strict],
         locked: flags[:locked],
         offline: flags[:offline],
+        adopt: flags[:adopt],
         refresh: flags[:refresh],
         refresh_git_upstreams: flags[:refresh_git_upstreams],
         ignore_locked_versions: flags[:ignore_locked_versions],

@@ -14,6 +14,7 @@ module Pray
         check: extract_flag!(arguments, "--check"),
         strict: extract_flag!(arguments, "--strict"),
         semantic: extract_flag!(arguments, "--semantic"),
+        adopt: extract_flag!(arguments, "--adopt"),
         locked: false,
         frozen: false,
         offline: false,

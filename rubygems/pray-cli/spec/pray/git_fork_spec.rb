@@ -172,16 +172,42 @@ RSpec.describe "Git path forks" do
     expect([File.binread(mapped), File.binread(lock_path)]).to eq(before)
   end
 
-  it "refuses an edited copy on first import and names the steps that adopt it" do
+  def edited_copy
     mapped = File.join(@project, "fork/vendor/review")
     FileUtils.mkdir_p(mapped)
-    File.write(File.join(mapped, "SKILL.md"), "Preexisting local skill.\n")
+    File.write(File.join(mapped, "SKILL.md"), history.fetch("independent_local_edit"))
+    mapped
+  end
+
+  def pin_commit
+    spec = File.join(@project, "fork/fork.prayspec")
+    File.write(spec, File.read(spec).sub('branch: "main"', %(commit: "#{git(@origin, "rev-parse", "HEAD")}")))
+    spec
+  end
+
+  it "refuses an edited copy on first import and names install --adopt" do
+    edited_copy
     expect(cli("install", success: false)).to include(
       "while importing", "vendor/review/SKILL.md",
-      "To adopt an edited copy, pin `commit:` to the revision it came from",
-      "move fork/vendor/review aside, run `pray install`, replace fork/vendor/review with your copy",
-      "remove the files it lacks from `spec.files`, and run `pray install` again"
+      "To adopt an edited copy, pin `commit:` to the revision it came from and run `pray install --adopt`"
     )
+    expect(File.exist?(File.join(@project, "Prayfile.lock"))).to be false
+  end
+
+  it "adopts an edited copy on a commit pin and keeps its deleted file deleted" do
+    spec = pin_commit
+    mapped = edited_copy
+    cli("install", "--adopt")
+    cli("verify")
+    expect(File.read(File.join(mapped, "SKILL.md"))).to eq(history.fetch("independent_local_edit"))
+    expect(File.exist?(File.join(mapped, "details.md"))).to be false
+    expect(File.read(spec)).not_to include("details.md")
+    expect(locked.commit).to eq(git(@origin, "rev-parse", "HEAD"))
+  end
+
+  it "refuses install --adopt on a branch pin when mapped files exist" do
+    edited_copy
+    expect(cli("install", "--adopt", success: false)).to include("`--adopt` needs a `commit:` pin for sample/fork")
     expect(File.exist?(File.join(@project, "Prayfile.lock"))).to be false
   end
 

@@ -96,10 +96,19 @@ export function resolveGitFork(
     next ?? (refresh && options.upstreamConstraints ? base : undefined);
   if (base && !selected) return { lock: base.lock };
   if (!selected) return undefined;
-  const before = mapped(upstream, base?.files ?? new Map());
+  let before = mapped(upstream, base?.files ?? new Map());
   const after = mapped(upstream, selected.files);
   const paths = new Set([...before.keys(), ...after.keys()]);
   const local = localFiles(root, paths);
+  if (!base && options.adoptGitForks && local.size > 0) {
+    if (upstream.pinKind !== "commit") {
+      throw PrayError.resolution(
+        `\`--adopt\` needs a \`commit:\` pin for ${declaration.name}: pin the revision the copy came from`,
+      );
+    }
+    // The pin is the copy's source, so a difference is a local edit and an absence a deletion.
+    before = after;
+  }
   const lineMerged: string[] = [];
   const merged = mergeFileTrees(before, after, local, lineMerged);
   if (Array.isArray(merged)) {
@@ -111,11 +120,7 @@ export function resolveGitFork(
     const transition = base
       ? `refreshing ${base.lock.commit} to ${selected.lock.commit}`
       : `importing ${selected.lock.commit}`;
-    const hint = base
-      ? ""
-      : adoptionHint(
-          `${declaration.path.replace(/\/+$/, "")}/${upstream.into}`,
-        );
+    const hint = base ? "" : ADOPTION_HINT;
     throw PrayError.resolution(
       `upstream merge conflict for ${declaration.name} while ${transition} in ${details}${hint}`,
     );
@@ -202,6 +207,5 @@ export function declaredGitFork(projectRoot: string, path: string): boolean {
   );
 }
 
-function adoptionHint(directory: string): string {
-  return `. To adopt an edited copy, pin \`commit:\` to the revision it came from, move ${directory} aside, run \`pray install\`, replace ${directory} with your copy, remove the files it lacks from \`spec.files\`, and run \`pray install\` again`;
-}
+const ADOPTION_HINT =
+  ". To adopt an edited copy, pin `commit:` to the revision it came from and run `pray install --adopt`";

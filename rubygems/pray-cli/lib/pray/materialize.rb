@@ -17,6 +17,7 @@ module Pray
       strict: false,
       locked: false,
       offline: false,
+      adopt: false,
       refresh: false,
       ignore_locked_versions: false,
       unlocked_packages: nil,
@@ -41,6 +42,7 @@ module Pray
         refresh: refresh,
         refresh_source_revisions: refresh,
         refresh_git_upstreams: refresh_git_upstreams,
+        adopt_git_forks: adopt,
         ignore_locked_versions: ignore_locked_versions,
         unlocked_packages: unlocked_packages ? Set.new(unlocked_packages) : Set.new,
         environment: context.environment
