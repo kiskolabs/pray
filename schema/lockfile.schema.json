@@ -226,7 +226,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^[0-9a-f]{8}$"
+          "pattern": "^[a-z0-9]{8,16}$"
         },
         "target": {
           "type": "string",

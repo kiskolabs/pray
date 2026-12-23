@@ -31,8 +31,9 @@ module Pray
         metadata_path = registry_metadata_path(root, package.declaration.name)
         metadata = load_registry_package_metadata(metadata_path, package.declaration.name)
         existing = metadata.versions.find { |entry| entry.version == package.spec.version }
-        stored_artifact = stored_package_artifact(root, artifact_path, package, existing, distribution)
-        if stored_artifact && stored_publish_matches?(stored_artifact, package, existing)
+        stored_artifact = stored_package_artifact(root, artifact_path, package, existing)
+        if stored_artifact && TorrentManifest.descriptor_present?(root, artifact_path, distribution) &&
+            stored_publish_matches?(stored_artifact, package, existing)
           package_names << package.declaration.name
           # Intent: unchanged packages keep on-disk catalog bytes (newline, key order).
           report_unchanged(package, dest_name, target)
@@ -160,7 +161,7 @@ module Pray
       )
     end
 
-    def stored_package_artifact(root, artifact_path, package, existing, distribution)
+    def stored_package_artifact(root, artifact_path, package, existing)
       return unless existing&.artifact == artifact_path && existing.tree_hash == package.tree_hash
 
       stored_path = File.join(root, artifact_path)
@@ -169,7 +170,6 @@ module Pray
       artifact_bytes = File.binread(stored_path)
       return unless existing.artifact_hash == Hashing.sha256_prefixed(artifact_bytes)
       return unless stored_prayspec_matches?(artifact_bytes, package.root)
-      return unless TorrentManifest.descriptor_present?(root, artifact_path, distribution)
 
       artifact_bytes
     end

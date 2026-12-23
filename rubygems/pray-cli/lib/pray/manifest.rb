@@ -101,8 +101,10 @@ module Pray
       dup.tap do |copy|
         copy.sources = sources.sort_by(&:name)
         copy.targets = targets.sort_by(&:name)
-        copy.packages = packages.sort_by { |package| [package.name, package.source.to_s, package.constraint] }
-        copy.local = local.sort_by(&:path)
+        unless targets.any? { |target| target.mode == "legacy" }
+          copy.packages = packages.sort_by { |package| [package.name, package.source.to_s, package.constraint] }
+          copy.local = local.sort_by(&:path)
+        end
         copy.publish_remotes = (publish_remotes || []).sort_by(&:name)
         copy.deprecated_keywords = []
       end

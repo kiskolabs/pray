@@ -56,7 +56,12 @@ pub(crate) fn remove_command(name: String) -> PrayResult<()> {
         ));
     }
     pray_core::transaction::write_file(&manifest_path, updated)?;
-    install_command(false, false, ResolveOptions::default(), false)?;
+    install_command(
+        false,
+        false,
+        ResolveOptions::default(),
+        pray_core::resolve::GitImport::Standard,
+    )?;
     Ok(())
 }
 

@@ -51,7 +51,7 @@ JSON is the default. `--json` and `--format json` request it explicitly. `--form
 
 - words gives vocabulary size and most frequent words with counts.
 - sentences gives mean and maximum words, nearest-rank p95, long count and opening words.
-- diversity gives type-token ratio, singleton type count, normalized Shannon entropy and moving-average type-token ratio. Use each complete sliding window or one shorter window per nonempty short document. Weight windows equally.
+- diversity gives type-token ratio, singleton type count, normalized Shannon entropy and moving-average type-token ratio. Use each complete sliding window or one shorter window per nonempty short document. Weight windows equally. Sum the exact fractions of distinct tokens per window and divide by the number of windows. Report zero for no windows. Round the final mean once to six decimal places, with ties rounded up.
 - phrases ranks repeated fixed-size word sequences within sentences.
 - duplicates groups repeated normalized sentences and locates their first and last occurrences by document index (zero based) and line. Rank by count then sentence. Omit original sentence text.
 - keywords ranks document terms with positive TF-IDF, using relative count times ln((1 + documents) / (1 + documents containing the term)). A single document has no distinctive terms. There is no aggregate keyword ranking.
@@ -66,7 +66,7 @@ The root object has `schema`, `settings`, `scope` (`workspace` or `prayspec`) an
 - `diversity` contains `ttr`, `hapax`, `entropy` and `mattr`. Divide entropy by the log of the larger of two or vocabulary size.
 - `top`, `starters`, `phrases` and `keywords` are arrays of term and value pairs. Rank keywords by rounded weight. Each `duplicates` entry gives `count` and two index and line pairs, `first` and `last`.
 
-Limit each manifest, lock and prayspec to 8 MiB. Require them under the selected root. Limit the JSON configuration to 65,536 bytes and 32 cases. Limit a spec to 512 files and 512 exports. Allow up to 8 MiB of source files. Across all reports allow 512 documents including skipped leaves, 8 MiB counting expanded text and skipped bytes, and 250,000 tokens. Reject over-budget input with exit 5.
+Limit each manifest, lock and prayspec to 8 MiB. Require them under the selected root. Limit the JSON configuration to 65,536 bytes and 32 cases. Limit a spec to 512 files and 512 exports. Allow up to 8 MiB of source files. Across all reports allow 512 documents including skipped leaves, 8 MiB counting expanded text and skipped bytes, and 250,000 tokens. Reject over-budget input with exit 5, including a configuration with more than 32 cases. An empty case list or duplicate case name is a usage error (exit 2).
 
 ### Frequency export
 

@@ -4,30 +4,12 @@ require "fileutils"
 
 module Pray
   module CLI
-    def install_command(flags, line_merges: nil)
-      previous_lockfile = Pray.read_lockfile(lockfile_path) if !flags[:frozen] && File.exist?(lockfile_path)
-      Pray.materialize_project(
-        manifest_path: manifest_path,
-        frozen: flags[:frozen],
-        strict: flags[:strict],
-        locked: flags[:locked],
-        offline: flags[:offline],
-        refresh: flags[:refresh],
-        refresh_git_upstreams: flags[:refresh_git_upstreams],
-        ignore_locked_versions: flags[:ignore_locked_versions],
-        unlocked_packages: flags[:unlocked_packages],
-        line_merges: line_merges,
-        upstream_selection: flags[:upstream_selection]
-      )
-      return if flags[:frozen] || flags[:locked]
-
-      project = resolve_current_project
-      summary = ApplyReport.local_summary_lines(previous_lockfile, project)
-      summary.each { |line| Terminal.println_stdout(line) }
-      line_merges&.each do |name, paths|
-        Terminal.println_stdout("#{name} line-merged: #{Upstream.format_fork_paths(paths, "paths")}")
+    def install_command(flags)
+      summary = []
+      Pray.materialize_project(**flags.slice(:locked, :frozen, :offline, :strict, :adopt)) do |project|
+        summary = ApplyReport.local_summary_lines(project.previous_lockfile, project)
       end
-      summary
+      summary.each { |line| Terminal.println_stdout(line) }
     end
 
     def render_command(flags)

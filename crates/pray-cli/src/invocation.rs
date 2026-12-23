@@ -1,5 +1,5 @@
 use pray_core::project_context::{ProjectInvocationContext, ProjectInvocationOptions};
-use pray_core::resolve::{resolve_project_in_context, ResolvedProject};
+use pray_core::resolve::{resolve_project_with_git_import, GitImport, ResolvedProject};
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
 use std::cell::RefCell;
@@ -44,13 +44,24 @@ pub fn project_root() -> PathBuf {
 }
 
 pub fn resolve_current_project(options: &ResolveOptions) -> PrayResult<ResolvedProject> {
+    resolve_with_import(options, GitImport::Standard)
+}
+
+pub fn resolve_with_import(
+    options: &ResolveOptions,
+    import: GitImport,
+) -> PrayResult<ResolvedProject> {
     let context = invocation_context();
     let mut options = options.clone();
     if options.environment.is_none() {
         options.environment = context.environment.clone();
     }
-    let project =
-        resolve_project_in_context(&context.manifest_path, &context.project_root, &options)?;
+    let project = resolve_project_with_git_import(
+        &context.manifest_path,
+        &context.project_root,
+        &options,
+        import,
+    )?;
     emit_deprecation_warnings(&project);
     Ok(project)
 }

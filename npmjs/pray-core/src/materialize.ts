@@ -48,6 +48,8 @@ export interface MaterializeOptions {
   frozen?: boolean;
   /** Prefer locked versions without refreshing remote sources. */
   locked?: boolean;
+  /** Confirm that each new Git fork was copied from its pinned commit. */
+  adopt?: boolean;
   /** Resolve without network access. */
   offline?: boolean;
   /** Reject yanked releases that would otherwise be retained from the lock. */
@@ -68,6 +70,11 @@ function invocationContext(): ProjectInvocationContext {
 export async function materializeProject(
   options: MaterializeOptions = {},
 ): Promise<void> {
+  if (options.adopt && (options.locked || options.frozen)) {
+    throw PrayError.usage(
+      "--adopt cannot be combined with --locked or --frozen",
+    );
+  }
   // Keep the same path form as resolveProject.projectRoot so nested
   // writeRenderedTargets transactions join instead of failing on macOS /var vs /private/var.
   const transactionRoot = options.manifestPath
@@ -115,6 +122,7 @@ async function materializeWithOptions(
     ...defaultResolveOptions(),
     offline: options.offline ?? false,
     strict: options.strict,
+    adopt: options.adopt,
     refreshSourceRevisions: options.refreshSourceRevisions ?? false,
     environment: context.environment,
   };
@@ -123,6 +131,14 @@ async function materializeWithOptions(
     resolveOptions,
     !options.locked && !options.frozen,
   );
+  if (
+    options.adopt &&
+    !project.packages.some((entry) => entry.gitUpstream && entry.gitForkChanges)
+  ) {
+    throw PrayError.resolution(
+      "--adopt requires a first Git fork import with a commit pin",
+    );
+  }
   if (options.requireImportedGitForks) ensureGitForksImported(project);
   const previousLockfile = lock
     ? parseLockfile(lock.toString("utf8"))

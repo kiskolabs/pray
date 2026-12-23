@@ -35,6 +35,7 @@ model-check:
 	ruby rubygems/pray-cli/benchmarks/choice_search_bench.rb
 	ruby scripts/check-write-recovery.rb
 	ruby usr/scripts/selection-check.rb
+	ruby usr/scripts/resolution-contracts.rb
 	ruby usr/scripts/lock-matrix.rb
 
 test-rs:

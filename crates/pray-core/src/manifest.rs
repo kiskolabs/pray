@@ -195,13 +195,20 @@ impl Manifest {
             .sort_by(|left, right| left.name.cmp(&right.name));
         self.targets
             .sort_by(|left, right| left.name.cmp(&right.name));
-        self.packages.sort_by(|left, right| {
-            left.name
-                .cmp(&right.name)
-                .then(left.source.cmp(&right.source))
-                .then(left.constraint.cmp(&right.constraint))
-        });
-        self.local.sort_by(|left, right| left.path.cmp(&right.path));
+        // Legacy targets consume unbound packages and local files in declaration order.
+        if !self
+            .targets
+            .iter()
+            .any(|target| target.mode == DestinationMode::Legacy)
+        {
+            self.packages.sort_by(|left, right| {
+                left.name
+                    .cmp(&right.name)
+                    .then(left.source.cmp(&right.source))
+                    .then(left.constraint.cmp(&right.constraint))
+            });
+            self.local.sort_by(|left, right| left.path.cmp(&right.path));
+        }
         self.publish_remotes
             .sort_by(|left, right| left.name.cmp(&right.name));
         self

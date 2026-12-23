@@ -8,10 +8,10 @@ module Pray
       def parse_call(rest)
         positional = []
         keywords = {}
-        Literal.split_top_level(rest.strip.sub(/,\z/, ""), ",").each do |segment|
+        Literal.split_top_level(rest, ",").each do |segment|
           if (keyword = parse_keyword_segment(segment))
             keywords[keyword[0]] = keyword[1]
-          elsif !segment.empty?
+          else
             positional << Literal.parse_literal(segment)
           end
         end
@@ -161,7 +161,7 @@ module Pray
         file = keywords["file"]&.as_string
         ManifestPackage.new(
           name: string_from_value(values[0]),
-          constraint: package_constraint(values),
+          constraint: package_constraint(values, keywords),
           source: keywords["source"]&.as_string,
           exports: package_exports(keywords),
           targets: keyword_array(keywords, "targets"),
@@ -181,10 +181,13 @@ module Pray
         )
       end
 
-      def package_constraint(values)
+      def package_constraint(values, keywords)
         return "*" unless values[1]
 
-        Constraint.normalize_version_constraint(string_from_value(values[1]))
+        constraint = Constraint.normalize_version_constraint(string_from_value(values[1]))
+        return constraint unless keywords["prerelease"]&.as_bool
+
+        constraint.sub(/\A(~>\s*\d+\.\d+)\.([a-zA-Z][a-zA-Z0-9-]*)\z/, '\1-\2')
       end
 
       def package_exports(keywords)

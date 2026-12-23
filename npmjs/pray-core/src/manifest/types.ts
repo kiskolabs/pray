@@ -28,7 +28,6 @@ export interface ManifestSource {
   subdir?: string;
   /** Optional revision pin. */
   rev?: string;
-  /** Optional tag pin. */
   tag?: string;
 }
 
@@ -42,7 +41,6 @@ export type DestinationEntry =
 
 /** Destination target declared in a Prayfile. */
 export interface ManifestTarget {
-  /** Target name. */
   name: string;
   /** Output paths to render. */
   outputs: string[];
@@ -143,9 +141,7 @@ export interface Manifest {
   prayfileVersion: string;
   /** Declared sources. */
   sources: ManifestSource[];
-  /** Declared destination targets. */
   targets: ManifestTarget[];
-  /** Declared packages. */
   packages: ManifestPackage[];
   /** Local file embeds. */
   local: ManifestLocal[];
@@ -157,7 +153,6 @@ export interface Manifest {
   prayer_binds?: Record<string, Binds>;
   export_binds?: Record<string, Record<string, Binds>>;
   local_binds?: Record<string, Record<string, Binds>>;
-  /** Render policy. */
   render: RenderPolicy;
   /** Deprecated Prayfile keywords encountered while parsing (`target`, `output`, `agent`). */
   deprecatedKeywords?: string[];
@@ -171,26 +166,29 @@ export const defaultRenderPolicy = (): RenderPolicy => ({
 });
 
 export function canonicalManifest(manifest: Manifest): Manifest {
+  const byName = (a: { name: string }, b: { name: string }) =>
+    a.name.localeCompare(b.name);
+  const legacy = manifest.targets.some(
+    (target) => (target.mode ?? "legacy") === "legacy",
+  );
   return {
     ...manifest,
-    sources: [...manifest.sources].sort((left, right) =>
-      left.name.localeCompare(right.name),
-    ),
-    targets: [...manifest.targets].sort((left, right) =>
-      left.name.localeCompare(right.name),
-    ),
-    packages: [...manifest.packages].sort(
-      (left, right) =>
-        left.name.localeCompare(right.name) ||
-        (left.source ?? "").localeCompare(right.source ?? "") ||
-        left.constraint.localeCompare(right.constraint),
-    ),
-    local: [...manifest.local].sort((left, right) =>
-      left.path.localeCompare(right.path),
-    ),
-    publishRemotes: [...(manifest.publishRemotes ?? [])].sort((left, right) =>
-      left.name.localeCompare(right.name),
-    ),
+    sources: [...manifest.sources].sort(byName),
+    targets: [...manifest.targets].sort(byName),
+    packages: legacy
+      ? [...manifest.packages]
+      : [...manifest.packages].sort(
+          (left, right) =>
+            left.name.localeCompare(right.name) ||
+            (left.source ?? "").localeCompare(right.source ?? "") ||
+            left.constraint.localeCompare(right.constraint),
+        ),
+    local: legacy
+      ? [...manifest.local]
+      : [...manifest.local].sort((left, right) =>
+          left.path.localeCompare(right.path),
+        ),
+    publishRemotes: [...(manifest.publishRemotes ?? [])].sort(byName),
     symbols: Object.fromEntries(
       Object.entries(manifest.symbols ?? {}).sort(([left], [right]) =>
         left.localeCompare(right),
@@ -208,6 +206,7 @@ function sorted(value: unknown): unknown {
       .map((key) => [key, sorted((value as Record<string, unknown>)[key])]),
   );
 }
+
 export function manifestToJson(manifest: Manifest): Record<string, unknown> {
   const canonical = canonicalManifest(manifest);
   return {

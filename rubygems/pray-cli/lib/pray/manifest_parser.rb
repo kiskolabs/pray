@@ -3,6 +3,7 @@
 module Pray
   module ManifestMethods
     class BlockParser
+      include Literal::Statements
       include ParserHelpers
       include ParserBlocks
       include ParserPublish
@@ -165,19 +166,7 @@ module Pray
         pending = @surface.next
         return pending if pending
 
-        while @cursor < @lines.length
-          statement = @lines[@cursor].strip
-          @cursor += 1
-          next if statement.empty?
-
-          while !statement.end_with?(" do") && statement != "end" && @cursor < @lines.length &&
-              (statement.rstrip.end_with?(",") || !Literal.is_balanced?(statement))
-            next_line = @lines[@cursor].strip
-            @cursor += 1
-            next if next_line.empty?
-
-            statement = "#{statement} #{next_line}"
-          end
+        while (statement = next_raw_statement)
           @surface.push_raw(statement)
           pending = @surface.next
           return pending if pending

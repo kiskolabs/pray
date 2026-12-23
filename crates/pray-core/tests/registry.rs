@@ -34,14 +34,17 @@ fn prefers_torrent_sidecar_when_available() {
         ..ManifestPackage::default()
     };
 
-    let resolved_root = resolve_registry_package_root(
+    let pray_core::registry::RegistryPackageResolution {
+        root: resolved_root,
+        signer_fingerprint: _,
+        registry_latest_version: _,
+    } = resolve_registry_package_root(
         &project_root,
         &source_url,
         &declaration,
         &PackageResolutionContext::default(),
     )
-    .expect("torrent sidecar should resolve")
-    .root;
+    .expect("torrent sidecar should resolve");
 
     assert!(resolved_root.join("package.prayspec").exists());
     let counts = read_request_counts(&source_url);

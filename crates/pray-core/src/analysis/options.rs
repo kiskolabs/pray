@@ -68,6 +68,12 @@ impl Settings {
         };
         let error = || PrayError::Usage("invalid analysis configuration".into());
         let mut value: serde_json::Value = serde_json::from_slice(&raw).map_err(|_| error())?;
+        if value["cases"]
+            .as_array()
+            .is_some_and(|cases| cases.len() > 32)
+        {
+            return Err(super::limit());
+        }
         if !value.is_object()
             || value["cases"].as_array().is_some_and(Vec::is_empty)
             || value["cases"]
@@ -97,7 +103,6 @@ impl Settings {
             || !(1..=10000).contains(&s.window)
             || !(1..=10000).contains(&s.long_sentence)
             || !(2..=5).contains(&s.ngram)
-            || s.cases.len() > 32
             || s.cases.iter().any(|c| {
                 !names.insert(&c.name)
                     || c.name.len() > 64

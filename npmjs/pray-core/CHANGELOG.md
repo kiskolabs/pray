@@ -1,6 +1,12 @@
 # CHANGELOG
 
-## Unreleased
+## 1.33.0 (2026-12-23)
+
+- Set `adopt: true` in `materializeProject` to keep edits and deletions when importing a copied Git fork. Pin each new fork to the exact commit you copied.
+- Keep archive and tree digests separate when resolving, locking and verifying packages. Check both before reusing a registry cache entry.
+- Exclude prereleases from wildcard selection and preserve package order for legacy destinations.
+- Reject ambiguous lock markers, invalid publication dates and integers outside the safe range in publication timestamps.
+- Round moving-average type-token ratios consistently at half ties.
 
 ## 1.32.0 (2026-12-22)
 

@@ -15,9 +15,10 @@ module Pray
     end
 
     def reject_symlinks!(root, relative, label)
-      current = Pathname(relative).absolute? ? File::SEPARATOR : root
+      path = Pathname(relative)
+      current = path.absolute? ? File::SEPARATOR : root
       status = nil
-      Pathname(relative).each_filename do |component|
+      path.each_filename do |component|
         current = File.join(current, component)
         status = File.lstat(current)
         raise Error.integrity("#{label} uses a symbolic link: #{relative}") if status.symlink?
@@ -35,11 +36,11 @@ module Pray
       read_regular(File.join(root, relative), label)
     end
 
-    def read_regular(path, label)
+    def read_regular(path, label, limit = nil)
       File.open(path, File::RDONLY | SAFE_OPEN) do |file|
         raise Error.integrity("#{label} is not a regular file") unless file.stat.file?
 
-        file.binmode.read
+        file.binmode.read(limit) || "".b
       end
     end
   end

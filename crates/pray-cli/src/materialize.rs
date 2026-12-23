@@ -26,6 +26,9 @@ pub(crate) fn materialize_package_directory(
             }
             fs::write(path, contents)?;
         }
+        use std::io::Write;
+        fs::File::create_new(staging.join(".pray-artifact-hash"))?
+            .write_all(package.artifact_hash.as_bytes())?;
         Ok(())
     })
 }

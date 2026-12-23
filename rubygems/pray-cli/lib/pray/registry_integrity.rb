@@ -2,6 +2,12 @@
 
 module Pray
   module RegistryIntegrity
+    RECEIPT = ".pray-artifact-hash"
+
+    def record_artifact(root, hash)
+      File.write(File.join(root, RECEIPT), hash, mode: "wx")
+    end
+
     def validate_and_unpack(cache_directory, declaration, selected, artifact_bytes, source_url: nil)
       require_integrity_fields!(declaration.name, selected)
       artifact_hash = Hashing.sha256_prefixed(artifact_bytes)
@@ -15,7 +21,7 @@ module Pray
       Trust.verify_publisher_fingerprint!(source_url, selected) if source_url
       Archive.unpack_praypkg(artifact_bytes, cache_directory)
       spec_path = Resolve.find_prayspec_file(cache_directory)
-      spec = Pray.parse_package_spec(File.read(spec_path)).canonicalized
+      spec = Pray.parse_package_spec(File.read(spec_path))
       validate_package_identity!(cache_directory, declaration, selected, spec)
       actual_tree_hash = spec.tree_hash_for_root(cache_directory)
       if actual_tree_hash != selected.tree_hash
@@ -23,14 +29,12 @@ module Pray
           "package tree hash mismatch for #{declaration.name} #{selected.version}"
         )
       end
+      record_artifact(cache_directory, artifact_hash)
     end
 
     def require_integrity_fields!(package_name, selected)
-      if selected.artifact_hash.to_s.empty?
-        raise Error.integrity("package #{package_name} #{selected.version} is missing artifact_hash")
-      end
-      if selected.tree_hash.to_s.empty?
-        raise Error.integrity("package #{package_name} #{selected.version} is missing tree_hash")
+      %i[artifact_hash tree_hash].each do |field|
+        raise Error.integrity("package #{package_name} #{selected.version} is missing #{field}") if selected[field].to_s.empty?
       end
     end
 
@@ -59,9 +63,10 @@ module Pray
 
     def cache_ready?(cache_directory, selected)
       return false unless File.directory?(cache_directory)
+      return false unless SourcePath.read(cache_directory, RECEIPT, "archive digest") == selected.artifact_hash
 
       spec_path = Resolve.find_prayspec_file(cache_directory)
-      spec = Pray.parse_package_spec(File.read(spec_path)).canonicalized
+      spec = Pray.parse_package_spec(File.read(spec_path))
       spec.version == selected.version && !selected.tree_hash.to_s.empty? &&
         spec.tree_hash_for_root(cache_directory) == selected.tree_hash
     rescue Error, SystemCallError

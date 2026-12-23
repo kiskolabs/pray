@@ -32,7 +32,7 @@ pub fn version_satisfies(version: &str, constraint: &str) -> PrayResult<bool> {
         .filter(|part| !part.is_empty())
         .collect();
     if parts.is_empty() {
-        return Ok(true);
+        return Ok(!is_prerelease(version));
     }
     for part in parts {
         if !version_satisfies_one(version, part)? {
@@ -42,13 +42,51 @@ pub fn version_satisfies(version: &str, constraint: &str) -> PrayResult<bool> {
     Ok(true)
 }
 
+/// Expand only the two-component pessimistic shorthand, such as ~> 2.0.beta.
+pub(crate) fn prerelease_constraint(constraint: String) -> String {
+    let Some((line, label)) = constraint.rsplit_once('.') else {
+        return constraint;
+    };
+    let Some((major, minor)) = line
+        .strip_prefix("~>")
+        .and_then(|s| s.trim_start().split_once('.'))
+    else {
+        return constraint;
+    };
+    if [major, minor]
+        .iter()
+        .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        && label.starts_with(|c: char| c.is_ascii_alphabetic())
+        && label
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    {
+        return format!("{line}-{label}");
+    }
+    constraint
+}
+
+pub(crate) fn is_prerelease(version: &str) -> bool {
+    version
+        .split('+')
+        .next()
+        .is_some_and(|core| core.contains('-'))
+}
+
 fn version_satisfies_one(version: &str, constraint: &str) -> PrayResult<bool> {
     let normalized = normalize_version_constraint(constraint);
     if normalized.is_empty() || normalized == "*" {
-        return Ok(true);
+        return Ok(!is_prerelease(version));
     }
     let version =
         Version::parse(version).map_err(|error| PrayError::Resolution(error.to_string()))?;
+    if let Some(text) = normalized.strip_prefix("~>") {
+        if let Some((line, label)) = text.trim().split_once('-') {
+            let lower = Version::parse(&format!("{line}.0-{label}"))
+                .map_err(|error| PrayError::Resolution(error.to_string()))?;
+            return Ok(version.major == lower.major && version.cmp_precedence(&lower).is_ge());
+        }
+    }
     let req = if normalized.trim_start().starts_with("~>") {
         VersionReq::parse(&ruby_pessimistic_to_semver(&normalized)?)
             .map_err(|error| PrayError::Resolution(error.to_string()))?

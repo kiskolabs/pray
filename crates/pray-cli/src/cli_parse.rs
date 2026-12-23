@@ -21,6 +21,9 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
     let command = iter
         .next()
         .ok_or_else(|| PrayError::Usage("pray requires a command; run pray --help".to_string()))?;
+    if command != "install" && iter.as_slice().iter().any(|arg| arg == "--adopt") {
+        return Err(PrayError::Usage("--adopt is only valid for install".into()));
+    }
     match command.as_str() {
         "analyze" => Ok(Command::Analyze(iter.collect())),
         "manifest" => Ok(Command::Manifest),
@@ -42,12 +45,15 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
         "prayer" => parse_prayer_init_command(iter),
         "repo" => parse_namespaced_init_command("repo", iter, Command::RepoInit),
         "install" => {
+            use pray_core::resolve::GitImport;
+            let mut import = GitImport::Standard;
             let mut locked = false;
             let mut frozen = false;
             let mut offline = false;
             let mut strict = false;
             for argument in iter {
                 match argument.as_str() {
+                    "--adopt" => import = GitImport::Adopt,
                     "--locked" => locked = true,
                     "--frozen" => {
                         locked = true;
@@ -67,7 +73,13 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
                     }
                 }
             }
+            if locked && import == GitImport::Adopt {
+                return Err(PrayError::Usage(
+                    "--adopt cannot be combined with --locked or --frozen".into(),
+                ));
+            }
             Ok(Command::Install {
+                import,
                 locked,
                 frozen,
                 offline,

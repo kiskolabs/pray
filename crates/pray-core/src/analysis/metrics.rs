@@ -19,7 +19,47 @@ struct Stats {
     phrases: Counts,
     repeats: HashMap<String, (usize, Location, Location)>,
     windows: usize,
-    diversity: f64,
+    distinct_by_width: BTreeMap<usize, u64>,
+}
+
+// Compare the fractional sum with an integer by long division. Each remaining
+// fraction is < 1. After n+1 digits the error is < n/base^(n+1), smaller
+// than 1/product(widths), so an undecided comparison is exact equality.
+fn reaches_integer(terms: &mut [(u64, u64)], mut gap: u64) -> bool {
+    const BASE: u64 = 10_000;
+    for _ in 0..=terms.len() {
+        if gap >= terms.len() as u64 {
+            return false;
+        }
+        let mut digits = 0;
+        for (remainder, width) in terms.iter_mut() {
+            *remainder *= BASE;
+            digits += *remainder / *width;
+            *remainder %= *width;
+        }
+        if digits >= gap * BASE {
+            return true;
+        }
+        gap = gap * BASE - digits;
+    }
+    true
+}
+
+#[test]
+fn fractional_carry_agrees_with_cross_multiplication() {
+    for a in 1..=16 {
+        for b in 1..=16 {
+            for i in 0..a {
+                for j in 0..b {
+                    assert_eq!(
+                        reaches_integer(&mut [(i, a), (j, b)], 1),
+                        i * b + j * a >= a * b
+                    );
+                }
+            }
+        }
+    }
+    assert!(reaches_integer(&mut [(2, 3), (2, 3), (2, 3)], 2));
 }
 
 fn rounded(value: f64) -> f64 {
@@ -77,9 +117,26 @@ impl Stats {
             }
             if i + 1 >= size {
                 self.windows += 1;
-                self.diversity += seen.len() as f64 / size as f64;
+                *self.distinct_by_width.entry(size).or_default() += seen.len() as u64;
             }
         }
+    }
+
+    fn mattr(&self) -> f64 {
+        // Round half up in millionths. At most 250,000 windows of width <= 10,000.
+        let windows = self.windows.max(1) as u64;
+        let mut total = windows;
+        let mut fractions = Vec::new();
+        for (&width, &count) in &self.distinct_by_width {
+            let width = width as u64;
+            let scaled = 2_000_000 * count;
+            total += scaled / width;
+            fractions.push((scaled % width, width));
+        }
+        let divisor = 2 * windows;
+        let gap = divisor - total % divisor;
+        let carry = reaches_integer(&mut fractions, gap);
+        (total / divisor + u64::from(carry)) as f64 / 1e6
     }
 
     fn output(&mut self, s: &Settings, stop: &HashSet<&str>) -> Value {
@@ -121,7 +178,7 @@ impl Stats {
                 .sum::<f64>()
                 / (self.words.len().max(2) as f64).log2();
             out["diversity"] = json!({"ttr":ratio(self.words.len(),self.tokens),"hapax":self.words.values().filter(|n|**n==1).count(),
-                "entropy":rounded(entropy),"mattr":rounded(self.diversity/self.windows.max(1) as f64)});
+                "entropy":rounded(entropy),"mattr":self.mattr()});
         }
         if s.enabled("duplicates") {
             let mut rows: Vec<_> = self.repeats.iter().filter(|(_, r)| r.0 > 1).collect();

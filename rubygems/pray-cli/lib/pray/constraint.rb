@@ -16,9 +16,15 @@ module Pray
       end
     end
 
+    def prerelease?(version)
+      version.partition("+").first.include?("-")
+    end
+
     def version_satisfies(version, constraint)
+      return !prerelease?(version) if constraint == "*" || constraint.to_s.strip.empty?
+
       parts = constraint.to_s.split(",").map(&:strip).reject(&:empty?)
-      return true if parts.empty?
+      return !prerelease?(version) if parts.empty?
 
       parsed = Gem::Version.new(version)
       parts.all? { |part| version_satisfies_one(parsed, part) }
@@ -28,7 +34,18 @@ module Pray
 
     def version_satisfies_one(version, constraint)
       normalized = normalize_version_constraint(constraint)
-      return true if normalized.empty? || normalized == "*"
+      return !version.prerelease? if normalized.empty? || normalized == "*"
+
+      if (match = normalized.match(/\A~>\s*(\d+)\.(\d+)-([a-zA-Z][\w-]*)\z/))
+        return version.segments.first == match[1].to_i && version >= Gem::Version.new("#{match[1]}.#{match[2]}.0-#{match[3]}")
+      end
+      return false if version.prerelease? && !normalized.include?("-")
+
+      if (match = normalized.match(/\A(>|<=)\s*(\d+(?:\.\d+)?)\z/))
+        prefix = match[2].split(".").map(&:to_i)
+        greater = (version.release.segments.take(prefix.size) <=> prefix).positive?
+        return (match[1] == ">") ? greater : !greater
+      end
 
       if normalized.start_with?("~>", "^")
         range = release_range(normalized)

@@ -1,6 +1,7 @@
 use crate::lockfile::Lockfile;
 use crate::manifest::{ManifestPackage, ManifestSource};
-use crate::registry::{resolve_local_registry_package_root, RegistryPackageResolution};
+use crate::registry_resolution::resolve_local_registry_package_root;
+use crate::resolve::PackageRootResolution;
 use crate::resolve_context::PackageResolutionContext;
 use crate::resolve_git::resolve_distribution_root;
 use crate::resolve_git_ensure::ensure_git_repository;
@@ -102,7 +103,7 @@ pub(crate) fn resolve_git_package_root(
     git_sources: &GitSourceSet,
     declaration: &ManifestPackage,
     context: &PackageResolutionContext,
-) -> PrayResult<RegistryPackageResolution> {
+) -> PrayResult<PackageRootResolution> {
     let clone_url = source_url.strip_prefix("git+").unwrap_or(source_url);
     let checkout = git_sources.ensure(source_name)?;
     let distribution_root =

@@ -44,7 +44,9 @@ RSpec.describe "CLI.run invocation context" do
       expect(Pray::Invocation.context).to be_nil
 
       Dir.chdir(second) do
-        Pray.materialize_project(manifest_path: File.join(second, "Prayfile"))
+        path = File.join(second, "Prayfile")
+        expect(Pray.materialize_project(manifest_path: path)).to be(true)
+        expect(Pray.materialize_project(manifest_path: path)).to be_nil
       end
       expect(File.read(File.join(second, ".zshrc"))).to eq("second aliases\n")
     ensure

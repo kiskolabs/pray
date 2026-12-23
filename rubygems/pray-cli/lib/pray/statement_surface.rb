@@ -63,7 +63,7 @@ module Pray
       first = after_keyword[0]
       return nil unless ['"', "'", ":"].include?(first)
 
-      brace_offset = find_top_level_char(after_keyword, "{")
+      brace_offset = Literal.find_top_level(after_keyword, "{")
       return nil unless brace_offset
 
       [after_keyword[0...brace_offset].strip, after_keyword[(brace_offset + 1)..]]
@@ -159,38 +159,12 @@ module Pray
     end
 
     def matching_close_brace(input)
-      depth = 1
-      quote = nil
-      escaped = false
-      input.each_char.with_index do |character, index|
-        if quote
-          if escaped
-            escaped = false
-          elsif character == "\\"
-            escaped = true
-          elsif character == quote
-            quote = nil
-          end
-          next
-        end
-
-        case character
-        when '"', "'"
-          quote = character
-        when "{"
-          depth += 1
-        when "}"
-          depth -= 1
-          return index if depth.zero?
-        end
-      end
-      nil
+      matching_close_delimited(input, "{", "}", 1)
     end
 
-    def matching_close_delimited(input, open, close)
-      return nil unless input.start_with?(open)
+    def matching_close_delimited(input, open, close, depth = 0)
+      return nil if depth.zero? && !input.start_with?(open)
 
-      depth = 0
       quote = nil
       escaped = false
       input.each_char.with_index do |character, index|
@@ -210,38 +184,6 @@ module Pray
         elsif character == close
           depth -= 1
           return index if depth.zero?
-        end
-      end
-      nil
-    end
-
-    def find_top_level_char(input, needle)
-      depth = 0
-      quote = nil
-      escaped = false
-      input.each_char.with_index do |character, index|
-        if quote
-          if escaped
-            escaped = false
-          elsif character == "\\"
-            escaped = true
-          elsif character == quote
-            quote = nil
-          end
-          next
-        end
-
-        case character
-        when '"', "'"
-          quote = character
-        when "(", "[", "{"
-          return index if depth.zero? && character == needle
-
-          depth += 1
-        when ")", "]", "}"
-          depth -= 1
-        else
-          return index if depth.zero? && character == needle
         end
       end
       nil

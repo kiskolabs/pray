@@ -10,7 +10,7 @@ module Pray
         @modules = options["modules"]
         @stop = options["stop_words"].to_set
         @tokens = @bytes = @windows = 0
-        @diversity = 0.0
+        @distinct_by_width = Hash.new(0)
         @words = Hash.new(0)
         @starts = Hash.new(0)
         @phrases = Hash.new(0)
@@ -88,7 +88,7 @@ module Pray
           next if i + 1 < size
 
           @windows += 1
-          @diversity += seen.size.fdiv(size)
+          @distinct_by_width[size] += seen.size
         end
       end
 
@@ -106,7 +106,7 @@ module Pray
         end
         {"ttr" => words.size.fdiv([tokens, 1].max).round(6), "hapax" => words.values.count(1),
          "entropy" => (entropy / Math.log2([words.size, 2].max)).round(6),
-         "mattr" => (@diversity / [@windows, 1].max).round(6)}
+         "mattr" => (@distinct_by_width.sum { |k, n| Rational(n, k) } / [@windows, 1].max).round(6).to_f}
       end
     end
   end

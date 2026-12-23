@@ -14,8 +14,8 @@ module Pray
     :name, :version, :source, :path, :tree_hash, :artifact_hash, :artifact,
     :exports, :dependencies, :signer_fingerprint, :upstream, :git_upstream
   ) do
-    def initialize(exports: [], dependencies: [], signer_fingerprint: nil, source: nil, upstream: nil, git_upstream: nil, **kwargs)
-      super(**kwargs, exports: exports, dependencies: dependencies, signer_fingerprint: signer_fingerprint, source: source, upstream: upstream, git_upstream: git_upstream)
+    def initialize(exports: [], dependencies: [], **fields)
+      super(**fields, exports: exports, dependencies: dependencies)
     end
   end
 
@@ -76,65 +76,32 @@ module Pray
     end
 
     def lockfile_to_hash(lockfile)
-      {
-        "prayfile_lock" => lockfile.prayfile_lock,
-        "spec" => lockfile.spec,
-        "generated_by" => lockfile.generated_by,
-        "manifest_hash" => lockfile.manifest_hash,
-        "source" => lockfile.source.map { |entry| source_to_hash(entry) },
-        "package" => lockfile.package.map { |entry| package_to_hash(entry) },
-        "target" => lockfile.target.map { |entry| {"name" => entry.name, "outputs" => entry.outputs} },
-        "managed_span" => lockfile.managed_span.map { |entry| managed_span_to_hash(entry) },
-        "provisioned" => lockfile.provisioned.map { |entry| provisioned_to_hash(entry) }
-      }
+      data = lockfile.to_h.transform_keys(&:to_s).compact
+      data["source"] = lockfile.source.map { |entry| source_to_hash(entry) }
+      data["package"] = lockfile.package.map { |entry| package_to_hash(entry) }
+      data["target"] = lockfile.target.map { |entry| entry.to_h.transform_keys(&:to_s) }
+      data["managed_span"] = lockfile.managed_span.map { |entry| managed_span_to_hash(entry) }
+      data["provisioned"] = lockfile.provisioned.map { |entry| provisioned_to_hash(entry) }
+      data
     end
 
     def source_to_hash(entry)
-      hash = {"name" => entry.name, "kind" => entry.kind, "url" => entry.url}
-      hash["revision"] = entry.revision if entry.revision
-      hash["host_key_fingerprint"] = entry.host_key_fingerprint if entry.host_key_fingerprint
-      hash
+      entry.to_h.transform_keys(&:to_s).compact
     end
 
     def package_to_hash(entry)
-      hash = {
-        "name" => entry.name,
-        "version" => entry.version,
-        "path" => entry.path,
-        "tree_hash" => entry.tree_hash,
-        "artifact_hash" => entry.artifact_hash,
-        "artifact" => entry.artifact,
-        "exports" => entry.exports,
-        "dependencies" => entry.dependencies
-      }
-      hash["source"] = entry.source unless entry.source.nil?
-      hash["signer_fingerprint"] = entry.signer_fingerprint if entry.signer_fingerprint
+      hash = entry.to_h.transform_keys(&:to_s).compact
       hash["git_upstream"] = entry.git_upstream.to_h.transform_keys(&:to_s) if entry.git_upstream
       hash["upstream"] = Upstream.to_lock_hash(entry.upstream) if entry.upstream
       hash
     end
 
     def managed_span_to_hash(entry)
-      {
-        "id" => entry.id,
-        "target" => entry.target,
-        "open_line" => entry.open_line,
-        "close_line" => entry.close_line,
-        "ideal_checksum" => entry.ideal_checksum,
-        "package" => entry.package,
-        "export" => entry.export,
-        "source_checksum" => entry.source_checksum,
-        "silenced" => entry.silenced
-      }
+      entry.to_h.transform_keys(&:to_s)
     end
 
     def provisioned_to_hash(entry)
-      {
-        "path" => entry.path,
-        "content_hash" => entry.content_hash,
-        "package" => entry.package,
-        "export" => entry.export
-      }
+      entry.to_h.transform_keys(&:to_s)
     end
 
     def parse_lockfile(text, complete: false)
@@ -223,55 +190,26 @@ module Pray
         generated_by: data["generated_by"],
         manifest_hash: data["manifest_hash"],
         environment: data["environment"],
-        source: Array(data["source"]).map do |entry|
-          LockSource.new(
-            name: entry["name"],
-            kind: entry["kind"],
-            url: entry["url"],
-            revision: entry["revision"],
-            host_key_fingerprint: entry["host_key_fingerprint"]
-          )
+        source: records(data, "source", LockSource),
+        package: records(data, "package", LockedPackage) do |record, row|
+          record.upstream = Upstream.from_lock_hash(row["upstream"])
+          record.git_upstream = GitUpstreamDeclaration.from_lock_hash(row)
         end,
-        package: Array(data["package"]).map do |entry|
-          LockedPackage.new(
-            name: entry["name"],
-            version: entry["version"],
-            source: entry["source"],
-            path: entry["path"],
-            tree_hash: entry["tree_hash"],
-            artifact_hash: entry["artifact_hash"],
-            artifact: entry["artifact"],
-            exports: entry["exports"] || [],
-            dependencies: entry["dependencies"] || [],
-            signer_fingerprint: entry["signer_fingerprint"],
-            upstream: Upstream.from_lock_hash(entry["upstream"]),
-            git_upstream: GitUpstreamDeclaration.from_lock_hash(entry)
-          )
-        end,
-        target: Array(data["target"]).map { |entry| LockedTarget.new(name: entry["name"], outputs: entry["outputs"] || []) },
-        managed_span: Array(data["managed_span"]).map do |entry|
-          ManagedSpanRecord.new(
-            id: entry["id"],
-            target: entry["target"],
-            open_line: entry["open_line"],
-            close_line: entry["close_line"],
-            ideal_checksum: entry["ideal_checksum"],
-            package: entry["package"],
-            export: entry["export"],
-            source_checksum: entry["source_checksum"],
-            silenced: entry["silenced"]
-          )
-        end,
-        provisioned: Array(data["provisioned"]).map do |entry|
-          ProvisionedFileRecord.new(
-            path: entry["path"],
-            content_hash: entry["content_hash"],
-            package: entry["package"],
-            export: entry["export"]
-          )
-        end
+        target: records(data, "target", LockedTarget) { |record, _| record.outputs ||= [] },
+        managed_span: records(data, "managed_span", ManagedSpanRecord),
+        provisioned: records(data, "provisioned", ProvisionedFileRecord)
       )
     end
+
+    def records(data, section, type)
+      keys = type.members.map(&:to_s)
+      Array(data[section]).map do |row|
+        record = type.new(**row.slice(*keys).transform_keys(&:to_sym))
+        yield record, row if block_given?
+        record
+      end
+    end
+    private_class_method :records
   end
 
   extend LockfileIO

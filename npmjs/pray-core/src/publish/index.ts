@@ -32,6 +32,7 @@ import {
 } from "./report.js";
 import {
   fetchDistributionSettings,
+  torrentDescriptorPresent,
   torrentManifestBytes,
   torrentManifestPath,
   writeTorrentManifest,
@@ -80,11 +81,11 @@ export async function publishToRoot(
       artifactPath,
       packageEntry,
       existing,
-      distribution,
     );
     if (
       existing !== undefined &&
       storedArtifact !== undefined &&
+      torrentDescriptorPresent(distributionRoot, artifactPath, distribution) &&
       storedPublishMatches(storedArtifact, packageEntry, existing)
     ) {
       packageNames.add(packageEntry.declaration.name);

@@ -38,7 +38,7 @@ The model is not one shared rendered file everyone edits. It is three zones with
 
 Package exports live only in the managed zone. They are pinned by recipe and hash. Applications consume them; they do not rewrite them.
 
-Human-owned files under `.agents/` (outside package-managed `.agents/skills/**`) are not locked, not hashed in `Prayfile.lock`, and are re-embedded into rendered output on every `pray render` when listed in `Prayfile`.
+Humans own the source files under `.agents/` outside package-managed `.agents/skills/**`. Every `pray render` reads the listed files again. For each emitted local span, `Prayfile.lock` records a `source_checksum` of the normalized input. This checksum identifies the input used for the embed and gives Pray no permission to overwrite the source file.
 
 RFC 0030 section 45 governs first adoption. A destination becomes managed only after successful adoption. Retain unmarked text around recognized blocks when inserting new markers or replacing all marker IDs. If a previously owned output has no recognized marker pairs left, regeneration may replace the whole output.
 

@@ -134,7 +134,10 @@ pub fn resolve_project_with_options(
 
 #[path = "resolve_project.rs"]
 mod project;
-pub use project::{resolve_manifest_in_context, resolve_project_in_context};
+pub use project::{
+    resolve_manifest_in_context, resolve_project_in_context, resolve_project_with_git_import,
+    GitImport,
+};
 
 #[path = "resolve_implied_source.rs"]
 mod implied_source;

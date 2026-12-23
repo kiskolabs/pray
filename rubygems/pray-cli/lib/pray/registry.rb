@@ -5,6 +5,7 @@ require "net/http"
 require "uri"
 require "fileutils"
 require "pathname"
+require "date"
 require "time"
 require_relative "path_safety"
 require_relative "http_body"
@@ -18,15 +19,8 @@ module Pray
     :version, :artifact, :artifact_hash, :tree_hash, :yanked, :targets, :exports,
     :signer, :signer_fingerprint, :published_at, :signature, :derived_metadata
   ) do
-    def initialize(
-      artifact_hash: nil, tree_hash: nil, yanked: false, targets: [], exports: [],
-      signer: nil, signer_fingerprint: nil, published_at: nil, signature: nil,
-      derived_metadata: nil, **kwargs
-    )
-      super(**kwargs, artifact_hash: artifact_hash, tree_hash: tree_hash, yanked: yanked,
-                      targets: targets, exports: exports, signer: signer,
-                      signer_fingerprint: signer_fingerprint, published_at: published_at,
-                      signature: signature, derived_metadata: derived_metadata)
+    def initialize(yanked: false, targets: [], exports: [], **fields)
+      super(**fields, yanked: yanked, targets: targets, exports: exports)
     end
   end
 
@@ -37,7 +31,7 @@ module Pray
   end
 
   RegistryPackageResolution = Struct.new(
-    :root, :signer_fingerprint, :registry_latest_version
+    :root, :signer_fingerprint, :registry_latest_version, :artifact_hash
   )
 
   module Registry
@@ -59,31 +53,9 @@ module Pray
       end
 
       metadata = fetch_package_metadata(source_url, declaration.name, offline: offline)
-      registry_latest_version = registry_latest_version_label(metadata)
-      selected = select_package_version(metadata, declaration.constraint, preferred_version, strict: strict)
-      require_integrity_fields!(declaration.name, selected)
-      cache_directory = local_package_directory(project_root, source_url, declaration, selected, offline)
-
-      if cache_ready?(cache_directory, selected)
-        return RegistryPackageResolution.new(
-          root: cache_directory,
-          signer_fingerprint: selected.signer_fingerprint,
-          registry_latest_version: registry_latest_version
-        )
+      resolve_selected(project_root, source_url, source_url, declaration, metadata, preferred_version, strict, offline) do |artifact|
+        read_artifact_bytes(source_url, artifact)
       end
-
-      raise Error.resolution(offline_package_error(declaration.name, selected.version)) if offline
-
-      artifact_bytes = read_artifact_bytes(source_url, selected.artifact)
-      RegistryInstall.install_artifact_to_cache(
-        cache_directory, declaration, selected, artifact_bytes, source_url: source_url
-      )
-
-      RegistryPackageResolution.new(
-        root: cache_directory,
-        signer_fingerprint: selected.signer_fingerprint,
-        registry_latest_version: registry_latest_version
-      )
     end
 
     def resolve_local_registry_package_root(project_root, source_key, source_root, declaration, preferred_version: nil, offline: false, strict: false)
@@ -97,30 +69,29 @@ module Pray
       end
 
       metadata = parse_metadata(File.read(metadata_path, encoding: "UTF-8"))
-      registry_latest_version = registry_latest_version_label(metadata)
+      resolve_selected(project_root, source_key, source_root, declaration, metadata, preferred_version, strict, offline) do |artifact|
+        read_local_artifact_bytes(source_root, artifact, offline: offline)
+      end
+    end
+
+    def resolve_selected(project_root, source_key, origin, declaration, metadata, preferred_version, strict, offline)
       selected = select_package_version(metadata, declaration.constraint, preferred_version, strict: strict)
       require_integrity_fields!(declaration.name, selected)
       cache_directory = local_package_directory(project_root, source_key, declaration, selected, offline)
 
-      if cache_ready?(cache_directory, selected)
-        return RegistryPackageResolution.new(
-          root: cache_directory,
-          signer_fingerprint: selected.signer_fingerprint,
-          registry_latest_version: registry_latest_version
+      unless cache_ready?(cache_directory, selected)
+        raise Error.resolution(offline_package_error(declaration.name, selected.version)) if offline
+
+        RegistryInstall.install_artifact_to_cache(
+          cache_directory, declaration, selected, yield(selected.artifact), source_url: origin
         )
       end
-
-      raise Error.resolution(offline_package_error(declaration.name, selected.version)) if offline
-
-      artifact_bytes = read_local_artifact_bytes(source_root, selected.artifact, offline: offline)
-      RegistryInstall.install_artifact_to_cache(
-        cache_directory, declaration, selected, artifact_bytes, source_url: source_root
-      )
 
       RegistryPackageResolution.new(
         root: cache_directory,
         signer_fingerprint: selected.signer_fingerprint,
-        registry_latest_version: registry_latest_version
+        artifact_hash: selected.artifact_hash,
+        registry_latest_version: registry_latest_version_label(metadata)
       )
     end
 
@@ -142,27 +113,25 @@ module Pray
     end
 
     def version_from_hash(entry)
-      RegistryPackageVersion.new(
-        version: entry["version"],
-        artifact: entry["artifact"],
-        artifact_hash: entry["artifact_hash"],
-        tree_hash: entry["tree_hash"],
-        yanked: entry["yanked"] || false,
-        targets: entry["targets"] || [],
-        exports: entry["exports"] || [],
-        signer: entry["signer"],
-        signer_fingerprint: entry["signer_fingerprint"],
-        published_at: entry.key?("published_at") ? publish_timestamp_from_value(entry["published_at"]) : nil,
-        signature: entry["signature"],
-        derived_metadata: entry["derived_metadata"]
-      )
+      fields = entry.slice(*RegistryPackageVersion.members.map(&:to_s))
+      fields["published_at"] = publish_timestamp_from_value(fields["published_at"]) if fields.key?("published_at")
+      fields["targets"] ||= []
+      fields["exports"] ||= []
+      fields["yanked"] ||= false
+      RegistryPackageVersion.new(**fields.transform_keys(&:to_sym))
     end
 
     def publish_timestamp_from_value(value)
       timestamp = case value
       when nil then return nil
       when Integer then value
-      when String then value.match?(/\A\d+\z/) ? value.to_i : Time.iso8601(value).to_i
+      when String
+        if value.match?(/\A\d+\z/)
+          value.to_i
+        elsif value.match?(/\A\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z/)
+          year, month, day = value[0, 10].split("-").map(&:to_i)
+          Time.iso8601(value).to_i if Date.valid_date?(year, month, day, Date::GREGORIAN)
+        end
       end
       unless timestamp&.between?(0, 253_402_300_799)
         raise Error.integrity("registry published_at must be whole UTC Unix seconds")

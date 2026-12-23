@@ -11,19 +11,20 @@ module Pray
       return unless declaration.path && spec.git_upstream
 
       upstream = spec.git_upstream
+      adopt = options.adopt && !previous&.git_upstream
       refresh = options.refresh_git_upstreams &&
         (options.ignore_locked_versions || options.unlocked_packages.include?(declaration.name))
-      base, selected = select_snapshots(upstream, declaration.name, previous, refresh, options.offline)
+      base, selected = select_snapshots(upstream, declaration.name, previous, refresh, options)
       unchanged = !selected
       selected ||= base if refresh && options.update_manifest
       return Result.new(base.lock) unless selected
 
-      before = mapped(upstream, base&.files || {})
       after = mapped(upstream, selected.files)
+      before = adopt ? after : mapped(upstream, base&.files || {})
       paths = before.keys | after.keys
       local = local_files(root, paths)
       line_merged = []
-      merged = merge_files(declaration.name, before, after, local, base&.lock&.commit, selected.lock.commit, line_merged)
+      merged = adopt ? local : merge_files(declaration.name, before, after, local, base&.lock&.commit, selected.lock.commit, line_merged)
 
       files, next_spec = combined_files(root, spec, paths, merged, unchanged, local, spec_text)
       Result.new(selected.lock, files, Changes.new(spec_path, spec_text.b, local, files, line_merged, before, after, next_spec))
@@ -46,15 +47,20 @@ module Pray
 
       details = Upstream.format_fork_entries(conflicts, "conflicts", &:describe)
       transition = base ? "refreshing #{base} to #{selected}" : "importing #{selected}"
-      raise Error.resolution("upstream merge conflict for #{name} while #{transition} in #{details}")
+      hint = ". Use pray install --adopt only with the exact source commit of each copy." unless base
+      raise Error.resolution("upstream merge conflict for #{name} while #{transition} in #{details}#{hint}")
     end
 
-    def select_snapshots(upstream, name, previous, refresh, offline)
+    def select_snapshots(upstream, name, previous, refresh, options)
+      offline = options.offline
       if previous&.upstream
         raise Error.integrity("the existing lock names a package upstream. Initialize a new fork for the Git source.")
       end
 
       locked = previous&.git_upstream
+      if options.adopt && !locked && !upstream.fixed?
+        raise Error.resolution("--adopt requires a commit pin for #{name}. Use the exact source commit of the copy.")
+      end
       locked&.check_mapping!(upstream)
       GitUpstreamCache.open(upstream) do |cache|
         base = locked_base(cache, name, locked, offline)
@@ -93,12 +99,7 @@ module Pray
         raise Error.integrity("Git fork entry #{path} is not a regular file") unless status.file?
 
         limit = [remaining, ResourceLimits::MAX_ARCHIVE_ENTRY_BYTES].min
-        bytes = File.open(File.join(root, path), File::RDONLY | File::NOFOLLOW | File::NONBLOCK) do |file|
-          raise Error.integrity("Git fork entry #{path} is not a regular file") unless file.stat.file?
-
-          file.binmode
-          file.read(limit + 1) || "".b
-        end
+        bytes = SourcePath.read_regular(File.join(root, path), "Git fork entry #{path}", limit + 1)
         raise Error.integrity("Git fork file #{path} exceeds package limits") if bytes.bytesize > limit
 
         remaining -= bytes.bytesize

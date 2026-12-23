@@ -178,23 +178,22 @@ fn run(arguments: Vec<String>, json_preview: &mut bool) -> PrayResult<()> {
         } => update_command(package, major, latest, dry_run, json, diff, expect),
         Command::Unlock { package } => unlock_command(package),
         Command::Install {
+            import,
             locked,
             frozen,
             offline,
             strict,
-        } => {
-            install_command(
-                locked,
-                frozen,
-                ResolveOptions {
-                    offline,
-                    fail_on_yanked: strict,
-                    ..ResolveOptions::default()
-                },
-                false,
-            )?;
-            Ok(())
-        }
+        } => install_command(
+            locked,
+            frozen,
+            ResolveOptions {
+                offline,
+                fail_on_yanked: strict,
+                ..ResolveOptions::default()
+            },
+            import,
+        )
+        .map(|_| ()),
         Command::Plan { remote } => plan_command(remote),
         Command::Apply => apply_command(),
         Command::Render { check } => render_command(check),

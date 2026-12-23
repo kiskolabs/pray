@@ -147,6 +147,10 @@ pub(super) fn package_from_call(
     } else {
         "*".to_string()
     };
+    let constraint = match keywords.get("prerelease").and_then(|v| v.as_bool()) {
+        Some(true) => crate::constraint::prerelease_constraint(constraint),
+        _ => constraint,
+    };
     let mut exports = keyword_array(&keywords, "exports");
     if let Some(export) = keywords.get("export").and_then(|value| value.as_string()) {
         if !exports.contains(&export.to_string()) {

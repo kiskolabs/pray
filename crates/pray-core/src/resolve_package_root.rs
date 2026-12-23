@@ -1,7 +1,9 @@
 use crate::local_prayer::path_source_package_directory;
 use crate::lockfile::Lockfile;
 use crate::manifest::{ManifestPackage, ManifestSource};
-use crate::registry::{resolve_local_registry_package_root, resolve_registry_package_root};
+use crate::registry_resolution::{
+    resolve_local_registry_package_root, resolve_registry_package_root,
+};
 use crate::resolve_context::{PackageResolutionContext, ResolveOptions};
 use crate::resolve_git_sources::{resolve_git_package_root, GitSourceSet};
 use crate::resolve_host_sources::HostSourceSet;
@@ -17,6 +19,7 @@ pub(crate) struct PackageRootResolution {
     pub root: PathBuf,
     pub directory_check: Option<crate::source_path::DirectoryCheck>,
     pub artifact: Option<String>,
+    pub artifact_hash: Option<String>,
     pub signer_fingerprint: Option<String>,
     pub registry_latest_version: Option<String>,
 }
@@ -41,13 +44,12 @@ pub(crate) fn resolve_package_root(
         return declared_package(project_root, path, None);
     }
     if let Some(tarball) = &declaration.tarball {
+        let (root, hash) =
+            crate::resolve_tarball::resolve_tarball_package_root(project_root, tarball, options)?;
         return Ok(PackageRootResolution {
             directory_check: None,
-            root: crate::resolve_tarball::resolve_tarball_package_root(
-                project_root,
-                tarball,
-                options,
-            )?,
+            root,
+            artifact_hash: Some(hash),
             artifact: None,
             signer_fingerprint: None,
             registry_latest_version: None,
@@ -61,20 +63,13 @@ pub(crate) fn resolve_package_root(
         let context = PackageResolutionContext::from_lockfile(lockfile, &declaration.name, options);
         if let Some(local_path) = user_config.local.source.get(&source_name) {
             let source_root = project_root.join(local_path);
-            let resolved = resolve_local_registry_package_root(
+            return resolve_local_registry_package_root(
                 project_root,
                 &format!("local:{source_name}"),
                 &source_root,
                 declaration,
                 &context,
-            )?;
-            return Ok(PackageRootResolution {
-                directory_check: None,
-                root: resolved.root,
-                artifact: None,
-                signer_fingerprint: resolved.signer_fingerprint,
-                registry_latest_version: resolved.registry_latest_version,
-            });
+            );
         }
         if source.kind == "path" {
             let directory = path_source_package_directory(&source_name, &declaration.name);
@@ -97,32 +92,17 @@ pub(crate) fn resolve_package_root(
             return declared_package(&prayers_root, &directory, Some(artifact));
         }
         if source.kind == "registry" || source.kind == "static index" || source.kind == "pray_ssh" {
-            let resolved =
-                resolve_registry_package_root(project_root, &source.url, declaration, &context)?;
-            return Ok(PackageRootResolution {
-                directory_check: None,
-                root: resolved.root,
-                artifact: None,
-                signer_fingerprint: resolved.signer_fingerprint,
-                registry_latest_version: resolved.registry_latest_version,
-            });
+            return resolve_registry_package_root(project_root, &source.url, declaration, &context);
         }
         if source.kind == "git" {
-            let resolved = resolve_git_package_root(
+            return resolve_git_package_root(
                 project_root,
                 &source_name,
                 &source.url,
                 git_sources,
                 declaration,
                 &context,
-            )?;
-            return Ok(PackageRootResolution {
-                directory_check: None,
-                root: resolved.root,
-                artifact: None,
-                signer_fingerprint: resolved.signer_fingerprint,
-                registry_latest_version: resolved.registry_latest_version,
-            });
+            );
         }
         return Err(PrayError::Unsupported(format!(
             "source kind {} not implemented yet",
@@ -139,6 +119,7 @@ pub(crate) fn resolve_package_root(
         directory_check: None,
         root: project_root.join(slug),
         artifact: None,
+        artifact_hash: None,
         signer_fingerprint: None,
         registry_latest_version: None,
     })
@@ -155,6 +136,7 @@ fn declared_package(
         root,
         directory_check: Some(directory_check),
         artifact,
+        artifact_hash: None,
         signer_fingerprint: None,
         registry_latest_version: None,
     })

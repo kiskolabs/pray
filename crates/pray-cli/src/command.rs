@@ -16,6 +16,7 @@ pub(crate) enum Command {
         from: Option<PathBuf>,
     },
     Install {
+        import: pray_core::resolve::GitImport,
         locked: bool,
         frozen: bool,
         offline: bool,

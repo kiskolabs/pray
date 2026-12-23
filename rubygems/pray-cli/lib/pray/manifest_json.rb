@@ -42,30 +42,15 @@ module Pray
     end
 
     def source_fields(source)
-      fields = {
-        "name" => source.name,
-        "kind" => source.kind,
-        "url" => source.url
-      }
-      fields["subdir"] = source.subdir if source.subdir
-      fields["rev"] = source.rev if source.rev
-      fields["tag"] = source.tag if source.tag
-      fields
+      source.to_h.compact.transform_keys(&:to_s)
     end
 
     def target_fields(target)
-      fields = {
-        "name" => target.name,
-        "outputs" => target.outputs,
-        "skills" => target.skills,
-        "commands" => target.commands,
-        "rules" => target.rules,
-        "max_bytes" => target.max_bytes,
-        "mode" => target.mode || "legacy",
-        "scoped" => target.scoped || false,
-        "entries" => (target.entries || []).map { |entry| entry_fields(entry) }
-      }
-      fields["header"] = target.header unless target.header.nil?
+      fields = target.to_h.transform_keys(&:to_s)
+      fields["mode"] ||= "legacy"
+      fields["scoped"] ||= false
+      fields["entries"] = Array(target.entries).map { |entry| entry_fields(entry) }
+      fields.delete("header") if target.header.nil?
       fields
     end
 
@@ -78,22 +63,8 @@ module Pray
     end
 
     def package_fields(package)
-      fields = {
-        "name" => package.name,
-        "constraint" => package.constraint,
-        "source" => package.source,
-        "exports" => package.exports,
-        "targets" => package.targets,
-        "features" => package.features,
-        "groups" => package.groups,
-        "optional" => package.optional,
-        "path" => package.path,
-        "git" => package.git,
-        "tag" => package.tag,
-        "rev" => package.rev,
-        "tarball" => package.tarball,
-        "oci" => package.oci
-      }
+      fields = %w[name constraint source exports targets features groups optional path git tag rev tarball oci]
+        .to_h { |key| [key, package[key]] }
       fields["only"] = package.only unless package.only.empty?
       fields["except"] = package.except unless package.except.empty?
       fields["file"] = package.file if package.file
@@ -114,12 +85,7 @@ module Pray
     end
 
     def render_fields(render)
-      {
-        "mode" => render.mode,
-        "conflict" => render.conflict,
-        "churn" => render.churn,
-        "header" => render.header
-      }
+      render.to_h.transform_keys(&:to_s)
     end
   end
 end

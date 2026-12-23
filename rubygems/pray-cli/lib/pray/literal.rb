@@ -11,15 +11,52 @@ module Pray
       def as_map = (kind == :map) ? value : nil
     end
 
+    module Statements
+      def next_raw_statement
+        while @cursor < @lines.length
+          statement = @lines[@cursor].strip
+          @cursor += 1
+          next if statement.empty?
+
+          while !statement.end_with?(" do") && statement != "end" && @cursor < @lines.length &&
+              (statement.end_with?(",") || !Literal.is_balanced?(statement))
+            next_line = @lines[@cursor].strip
+            @cursor += 1
+            statement = "#{statement} #{next_line}" unless next_line.empty?
+          end
+          return statement
+        end
+        nil
+      end
+    end
+
     module_function
 
     def split_top_level(input, separator)
       output = []
       start = 0
+      each_top_level(input, separator) do |index|
+        segment = input[start...index].strip
+        output << segment unless segment.empty?
+        start = index + separator.length
+      end
+      tail = input[start..].strip
+      output << tail unless tail.empty?
+      output
+    end
+
+    def find_top_level(input, token)
+      each_top_level(input, token) { |index| return index }
+      nil
+    end
+
+    def each_top_level(input, token)
+      return unless input.include?(token)
+
       depth = 0
       quote = nil
       escaped = false
-
+      first = token[0]
       input.each_char.with_index do |character, index|
         if quote
           if escaped
@@ -32,61 +69,13 @@ module Pray
           next
         end
 
+        yield index if depth.zero? && character == first && input[index, token.length] == token
         case character
-        when '"', "'"
-          quote = character
-        when "[", "{", "("
-          depth += 1
-        when "]", "}", ")"
-          depth -= 1
-        else
-          if character == separator && depth.zero?
-            segment = input[start...index].strip
-            output << segment unless segment.empty?
-            start = index + 1
-          end
+        when '"', "'" then quote = character
+        when "[", "{", "(" then depth += 1
+        when "]", "}", ")" then depth -= 1
         end
       end
-
-      tail = input[start..].strip
-      output << tail unless tail.empty?
-      output
-    end
-
-    def find_top_level(input, token)
-      return nil unless input.include?(token)
-      depth = 0
-      quote = nil
-      escaped = false
-      index = 0
-
-      while index < input.length
-        character = input[index]
-        if quote
-          if escaped
-            escaped = false
-          elsif character == "\\"
-            escaped = true
-          elsif character == quote
-            quote = nil
-          end
-          index += 1
-          next
-        end
-
-        case character
-        when '"', "'"
-          quote = character
-        when "[", "{", "("
-          depth += 1
-        when "]", "}", ")"
-          depth -= 1
-        else
-          return index if depth.zero? && input[index, token.length] == token
-        end
-        index += 1
-      end
-      nil
     end
 
     def is_balanced?(input)
@@ -117,6 +106,9 @@ module Pray
     end
 
     def parse_literal(input)
+      if (match = /\A(?:"([^"\\]*)"|'([^'\\]*)')\z/.match(input))
+        return LiteralValue.new(kind: :string, value: match[1] || match[2])
+      end
       parser = Parser.new(input)
       value = parser.parse_value
       parser.skip_whitespace

@@ -547,6 +547,16 @@ The [render markers](#render-markers) section shows the canonical Markdown form 
 
 Prayfile separates detection from materialization.
 
+### Keep edits in a copied Git fork
+
+Check that `pray help install` lists `--adopt` before using it. Older clients may ignore an unfamiliar option. Save a separate copy of the fork first.
+
+For a path package with a [Git upstream](rfcs/0123-git-path-fork-upstream.md), set `commit:` (or `rev:`) to the full ID of the commit you originally copied. Check every new Git fork in the project. A newer pin can hide upstream changes. If you cannot establish the source commit, import into a separate directory and reconcile the copies there.
+
+Run `pray install --adopt` once. The command keeps edited files, leaves deleted files absent and removes them from `spec.files`. It records the upstream tree as the merge base. Review the fork, its prayspec, the rendered files and `Prayfile.lock` against your saved copy. `pray verify --strict` checks the resulting installation. It cannot tell whether the pin was the source of the copy.
+
+Ordinary `pray install` still refuses conflicting first imports and restores missing upstream files. Adoption requires a new Git fork, rejects new branch or tag pins and cannot be combined with `--locked` or `--frozen`. Existing locked forks keep their bases. To preview a later change, edit the upstream pin and run `pray update PACKAGE --dry-run --diff`.
+
 ### Adopt an existing instruction file
 
 These safeguards and the JSON preview below require pray 1.30.0 or later. Check the installed CLI with `pray help update`. Keep an independent backup before the first install with any version.

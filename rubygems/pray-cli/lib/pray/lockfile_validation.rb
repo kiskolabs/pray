@@ -23,6 +23,9 @@ module Pray
           raise Error.parse("lockfile", "#{field} must be an array of tables")
         end
         rows.each { |row| validate_fields(field, row) } if complete
+        if field == "managed_span" && rows.uniq { |row| [row["target"], row["id"]] }.size != rows.size
+          raise Error.parse("lockfile", "duplicate managed marker ID in target")
+        end
       end
       %w[upstream git_upstream].each do |field|
         if data["package"]&.any? { |package| package.key?(field) && !package[field].is_a?(Hash) }
@@ -75,6 +78,8 @@ module Pray
     end
 
     def validate_span(row)
+      raise Error.parse("lockfile", "invalid marker ID") unless row["id"].match?(/\A[a-z0-9]{8,16}\z/)
+
       first = row["open_line"]
       last = row["close_line"]
       unless first.is_a?(Integer) && first.positive? && last.is_a?(Integer) && last > first

@@ -1,6 +1,4 @@
 use crate::materialize::archive_prayspec_bytes;
-use crate::torrent_manifest_path;
-use pray_core::distribution::RegistryDistributionSettings;
 use pray_core::hashing::sha256_prefixed;
 use pray_core::package_integrity::{
     archive_matches_prayspec, read_package_artifact, verify_package_signature,
@@ -14,7 +12,6 @@ pub(crate) fn stored_package_artifact(
     artifact_path: &str,
     package: &ResolvedPackage,
     existing: &RegistryPackageVersion,
-    distribution: &RegistryDistributionSettings,
 ) -> Option<Vec<u8>> {
     if existing.artifact != artifact_path
         || existing.tree_hash.as_deref() != Some(package.tree_hash.as_str())
@@ -23,12 +20,9 @@ pub(crate) fn stored_package_artifact(
     }
     let artifact_bytes = read_package_artifact(root, artifact_path).ok()??;
     let artifact_hash = sha256_prefixed(&artifact_bytes);
-    let descriptor_ok =
-        !distribution.allows_torrent() || root.join(torrent_manifest_path(artifact_path)).is_file();
     (existing.artifact_hash.as_deref() == Some(artifact_hash.as_str())
-        && stored_prayspec_matches(&artifact_bytes, package)
-        && descriptor_ok)
-        .then_some(artifact_bytes)
+        && stored_prayspec_matches(&artifact_bytes, package))
+    .then_some(artifact_bytes)
 }
 
 /// A stored row is current when its own recorded signature still authenticates the

@@ -58,7 +58,7 @@ class ResolutionProbe
   def rust
     bench = "crates/pray-bench/examples/compat_bench.rs"
     markers = {
-      manifest: ["let manifest_text =", "resolve_manifest_in_context(manifest_path,"],
+      manifest: ["let manifest_text =", "resolve_manifest(manifest_path,"],
       manifest_hash: ["let manifest_hash =", "let sources = source_map"],
       root: ["let PackageRootResolution {", "let mut reader ="],
       discover: ["let mut reader =", "let spec_text = reader.read_spec"],

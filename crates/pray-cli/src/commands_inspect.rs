@@ -3,12 +3,12 @@ use crate::apply_report::{
     MaterializationMode,
 };
 use crate::cache_clean::clean_unused_registry_cache;
-use crate::commands_materialize::resolve_project_for_materialization;
 use crate::commands_update::{
     constraint_preview_options, preview_remote_updates, remote_preview_options,
 };
 use crate::lockfile_ops::build_lockfile;
 use crate::materialize::remove_path_if_exists;
+use crate::project_paths::resolve_project_with_git_refresh_fallback;
 use crate::project_paths::{
     load_manifest, locked_package, lockfile_path, manifest_path, resolve_project,
     resolve_project_with_options, workspace_root,
@@ -37,7 +37,11 @@ pub(crate) fn plan_command(remote: bool) -> PrayResult<()> {
     let project = if remote {
         resolve_project_with_options(&manifest_path(), &options)?
     } else {
-        resolve_project_for_materialization(&options, false, false)?
+        resolve_project_with_git_refresh_fallback(
+            pray_core::resolve::GitImport::Standard,
+            &options,
+            true,
+        )?
     };
     let rendered = render_project(&project)?;
     let previous_lockfile = read_lockfile(&lockfile_path()).ok();

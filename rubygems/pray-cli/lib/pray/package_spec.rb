@@ -29,6 +29,8 @@ module Pray
       keywords = []
       keywords << "spec.skills" unless skills.nil? || skills.empty?
       keywords << "skill" if (exports || {}).values.any? { |export| export.kind == "skill" }
+      return keywords if keywords.empty?
+
       Manifest.new(deprecated_keywords: keywords).deprecation_warnings
     end
 
@@ -94,56 +96,31 @@ module Pray
 
           exports[name] = PackageExport.new(
             inputs: inputs&.map { |item| string_from_value(item) },
-            kind: map_string(entry, "type") || "fragment",
-            path: map_string(entry, "path") || raise(Error.parse("prayspec", "export #{name} missing path")),
-            summary: map_string(entry, "summary"),
-            only: map_string_array(entry, "only"),
-            except: map_string_array(entry, "except"),
-            default_path: map_string(entry, "default_path")
+            kind: entry["type"]&.as_string || "fragment",
+            path: entry["path"]&.as_string || raise(Error.parse("prayspec", "export #{name} missing path")),
+            summary: entry["summary"]&.as_string,
+            only: keyword_array(entry, "only"),
+            except: keyword_array(entry, "except"),
+            default_path: entry["default_path"]&.as_string
           )
         end
         exports
       end
 
-      def parse_skills(value)
-        map = Literal.parse_literal_map(value)
-        map.transform_values do |literal|
+      def named_paths(value, label, type)
+        Literal.parse_literal_map(value).transform_values do |literal|
           entry = literal.as_map
-          raise Error.parse("prayspec", "skill must be a map") unless entry
+          raise Error.parse("prayspec", "#{label} must be a map") unless entry
 
-          PackageSkill.new(
-            path: map_string(entry, "path") || raise(Error.parse("prayspec", "skill missing path")),
-            summary: map_string(entry, "summary")
-          )
-        end
-      end
+          path = entry["path"]&.as_string
+          raise Error.parse("prayspec", "#{label} missing path") unless path
 
-      def parse_templates(value)
-        map = Literal.parse_literal_map(value)
-        map.transform_values do |literal|
-          entry = literal.as_map
-          raise Error.parse("prayspec", "template must be a map") unless entry
-
-          PackageTemplate.new(
-            path: map_string(entry, "path") || raise(Error.parse("prayspec", "template missing path")),
-            summary: map_string(entry, "summary")
-          )
+          type.new(path: path, summary: entry["summary"]&.as_string)
         end
       end
 
       def parse_string_map(value)
         Literal.parse_literal_map(value).transform_values { |literal| string_from_value(literal) }
-      end
-
-      def map_string(map, key)
-        map[key]&.as_string
-      end
-
-      def map_string_array(map, key)
-        values = map[key]&.as_array
-        return [] unless values
-
-        values.filter_map(&:as_string)
       end
 
       def array_of_strings(value)
@@ -159,10 +136,6 @@ module Pray
         raise Error.parse("prayspec", "expected string-like literal, found #{value.inspect}") unless text
 
         text
-      end
-
-      def string_from_literal(value)
-        string_from_value(Literal.parse_literal(value))
       end
     end
 
@@ -182,7 +155,7 @@ module Pray
       def parse_root
         expect_start!
         spec = PackageSpec.new
-        while (statement = next_statement)
+        while (statement = next_raw_statement)
           if statement == "end"
             package = spec.canonicalized
             package.validate_relative_paths!
@@ -196,7 +169,7 @@ module Pray
       end
 
       def expect_start!
-        statement = next_statement
+        statement = next_raw_statement
         raise Error.parse("prayspec", "empty package spec") unless statement
         unless statement.start_with?("Package::Specification.new")
           raise Error.parse("prayspec", "expected Package::Specification.new")
@@ -226,38 +199,21 @@ module Pray
         end
       end
 
-      STRING_ASSIGNMENTS = {
-        "name" => :name=,
-        "version" => :version=,
-        "summary" => :summary=,
-        "description" => :description=,
-        "license" => :license=,
-        "homepage" => :homepage=,
-        "source_code_uri" => :source_code_uri=,
-        "changelog_uri" => :changelog_uri=,
-        "prayfile_version" => :prayfile_version=,
-        "pray_version" => :prayfile_version=
-      }.freeze
-
       def apply_assignment(spec, field, value)
-        setter = STRING_ASSIGNMENTS[field]
-        if setter
-          spec.public_send(setter, string_from_literal(value))
-          return
-        end
-
         case field
-        when "authors" then spec.authors = array_of_strings(value)
-        when "maintainers" then spec.maintainers = array_of_strings(value)
-        when "files" then spec.files = array_of_strings(value)
-        when "targets" then spec.targets = array_of_strings(value)
-        when "related" then spec.related = array_of_strings(value)
+        when "name", "version", "summary", "description", "license", "homepage",
+             "source_code_uri", "changelog_uri", "prayfile_version"
+          spec[field] = string_from_literal(value)
+        when "pray_version"
+          spec.prayfile_version = string_from_literal(value)
+        when "authors", "maintainers", "files", "targets", "related"
+          spec[field] = array_of_strings(value)
         when "types", "inputs"
           raise Error.parse("prayspec", "duplicate #{field}") if spec[field]
           spec[field] = Literal.parse_literal_map(value).transform_values { |v| Inputs.data(v) }
         when "exports" then spec.exports = parse_exports(value)
-        when "skills" then spec.skills = parse_skills(value)
-        when "templates" then spec.templates = parse_templates(value)
+        when "skills" then spec.skills = named_paths(value, "skill", PackageSkill)
+        when "templates" then spec.templates = named_paths(value, "template", PackageTemplate)
         when "adapters" then spec.adapters = parse_string_map(value)
         when "metadata" then spec.metadata = Literal.parse_literal_map(value)
         else
@@ -265,24 +221,7 @@ module Pray
         end
       end
 
-      def next_statement
-        while @cursor < @lines.length
-          statement = @lines[@cursor].strip
-          @cursor += 1
-          next if statement.empty?
-
-          while !statement.end_with?(" do") && statement != "end" && @cursor < @lines.length &&
-              (statement.end_with?(",") || !Literal.is_balanced?(statement))
-            next_line = @lines[@cursor].strip
-            @cursor += 1
-            next if next_line.empty?
-
-            statement = "#{statement} #{next_line}"
-          end
-          return statement
-        end
-        nil
-      end
+      include Literal::Statements
     end
   end
 

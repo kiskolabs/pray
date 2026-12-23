@@ -135,11 +135,9 @@ export function settings(raw: string, forceFrequency = false) {
     !inRange(options.long_sentence, 1, 10000)
   )
     invalid();
-  if (
-    cases !== undefined &&
-    (!Array.isArray(cases) || !cases.length || cases.length > 32)
-  )
+  if (cases !== undefined && (!Array.isArray(cases) || !cases.length))
     invalid();
+  if (Array.isArray(cases) && cases.length > 32) limit();
   const scenarios: Scenario[] = (cases ?? []).map(scenario);
   if (new Set(scenarios.map((c) => c.name)).size !== scenarios.length)
     invalid();

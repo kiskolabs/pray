@@ -186,14 +186,8 @@ fn stored_artifact_cannot_follow_a_symlink() {
             tree_hash: Some(package.tree_hash.clone()),
             ..Default::default()
         };
-        let settings = pray_core::distribution::RegistryDistributionSettings {
-            protocols: vec!["http".into()],
-            ..Default::default()
-        };
         let read = || {
-            crate::publish_integrity::stored_package_artifact(
-                root, "stored", package, &existing, &settings,
-            )
+            crate::publish_integrity::stored_package_artifact(root, "stored", package, &existing)
         };
         assert!(read().is_none());
         fs::remove_file(root.join("stored")).unwrap();

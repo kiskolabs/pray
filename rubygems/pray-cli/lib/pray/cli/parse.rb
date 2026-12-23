@@ -14,24 +14,18 @@ module Pray
         check: extract_flag!(arguments, "--check"),
         strict: extract_flag!(arguments, "--strict"),
         semantic: extract_flag!(arguments, "--semantic"),
-        locked: false,
-        frozen: false,
-        offline: false,
+        locked: extract_flag!(arguments, "--locked"),
+        frozen: extract_flag!(arguments, "--frozen"),
+        offline: extract_flag!(arguments, "--offline"),
         targets: []
       }
-
-      arguments.each do |argument|
-        case argument
-        when "--locked" then flags[:locked] = true
-        when "--frozen" then flags[:locked] = flags[:frozen] = true
-        when "--offline" then flags[:offline] = true
-        end
-      end
-      arguments.reject! { |argument| %w[--locked --frozen --offline].include?(argument) }
-
+      flags[:locked] ||= flags[:frozen]
       command = arguments.shift
       raise Error.usage("pray requires a command; run pray --help") unless command
 
+      if arguments.include?("--adopt") && command != "install"
+        raise Error.usage("--adopt is only valid for install")
+      end
       case command
       when "manifest" then [:manifest]
       when "init"
@@ -50,7 +44,12 @@ module Pray
         raise Error.unsupported("repo requires init") unless arguments.shift == "init"
 
         [:repo_init]
-      when "install" then [:install, flags]
+      when "install"
+        flags[:adopt] = true if extract_flag!(arguments, "--adopt")
+        if flags[:check] || flags[:semantic] || !arguments.empty?
+          raise Error.usage("unexpected install argument. Run pray help install.")
+        end
+        [:install, flags]
       when "add" then [:add, parse_add_arguments(arguments)]
       when "remove" then [:remove, arguments.shift]
       when "update" then [:update, arguments]

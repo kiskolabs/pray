@@ -59,6 +59,7 @@ impl<'a> UpstreamResolutionContext<'a> {
             &declaration,
             self.lockfile,
             self.options,
+            crate::resolve::GitImport::Standard,
         )
     }
 }

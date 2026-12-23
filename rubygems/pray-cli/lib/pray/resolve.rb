@@ -134,23 +134,9 @@ module Pray
       environment: nil
     )
       options = ResolveOptions.new(offline: offline, refresh: refresh, environment: environment)
-      resolve_project_with_options(manifest_path, options)
-    rescue Error => error
-      if allow_git_refresh_fallback &&
-          !offline &&
-          !refresh &&
-          resolution_may_benefit_from_git_source_refresh?(error)
-        refreshed = ResolveOptions.new(offline: offline, refresh: true, environment: environment)
-        begin
-          resolve_project_with_options(manifest_path, refreshed)
-        rescue Error => retry_error
-          raise GitRefresh.annotate_failed_refresh(
-            File.join(File.dirname(File.expand_path(manifest_path)), "Prayfile.lock"),
-            retry_error
-          )
-        end
-      else
-        raise
+      lock = File.join(canonical_project_root(manifest_path), "Prayfile.lock")
+      GitRefresh.with_fallback(options, lock, allow_git_refresh_fallback) do |attempt|
+        resolve_project_with_options(manifest_path, attempt)
       end
     end
 
@@ -163,19 +149,22 @@ module Pray
     )
       options ||= ResolveOptions.new
       offline = options.offline
-      preferred_version = options.preferred_lock_version(lockfile, declaration.name)
-      if (local_path = user_config.local.package[declaration.name])
+      if (local_path = user_config.local.package[declaration.name] || declaration.path)
         return [SourcePath.declared_directory(project_root, local_path, "package directory"), nil]
       end
-      if declaration.path
-        return [SourcePath.declared_directory(project_root, declaration.path, "package directory"), nil]
+      if declaration.tarball
+        root, hash = ResolveTarball.resolve(project_root, declaration.tarball, offline: offline)
+        return [root, nil, nil, hash]
       end
-      return [ResolveTarball.package_root(project_root, declaration.tarball, offline: offline), nil] if declaration.tarball
       source_name = ResolveSource.implied_source_name(declaration, sources)
       if source_name
         source = sources[source_name]
         raise Error.resolution("unknown source: #{source_name}") unless source
 
+        selection = {
+          preferred_version: options.preferred_lock_version(lockfile, declaration.name),
+          strict: options.strict, offline: offline
+        }
         if (local_path = user_config.local.source[source_name])
           source_root = File.expand_path(local_path, project_root)
           resolved = Registry.resolve_local_registry_package_root(
@@ -183,11 +172,9 @@ module Pray
             "local:#{source_name}",
             source_root,
             declaration,
-            preferred_version: preferred_version,
-            strict: options.strict,
-            offline: offline
+            **selection
           )
-          return [resolved.root, resolved.registry_latest_version]
+          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash]
         end
 
         case source.kind
@@ -202,11 +189,9 @@ module Pray
             project_root,
             source.url,
             declaration,
-            preferred_version: preferred_version,
-            strict: options.strict,
-            offline: offline
+            **selection
           )
-          return [resolved.root, resolved.registry_latest_version]
+          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash]
         when "pray_ssh"
           raise Error.unsupported("pray_ssh sources are not implemented yet in pray-cli Ruby")
         when "git"
@@ -222,9 +207,7 @@ module Pray
               source_key,
               distribution_root,
               declaration,
-              preferred_version: preferred_version,
-              strict: options.strict,
-              offline: offline
+              **selection
             )
           rescue Error => error
             raise GitRefresh.annotate_missing_git_catalog(
@@ -234,7 +217,7 @@ module Pray
               revision: checkout.revision
             )
           end
-          return [resolved.root, resolved.registry_latest_version]
+          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash]
         else
           raise Error.unsupported("source kind #{source.kind} not implemented yet")
         end

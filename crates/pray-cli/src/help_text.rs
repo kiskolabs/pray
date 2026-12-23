@@ -1,5 +1,5 @@
 pub(crate) const WORKFLOW_COMMANDS: &[&str] = &[
-    "install [--locked|--frozen|--offline|--strict]  keep locked versions, re-embed listed locals",
+    "install [--adopt | --locked | --frozen] [--offline] [--strict]  keep locked versions, re-embed listed locals",
     "plan [--remote]                        dry-run of install: dest after patch",
     "apply                                  apply the current plan",
     "verify [--strict]                      dest managed spans versus Prayfile.lock",
@@ -77,13 +77,15 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
     match command {
         "install" => Some(
             "keep locked package versions and re-embed listed local compose sources\n\n\
-             Usage: pray install [--locked|--frozen|--offline|--strict]\n\n\
+             Usage: pray install [--adopt | --locked | --frozen] [--offline] [--strict]\n\n\
              Install renders dest and writes Prayfile.lock. Package versions stay at the lock.\n\
              Listed local compose files are re-embedded and their span checksums refresh.\n\
              A path package with spec.upstream can copy a package upstream into an empty fork.\n\
              A Git upstream imports its mapped directory while preserving unrelated local files.\n\
              Use pray update to re-resolve package versions and git sources.\n\
              Use pray plan to preview a write.\n\n\
+             --adopt    keep edits and deletions on first Git fork import.\n\
+             Use only if each commit pin is the exact source of your copy.\n\
              --locked   require an existing lockfile\n\
              --frozen   fail if dest or lock would change\n\
              --offline  use cache only\n\
