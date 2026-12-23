@@ -36,8 +36,7 @@ export type DestinationMode = "legacy" | "compose" | "tree";
 export type ExportRole = "fragment" | "folder" | "file";
 
 export type DestinationEntry =
-  | { kind: "package"; name: string }
-  | { kind: "local"; path: string };
+  { kind: "package"; name: string } | { kind: "local"; path: string };
 
 /** Destination target declared in a Prayfile. */
 export interface ManifestTarget {
