@@ -1,6 +1,14 @@
 # CHANGELOG
 
-## Unreleased
+## 1.33.0 (2026-12-23)
+
+- Run `pray install --adopt` to keep edits and deletions when importing a copied Git fork. Pin each new fork to the exact commit you copied.
+- Lock registry and tarball archives separately from their unpacked contents. For older locks, review `pray plan`, run `pray install` with the source available and refresh vendored copies with `pray vendor` before going offline.
+- Reject stale cached packages during frozen installs. Restore direct tarball contents from the archive.
+- Skip prereleases for wildcard requests. Select a prerelease with an exact pin or an explicit prerelease range.
+- Detect changes in declaration order for legacy destinations. Reject duplicate marker IDs within a target.
+- Preserve the original publication time when restoring a missing torrent descriptor. Reject invalid calendar dates.
+- Round moving-average type-token ratios consistently across Rust, Ruby and Node.
 
 ## 1.32.0 (2026-12-22)
 

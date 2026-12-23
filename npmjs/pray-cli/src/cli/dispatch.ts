@@ -58,6 +58,8 @@ export async function dispatchCommand(
   command: string | undefined,
   rest: string[],
 ): Promise<number> {
+  if (command !== "install" && rest.includes("--adopt"))
+    throw PrayError.usage("--adopt is only valid for install");
   switch (command) {
     case "version":
     case "-V":
@@ -118,9 +120,10 @@ export async function dispatchCommand(
         "--frozen",
         "--locked",
         "--offline",
-        ...(command === "install" ? ["--strict"] : []),
+        ...(command === "install" ? ["--strict", "--adopt"] : []),
       ]);
       await materializeProject({
+        adopt: rest.includes("--adopt"),
         frozen: rest.includes("--frozen"),
         locked: rest.includes("--locked"),
         offline: rest.includes("--offline"),

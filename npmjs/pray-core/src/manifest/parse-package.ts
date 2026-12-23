@@ -37,9 +37,15 @@ export function parsePackageDecl(rest: string): ManifestPackage {
     throw PrayError.parse(PARSE_CONTEXT, "agent missing name");
   }
   const name = requirePositionalString(values, 0, PARSE_CONTEXT);
-  const constraint = values[1]
+  let constraint = values[1]
     ? normalizeVersionConstraint(stringFromValue(values[1], PARSE_CONTEXT))
     : "*";
+  const prerelease = keywords.get("prerelease");
+  if (prerelease && literalAsBool(prerelease))
+    constraint = constraint.replace(
+      /^(~>\s*\d+\.\d+)\.([a-zA-Z][a-zA-Z0-9-]*)$/,
+      "$1-$2",
+    );
   const exports = keywordArray(keywords, "exports");
   if (keywords.has("export")) {
     const single = literalAsString(

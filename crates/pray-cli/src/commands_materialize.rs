@@ -13,7 +13,7 @@ use pray_core::render::{
     layout_rendered_targets_with_previous_lockfile, render_project,
     write_rendered_targets_with_previous_lockfile,
 };
-use pray_core::resolve::ResolvedProject;
+use pray_core::resolve::GitImport;
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
 
@@ -21,14 +21,14 @@ pub(crate) fn install_command(
     locked: bool,
     frozen: bool,
     resolve_options: ResolveOptions,
-    silent_report: bool,
+    import: GitImport,
 ) -> PrayResult<Option<MaterializationPreview>> {
     let report_mode = if locked {
         None
     } else {
         Some(MaterializationMode::Install)
     };
-    materialize_command(locked, frozen, report_mode, resolve_options, silent_report)
+    materialize_command(locked, frozen, report_mode, resolve_options, import)
 }
 
 pub(crate) fn apply_command() -> PrayResult<()> {
@@ -37,17 +37,9 @@ pub(crate) fn apply_command() -> PrayResult<()> {
         false,
         Some(MaterializationMode::Apply),
         ResolveOptions::default(),
-        false,
+        GitImport::Standard,
     )?;
     Ok(())
-}
-
-pub(crate) fn resolve_project_for_materialization(
-    resolve_options: &ResolveOptions,
-    locked: bool,
-    frozen: bool,
-) -> PrayResult<ResolvedProject> {
-    resolve_project_with_git_refresh_fallback(&manifest_path(), resolve_options, !locked && !frozen)
 }
 
 pub(crate) fn materialize_command(
@@ -55,7 +47,7 @@ pub(crate) fn materialize_command(
     frozen: bool,
     report_mode: Option<MaterializationMode>,
     resolve_options: ResolveOptions,
-    silent_report: bool,
+    import: GitImport,
 ) -> PrayResult<Option<MaterializationPreview>> {
     let manifest = read_manifest_text(&manifest_path())?;
     let lock = read_lock()?;
@@ -69,7 +61,8 @@ pub(crate) fn materialize_command(
             "missing Prayfile.lock; run pray install first".to_string(),
         ));
     }
-    let mut project = resolve_project_for_materialization(&resolve_options, locked, frozen)?;
+    let mut project =
+        resolve_project_with_git_refresh_fallback(import, &resolve_options, !locked && !frozen)?;
     if !locked && !frozen {
         if pray_core::resolve::apply_path_upstream_refreshes(
             &project,
@@ -77,7 +70,11 @@ pub(crate) fn materialize_command(
             None,
             &resolve_options,
         )? {
-            project = resolve_project_for_materialization(&resolve_options, locked, frozen)?;
+            project = resolve_project_with_git_refresh_fallback(
+                import,
+                &resolve_options,
+                !locked && !frozen,
+            )?;
         }
         pray_core::resolve::apply_git_fork_changes(&project)?;
     }
@@ -141,10 +138,8 @@ pub(crate) fn materialize_command(
             lockfile.serialized()?.as_bytes(),
         )?;
     }
-    if !silent_report {
-        if let (Some(preview), Some(mode)) = (&preview, report_mode) {
-            print_materialization_report(preview, mode);
-        }
+    if let (Some(preview), Some(mode)) = (&preview, report_mode) {
+        print_materialization_report(preview, mode);
     }
     Ok(preview)
 }

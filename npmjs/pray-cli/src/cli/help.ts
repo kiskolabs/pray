@@ -1,5 +1,5 @@
 const WORKFLOW_COMMANDS = [
-  "install [--locked|--frozen|--offline|--strict]  keep locked versions, re-embed listed locals",
+  "install [--adopt | --locked | --frozen] [--offline] [--strict]  keep locked versions, re-embed listed locals",
   "plan [--remote]                        dry-run of install: dest after patch",
   "apply                                  apply the current plan",
   "verify [--strict]                      dest managed spans versus Prayfile.lock",
@@ -60,12 +60,14 @@ const GLOBAL_OPTIONS = [
 const COMMAND_HELP: Record<string, string> = {
   install:
     "keep locked package versions and re-embed listed local compose sources\n\n" +
-    "Usage: pray install [--locked|--frozen|--offline|--strict]\n\n" +
+    "Usage: pray install [--adopt | --locked | --frozen] [--offline] [--strict]\n\n" +
     "Install renders dest and writes Prayfile.lock. Package versions stay at the lock.\n" +
     "Listed local compose files are re-embedded and their span checksums refresh.\n" +
     "A path package with spec.upstream copies upstream files when the path tree has no content yet.\n" +
     "Use pray update to re-resolve package versions and git sources.\n" +
     "Use pray plan to preview a write.\n\n" +
+    "--adopt    keep edits and deletions on first Git fork import.\n" +
+    "Use only if each commit pin is the exact source of your copy.\n" +
     "--locked   require an existing lockfile\n" +
     "--frozen   fail if dest or lock would change\n" +
     "--offline  use cache only\n" +

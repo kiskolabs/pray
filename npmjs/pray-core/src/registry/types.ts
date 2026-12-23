@@ -22,6 +22,7 @@ export interface RegistryPackageMetadata {
 }
 
 export interface RegistryPackageResolution {
+  artifactHash?: string;
   root: string;
   signerFingerprint?: string;
   registryLatestVersion?: string;

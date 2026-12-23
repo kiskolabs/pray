@@ -33,11 +33,11 @@ pub(crate) fn resolve_project(_manifest_path: &Path) -> PrayResult<ResolvedProje
 }
 
 pub(crate) fn resolve_project_with_git_refresh_fallback(
-    _manifest_path: &Path,
+    import: pray_core::resolve::GitImport,
     options: &ResolveOptions,
     allow_git_refresh_fallback: bool,
 ) -> PrayResult<ResolvedProject> {
-    match invocation::resolve_current_project(options) {
+    match invocation::resolve_with_import(options, import) {
         Ok(project) => Ok(project),
         Err(PrayError::Resolution(message))
             if allow_git_refresh_fallback
@@ -49,7 +49,7 @@ pub(crate) fn resolve_project_with_git_refresh_fallback(
                 refresh_source_revisions: true,
                 ..options.clone()
             };
-            match invocation::resolve_current_project(&refreshed_options) {
+            match invocation::resolve_with_import(&refreshed_options, import) {
                 Ok(project) => Ok(project),
                 Err(error) => Err(annotate_failed_git_refresh(&lockfile_path(), error)),
             }

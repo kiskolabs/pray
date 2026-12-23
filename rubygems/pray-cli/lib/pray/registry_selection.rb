@@ -34,7 +34,7 @@ module Pray
     end
 
     def registry_latest_version_label(metadata)
-      highest = metadata.versions.reject(&:yanked).max_by { |entry| Gem::Version.new(entry.version) }
+      highest = metadata.versions.reject { |entry| entry.yanked || Constraint.prerelease?(entry.version) }.max_by { |entry| Gem::Version.new(entry.version) }
       highest&.version
     end
 

@@ -41,7 +41,7 @@ module Pray
     def extract_cases(config)
       invalid! if config.key?("cases") && (!config["cases"].is_a?(Array) || config["cases"].empty?)
       cases = config.delete("cases") { [] }
-      invalid! if cases.size > 32
+      limit! if cases.size > 32
       cases.each { |item| check_case(item) }
       invalid! if cases.map { |item| item["name"] }.uniq.size != cases.size
       cases

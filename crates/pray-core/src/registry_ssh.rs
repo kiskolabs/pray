@@ -2,9 +2,10 @@ use crate::manifest::ManifestPackage;
 use crate::package_integrity::require_remote_integrity_fields;
 use crate::registry::{
     lockfile_signer_fingerprint, registry_latest_version_label, ConfessionSubmission,
-    RegistryPackageMetadata, RegistryPackageResolution,
+    RegistryPackageMetadata,
 };
 use crate::registry_select::{apply_yank_policy, select_package_version};
+use crate::resolve::PackageRootResolution;
 use crate::resolve_context::PackageResolutionContext;
 use crate::{PrayError, PrayResult};
 use std::path::Path;
@@ -14,7 +15,7 @@ pub(crate) fn resolve_ssh_registry_package_root(
     source_url: &str,
     declaration: &ManifestPackage,
     context: &PackageResolutionContext,
-) -> PrayResult<RegistryPackageResolution> {
+) -> PrayResult<PackageRootResolution> {
     use crate::ssh_client::with_pray_ssh_session;
     use serde_json::json;
 
@@ -49,9 +50,12 @@ pub(crate) fn resolve_ssh_registry_package_root(
             &declaration.name,
             &selected,
         )? {
-            return Ok(RegistryPackageResolution {
+            return Ok(PackageRootResolution {
+                artifact: None,
+                directory_check: None,
                 root: vendored_root,
                 signer_fingerprint,
+                artifact_hash: selected.artifact_hash,
                 registry_latest_version,
             });
         }
@@ -84,9 +88,12 @@ pub(crate) fn resolve_ssh_registry_package_root(
             &artifact_bytes,
         )?;
 
-        Ok(RegistryPackageResolution {
+        Ok(PackageRootResolution {
+            artifact: None,
+            directory_check: None,
             root: cache_directory,
             signer_fingerprint,
+            artifact_hash: selected.artifact_hash,
             registry_latest_version,
         })
     })

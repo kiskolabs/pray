@@ -21,7 +21,7 @@ export class Metrics {
   tokens = 0;
   lengths: number[] = [];
   windows = 0;
-  diversity = 0;
+  distinctByWidth = new Map<number, number>();
   words: Counts = new Map();
   starts: Counts = new Map();
   phrases: Counts = new Map();
@@ -73,7 +73,10 @@ export class Metrics {
       }
       if (i + 1 >= size) {
         this.windows++;
-        this.diversity += seen.size / size;
+        this.distinctByWidth.set(
+          size,
+          (this.distinctByWidth.get(size) ?? 0) + seen.size,
+        );
       }
     }
   }
@@ -129,11 +132,20 @@ export class Metrics {
         entropy -= p * Math.log2(p);
         if (count === 1) hapax++;
       }
+      let numerator = 0n;
+      let denominator = 1n;
+      for (const [width, count] of this.distinctByWidth) {
+        numerator = numerator * BigInt(width) + BigInt(count) * denominator;
+        denominator *= BigInt(width);
+      }
+      denominator *= BigInt(Math.max(1, this.windows));
+      const millionths =
+        (2_000_000n * numerator + denominator) / (2n * denominator);
       out.diversity = {
         ttr: rounded(this.words.size / Math.max(1, this.tokens)),
         hapax,
         entropy: rounded(entropy / Math.log2(Math.max(2, this.words.size))),
-        mattr: rounded(this.diversity / Math.max(1, this.windows)),
+        mattr: Number(millionths) / 1e6,
       };
     }
     if (modules.includes("duplicates"))

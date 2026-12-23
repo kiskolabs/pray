@@ -9,14 +9,9 @@ module Pray
     def format_package_declaration(package)
       parts = ["pray \"#{package.name}\""]
       parts << "\"#{package.constraint}\"" unless package.constraint == "*"
-      parts << "path: \"#{package.path}\"" if package.path
-      parts << "source: \"#{package.source}\"" if package.source
-      parts << "git: \"#{package.git}\"" if package.git
-      parts << "tag: \"#{package.tag}\"" if package.tag
-      parts << "rev: \"#{package.rev}\"" if package.rev
-      parts << "tarball: \"#{package.tarball}\"" if package.tarball
-      parts << "oci: \"#{package.oci}\"" if package.oci
-      parts << "file: \"#{package.file}\"" if package.file
+      %i[path source git tag rev tarball oci file].each do |key|
+        parts << %(#{key}: "#{package[key]}") if package[key]
+      end
       unless package.exports.empty?
         parts << if package.exports.length == 1
           "export: \"#{package.exports.first}\""

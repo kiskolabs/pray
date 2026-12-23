@@ -150,10 +150,13 @@ function collectVerificationReport(
       continue;
     }
     lockedPackages.delete(packageEntry.declaration.name);
-    if (locked.tree_hash !== packageEntry.treeHash) {
+    if (
+      locked.tree_hash !== packageEntry.treeHash ||
+      locked.artifact_hash !== packageEntry.artifactHash
+    ) {
       report.findings.push({
         kind: "package_integrity",
-        message: `Package \`${packageEntry.declaration.name}\` no longer matches the locked tree hash. Run \`pray install\` to re-resolve packages.`,
+        message: `Package \`${packageEntry.declaration.name}\` no longer matches the locked tree hash or artifact hash. Run \`pray install\` to re-resolve packages.`,
       });
     }
     if (locked.version !== recordedPackageVersion(packageEntry.spec)) {

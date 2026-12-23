@@ -44,21 +44,8 @@ module Pray
     end
 
     def resolve_current_project_with_git_refresh_fallback(options = ResolveOptions.new, allow_git_refresh_fallback: false)
-      resolve_current_project(options)
-    rescue Error => error
-      if allow_git_refresh_fallback &&
-          !options.offline &&
-          !options.refresh &&
-          GitRefresh.resolution_may_benefit_from_git_source_refresh?(error)
-        refreshed = options.dup
-        refreshed.refresh = true
-        begin
-          resolve_current_project(refreshed)
-        rescue Error => retry_error
-          raise GitRefresh.annotate_failed_refresh(lockfile_path, retry_error)
-        end
-      else
-        raise
+      GitRefresh.with_fallback(options, lockfile_path, allow_git_refresh_fallback) do |attempt|
+        resolve_current_project(attempt)
       end
     end
 

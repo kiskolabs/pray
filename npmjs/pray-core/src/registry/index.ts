@@ -21,6 +21,10 @@ import {
   installArtifactToCache,
   requireIntegrityFields,
 } from "./install.js";
+import {
+  checkTimestampTokens,
+  publishTimestampFromValue,
+} from "./published-at.js";
 
 import {
   applyYankPolicy,
@@ -80,6 +84,7 @@ export async function resolveRegistryPackageRoot(
     return {
       root: cacheDirectory,
       signerFingerprint,
+      artifactHash: selected.artifactHash,
       registryLatestVersion,
     };
   }
@@ -96,6 +101,7 @@ export async function resolveRegistryPackageRoot(
   return {
     root: cacheDirectory,
     signerFingerprint,
+    artifactHash: selected.artifactHash,
     registryLatestVersion,
   };
 }
@@ -147,6 +153,7 @@ export async function resolveLocalRegistryPackageRoot(
     return {
       root: cacheDirectory,
       signerFingerprint,
+      artifactHash: selected.artifactHash,
       registryLatestVersion,
     };
   }
@@ -163,6 +170,7 @@ export async function resolveLocalRegistryPackageRoot(
   return {
     root: cacheDirectory,
     signerFingerprint,
+    artifactHash: selected.artifactHash,
     registryLatestVersion,
   };
 }
@@ -206,6 +214,7 @@ export async function fetchPackageMetadata(
 }
 
 export function parseMetadata(text: string): RegistryPackageMetadata {
+  checkTimestampTokens(text);
   const data = JSON.parse(text) as {
     name: string;
     versions: Record<string, unknown>[];
@@ -242,31 +251,6 @@ export function versionFromHash(
     signature: entry.signature ? String(entry.signature) : undefined,
     derivedMetadata: derivedMetadataFromHash(entry.derived_metadata),
   };
-}
-
-function publishTimestampFromValue(value: unknown): number | undefined {
-  if (value == null) return undefined;
-  let timestamp = value;
-  if (typeof value === "string") {
-    const legacyDateTime =
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
-    timestamp = /^\d+$/.test(value)
-      ? Number(value)
-      : legacyDateTime.test(value)
-        ? Math.floor(Date.parse(value) / 1000)
-        : Number.NaN;
-  }
-  if (
-    typeof timestamp !== "number" ||
-    !Number.isSafeInteger(timestamp) ||
-    timestamp < 0 ||
-    timestamp > 253_402_300_799
-  ) {
-    throw PrayError.integrity(
-      "registry published_at must be whole UTC Unix seconds",
-    );
-  }
-  return timestamp;
 }
 
 async function readArtifactBytes(

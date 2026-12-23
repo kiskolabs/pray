@@ -162,6 +162,21 @@ pub fn parse_lockfile(text: &str) -> PrayResult<Lockfile> {
             message: "generated_by must be nonempty".into(),
         });
     }
+    let mut ids = std::collections::BTreeSet::new();
+    for span in &lockfile.managed_span {
+        if !(8..=16).contains(&span.id.len())
+            || !span
+                .id
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+            || !ids.insert((&span.target, &span.id))
+        {
+            return Err(PrayError::Parse {
+                kind: "lockfile",
+                message: "invalid or duplicate managed marker ID in target".into(),
+            });
+        }
+    }
     if lockfile
         .managed_span
         .iter()

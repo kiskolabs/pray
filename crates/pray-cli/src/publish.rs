@@ -127,10 +127,13 @@ pub(crate) fn publish_to_root(
             .versions
             .iter()
             .find(|entry| entry.version == package.spec.version);
-        let stored_artifact = existing.and_then(|entry| {
-            stored_package_artifact(root, &artifact_path, package, entry, &distribution)
-        });
+        let stored_artifact = existing
+            .and_then(|entry| stored_package_artifact(root, &artifact_path, package, entry));
         if !identity.resign
+            && (!distribution.allows_torrent()
+                || root
+                    .join(crate::torrent_manifest_path(&artifact_path))
+                    .is_file())
             && existing
                 .zip(stored_artifact.as_deref())
                 .is_some_and(|(entry, artifact_bytes)| {

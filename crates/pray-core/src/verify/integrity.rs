@@ -16,11 +16,11 @@ pub(super) fn push_package_lock_findings(
     for package in &project.packages {
         match locked_packages.remove(&package.declaration.name) {
             Some(locked) => {
-                if locked.tree_hash != package.tree_hash {
+                if locked.tree_hash != package.tree_hash || locked.artifact_hash != package.artifact_hash {
                     report_findings.push(VerificationFinding {
                         kind: "package_integrity".to_string(),
                         message: format!(
-                            "Package `{}` no longer matches the locked tree hash. Run `pray install` to re-resolve packages.",
+                            "Package `{}` no longer matches the locked tree hash or artifact hash. Run `pray install` to re-resolve packages.",
                             package.declaration.name
                         ),
                     });

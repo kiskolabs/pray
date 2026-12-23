@@ -23,7 +23,7 @@ module Pray
 
     def resolve_package(project_root, sources, git_sources, host_sources, user_config, declaration, lockfile, offline: false, options: nil)
       options ||= ResolveOptions.new(offline: offline)
-      root, registry_latest_version, artifact = resolve_package_root_with_metadata(
+      root, registry_latest_version, artifact, artifact_hash = resolve_package_root_with_metadata(
         project_root, sources, git_sources, host_sources, user_config, declaration, lockfile, options
       )
       spec_path = find_prayspec_file(root)
@@ -51,7 +51,7 @@ module Pray
         root: root,
         spec: spec,
         tree_hash: tree_hash,
-        artifact_hash: tree_hash,
+        artifact_hash: artifact_hash || tree_hash,
         artifact: artifact || "path:#{File.dirname(spec_path)}",
         selected_exports: selected_exports,
         source_checksum: tree_hash,

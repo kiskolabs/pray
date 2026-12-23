@@ -29,6 +29,13 @@ RSpec.describe Pray::LockfileIO do
     )
   end
 
+  it "preserves the environment and distinct hashes through the lock hash API" do
+    original = sample_lockfile
+    original.environment = "test"
+    data = described_class.lockfile_to_hash(original)
+    expect(described_class.from_hash(data)).to eq(original)
+  end
+
   it "serializes fixture lockfile in canonical pretty format" do
     fixture_path = File.expand_path("../../../../examples/simple-project/Prayfile.lock", __dir__)
     expected = File.read(fixture_path)

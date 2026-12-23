@@ -31,15 +31,15 @@ export function versionSatisfies(version: string, constraint: string): boolean {
   }
   const normalized = normalizeVersionConstraint(constraint);
   if (normalized.length === 0 || normalized === "*") {
-    return true;
+    return semver.prerelease(version) === null;
   }
   const parsedVersion = semver.parse(version);
   if (!parsedVersion) {
     throw PrayError.resolution(`invalid version ${version}`);
   }
-  const requirement = normalized.trimStart().startsWith("~>")
-    ? rubyPessimisticToSemver(normalized)
-    : normalized.trim();
+  if (normalized.startsWith("~>"))
+    return pessimisticMatches(parsedVersion, normalized);
+  const requirement = normalized.trim();
   const range = semver.validRange(requirement);
   if (!range) {
     throw PrayError.resolution(`invalid constraint ${constraint}`);
@@ -86,7 +86,13 @@ export function versionIsGreaterThan(left: string, right: string): boolean {
   return semver.gt(left, right);
 }
 
-function rubyPessimisticToSemver(constraint: string): string {
+function pessimisticMatches(version: SemVer, constraint: string): boolean {
+  const match = /^~>\s*(\d+)\.(\d+)-([a-zA-Z][\w-]*)$/.exec(constraint);
+  if (match) {
+    const lower = semver.parse(`${match[1]}.${match[2]}.0-${match[3]}`);
+    if (!lower) throw PrayError.resolution(`invalid constraint ${constraint}`);
+    return version.major === lower.major && semver.gte(version, lower);
+  }
   const text = constraint.trim().replace(/^~>\s*/, "");
   const parts = text.split(".");
   if (parts.length === 0 || parts.length > 3) {
@@ -112,9 +118,12 @@ function rubyPessimisticToSemver(constraint: string): string {
     );
   }
   const lower = `${first}.${second}.${third}`;
-  const upper =
-    parts.length <= 2 ? `${first + 1}.0.0` : `${first}.${second + 1}.0`;
-  return `>=${lower} <${upper}`;
+  return (
+    version.prerelease.length === 0 &&
+    version.major === first &&
+    (parts.length < 3 || version.minor === second) &&
+    semver.gte(version, lower)
+  );
 }
 
 export type { Range, SemVer };

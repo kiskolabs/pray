@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { readdir, unlink } from "node:fs/promises";
+import { readdir, readFile, stat, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
 
 // Fold new implementation details into their owners. Keep earlier subpaths,
@@ -10,6 +10,7 @@ const internal = new Set([
   "analysis/publisher.js",
   "analysis/report.js",
   "input-pattern.js",
+  "registry/published-at.js",
   "manifest/binds.js",
   "manifest/destination-parser.js",
   "manifest/format-binds.js",
@@ -45,4 +46,16 @@ await build({
 for (const file of internal) {
   await unlink(file);
   await unlink(file.slice(0, -3) + ".d.ts");
+}
+
+// Type-only subpaths keep their declarations and share an empty ESM entry.
+const manifest = JSON.parse(await readFile("package.json", "utf8"));
+for (const [subpath, target] of Object.entries(manifest.exports)) {
+  if (target.import !== "./dist/domain/types.js") continue;
+  const file = resolve("dist", subpath);
+  if ((await stat(file)).size || (await stat(target.import)).size) {
+    throw new Error(`Runtime exports require a separate entry for ${subpath}`);
+  }
+  await unlink(file);
+  await import(manifest.name + subpath.slice(1));
 }

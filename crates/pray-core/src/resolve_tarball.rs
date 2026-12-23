@@ -1,6 +1,6 @@
 use crate::hashing::sha256_prefixed;
 use crate::package_archive::unpack_praypkg;
-use crate::paths::{find_prayspec_file, remove_path_if_exists};
+use crate::paths::{find_prayspec_file, write_package_output};
 use crate::resolve_context::ResolveOptions;
 use crate::resource_limits::MAX_ARCHIVE_TOTAL_BYTES;
 use crate::{PrayError, PrayResult};
@@ -11,42 +11,28 @@ pub(crate) fn resolve_tarball_package_root(
     project_root: &Path,
     tarball: &str,
     options: &ResolveOptions,
-) -> PrayResult<PathBuf> {
+) -> PrayResult<(PathBuf, String)> {
     let artifact_bytes = read_tarball_bytes(project_root, tarball, options)?;
     if artifact_bytes.len() as u64 > MAX_ARCHIVE_TOTAL_BYTES {
         return Err(PrayError::Integrity(format!(
             "package archive exceeds {MAX_ARCHIVE_TOTAL_BYTES} bytes"
         )));
     }
-    let cache_key = sha256_prefixed(&artifact_bytes)
+    let hash = sha256_prefixed(&artifact_bytes);
+    let cache_key = hash
         .trim_start_matches("sha256:")
         .chars()
         .take(16)
         .collect::<String>();
     let cache_directory = project_root.join(".pray/cache/tarball").join(cache_key);
-    if find_prayspec_file(&cache_directory).is_ok() {
-        return Ok(cache_directory);
-    }
-    let staging_directory = cache_directory.with_extension("staging");
-    remove_path_if_exists(&staging_directory)?;
-    fs::create_dir_all(&staging_directory)?;
-    if let Err(error) = unpack_praypkg(&artifact_bytes, &staging_directory) {
-        let _ = remove_path_if_exists(&staging_directory);
-        return Err(error);
-    }
-    if let Err(error) = find_prayspec_file(&staging_directory) {
-        let _ = remove_path_if_exists(&staging_directory);
-        return Err(error);
-    }
-    if let Some(parent) = cache_directory.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    remove_path_if_exists(&cache_directory)?;
-    fs::rename(&staging_directory, &cache_directory).map_err(|error| {
-        let _ = remove_path_if_exists(&staging_directory);
-        PrayError::from(error)
+    // A direct tarball has no independently declared tree hash for reuse.
+    write_package_output(&cache_directory, true, |staging| {
+        fs::create_dir(staging)?;
+        unpack_praypkg(&artifact_bytes, staging)?;
+        find_prayspec_file(staging)?;
+        Ok(())
     })?;
-    Ok(cache_directory)
+    Ok((cache_directory, hash))
 }
 
 fn read_tarball_bytes(

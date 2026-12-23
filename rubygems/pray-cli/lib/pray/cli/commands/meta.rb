@@ -13,20 +13,9 @@ module Pray
         destination = Registry.vendor_directory(project.project_root, spec.name, spec.version)
         next if destination == package.root
 
-        parent = File.dirname(destination)
-        FileUtils.mkdir_p(parent)
-        Dir.mktmpdir(".vendor-", parent) do |staging|
-          candidate = File.join(staging, "package")
-          FileUtils.mkdir(candidate)
+        RegistryInstall.replace_directory(destination) do |candidate|
           Archive.unpack_praypkg(Archive.build_package_archive_bytes(package), candidate)
-          previous = File.join(staging, "previous")
-          File.rename(destination, previous) if File.exist?(destination)
-          begin
-            File.rename(candidate, destination)
-          rescue SystemCallError
-            File.rename(previous, destination) if File.exist?(previous)
-            raise
-          end
+          Registry.record_artifact(candidate, package.artifact_hash)
         end
       end
     end

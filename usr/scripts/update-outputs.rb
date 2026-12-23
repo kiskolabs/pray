@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "adopt-fork"
+
 def update_outputs(tool, kind)
   Dir.mktmpdir do |root|
     fixture = "fixtures/resolver/git-path-fork"
@@ -31,6 +33,10 @@ def update_outputs(tool, kind)
       File.write(spec, File.read(spec).sub('"fragment"', '"folder"').sub("review/SKILL.md", "review"))
     end
     File.write(File.join(root, "Prayfile"), recipe)
+    if kind == "adopt"
+      adopt_fork(tool, root, origin, spec, history, env)
+      next
+    end
     if kind == "file"
       mapped = File.join(root, "fork/vendor/review/SKILL.md")
       FileUtils.mkdir_p(File.dirname(mapped))

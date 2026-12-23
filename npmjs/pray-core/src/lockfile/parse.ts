@@ -184,7 +184,18 @@ function parseManagedSpans(value: unknown): ManagedSpanRecord[] {
   if (!Array.isArray(value)) {
     throwFieldTypeError("managed_span", "array");
   }
-  return value.map((entry, index) => parseManagedSpan(entry, index));
+  const ids = new Set<string>();
+  return value.map((entry, index) => {
+    const span = parseManagedSpan(entry, index);
+    const key = JSON.stringify([span.target, span.id]);
+    if (!/^[a-z0-9]{8,16}$/.test(span.id) || ids.has(key))
+      throw PrayError.parse(
+        CONTEXT,
+        "invalid or duplicate managed marker ID in target",
+      );
+    ids.add(key);
+    return span;
+  });
 }
 
 function lineNumber(value: unknown, field: string, context: string): number {

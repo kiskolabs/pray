@@ -24,11 +24,13 @@ pub(in crate::resolve) fn resolve_package(
     declaration: &ManifestPackage,
     lockfile: Option<&Lockfile>,
     options: &ResolveOptions,
+    import: super::GitImport,
 ) -> PrayResult<ResolvedPackage> {
     let PackageRootResolution {
         directory_check,
         root,
         artifact,
+        artifact_hash,
         signer_fingerprint,
         registry_latest_version,
     } = resolve_package_root(
@@ -59,6 +61,7 @@ pub(in crate::resolve) fn resolve_package(
         &root,
         lockfile,
         options,
+        import,
     )?
     .map(|fork| (Some(fork.lock), fork.files, fork.changes))
     .unwrap_or_default();
@@ -123,7 +126,7 @@ pub(in crate::resolve) fn resolve_package(
         root,
         spec,
         tree_hash: tree_hash.clone(),
-        artifact_hash: tree_hash.clone(),
+        artifact_hash: artifact_hash.unwrap_or_else(|| tree_hash.clone()),
         artifact,
         selected_exports,
         source_checksum: tree_hash,

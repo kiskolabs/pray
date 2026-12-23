@@ -29,18 +29,7 @@ module Pray
     end
 
     def build_lockfile(project, rendered)
-      LockfileIO.build_lockfile(
-        project.manifest_hash,
-        project.environment,
-        project.project_root,
-        project.manifest.sources,
-        project.manifest.targets,
-        rendered,
-        project.packages,
-        project.source_revisions,
-        project.source_host_keys,
-        project
-      )
+      Materialize.build_lockfile(project, rendered)
     end
 
     def ensure_existing_lockfile(path)

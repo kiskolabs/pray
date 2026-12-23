@@ -19,6 +19,39 @@ fn temporary_root(name: &str) -> PathBuf {
 }
 
 #[test]
+fn sync_index_since_is_exclusive_even_for_a_later_publication_in_the_same_second() {
+    let root = temporary_root("sync-tie");
+    let dir = root.join("v1/packages/sample");
+    fs::create_dir_all(&dir).unwrap();
+    let auth = ServeAuth::http("127.0.0.1", false);
+    let read = |since: i64| {
+        let path = format!("/v1/sync/index?since={since}");
+        let response = dispatch_http_request(&root, &auth, "GET", &path, &[]).unwrap();
+        assert_eq!(response.status, 200);
+        serde_json::from_slice::<serde_json::Value>(&response.body).unwrap()
+    };
+    let mut names = Vec::new();
+    for suffix in ["first", "later"] {
+        let name = format!("sample/{suffix}");
+        let metadata = json!({"name": name, "versions": [{
+            "version": "1.0.0", "artifact": "a.praypkg", "published_at": 123
+        }]});
+        fs::write(dir.join(format!("{suffix}.json")), metadata.to_string()).unwrap();
+        names.push(name);
+        let index = json!({"spec": "prayfile-distribution-1", "packages": names});
+        fs::write(root.join("v1/index.json"), index.to_string()).unwrap();
+        let overlapping = read(122);
+        assert_eq!(overlapping["sync_version"], 123);
+        assert_eq!(
+            overlapping["packages"].as_array().unwrap().len(),
+            names.len()
+        );
+        assert_eq!(read(123)["packages"], json!([]));
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn http_discovery_matches_direct_handler() {
     let root = temporary_root("discovery");
     let direct = federation_discovery_response(&root).expect("direct response");

@@ -3,6 +3,22 @@ use crate::registry::{RegistryPackageMetadata, RegistryPackageVersion};
 use crate::{PrayError, PrayResult};
 use semver::Version;
 
+pub fn registry_latest_version_label(metadata: &RegistryPackageMetadata) -> Option<String> {
+    highest_registry_version(metadata)
+        .ok()
+        .flatten()
+        .map(|version| version.version)
+}
+
+#[doc(hidden)]
+pub fn select_package_version_for_test(
+    metadata: &RegistryPackageMetadata,
+    constraint: &str,
+    preferred_version: Option<&str>,
+) -> PrayResult<RegistryPackageVersion> {
+    select_package_version(metadata, constraint, preferred_version)
+}
+
 pub(crate) fn select_package_version(
     metadata: &RegistryPackageMetadata,
     constraint: &str,
@@ -86,7 +102,7 @@ pub fn highest_registry_version(
 ) -> PrayResult<Option<RegistryPackageVersion>> {
     let mut selected: Option<RegistryPackageVersion> = None;
     for version in &metadata.versions {
-        if version.yanked {
+        if version.yanked || crate::constraint::is_prerelease(&version.version) {
             continue;
         }
         match &selected {

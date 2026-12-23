@@ -1,13 +1,30 @@
 use super::*;
 
+/// How to handle path-owned Git forks without a locked base.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum GitImport {
+    Standard,
+    /// The caller attests that the local copy came from the pinned commit.
+    Adopt,
+}
+
 pub fn resolve_project_in_context(
     manifest_path: &Path,
     project_root: &Path,
     options: &ResolveOptions,
 ) -> PrayResult<ResolvedProject> {
+    resolve_project_with_git_import(manifest_path, project_root, options, GitImport::Standard)
+}
+
+pub fn resolve_project_with_git_import(
+    manifest_path: &Path,
+    project_root: &Path,
+    options: &ResolveOptions,
+    import: GitImport,
+) -> PrayResult<ResolvedProject> {
     let manifest_text = crate::manifest::read_manifest_text(manifest_path)?;
     let manifest = crate::manifest::parse_manifest(&manifest_text)?;
-    resolve_manifest_in_context(manifest_path, project_root, manifest, options)
+    resolve_manifest(manifest_path, project_root, manifest, options, import)
 }
 
 pub fn resolve_manifest_in_context(
@@ -15,6 +32,22 @@ pub fn resolve_manifest_in_context(
     project_root: &Path,
     manifest: Manifest,
     options: &ResolveOptions,
+) -> PrayResult<ResolvedProject> {
+    resolve_manifest(
+        manifest_path,
+        project_root,
+        manifest,
+        options,
+        GitImport::Standard,
+    )
+}
+
+fn resolve_manifest(
+    manifest_path: &Path,
+    project_root: &Path,
+    manifest: Manifest,
+    options: &ResolveOptions,
+    import: GitImport,
 ) -> PrayResult<ResolvedProject> {
     let _session = crate::resolve_session::begin_resolution();
     let user_config = crate::config::load_user_config()?;
@@ -78,6 +111,7 @@ pub fn resolve_manifest_in_context(
                 declaration,
                 lockfile_hints.as_ref(),
                 options,
+                import,
             );
             if scoped
                 && result
@@ -114,6 +148,15 @@ pub fn resolve_manifest_in_context(
         });
     }
     let packages = outcome.packages;
+    if import == GitImport::Adopt
+        && !packages
+            .iter()
+            .any(|p| p.git_upstream.is_some() && p.fork_changes.is_some())
+    {
+        return Err(PrayError::Resolution(
+            "--adopt requires a first Git fork import with a commit pin".into(),
+        ));
+    }
     let mut local_files = Vec::new();
     let mut local_errors = Vec::new();
     for local in &manifest.local {

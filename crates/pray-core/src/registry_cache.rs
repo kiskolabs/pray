@@ -6,7 +6,8 @@ use crate::package_spec::parse_package_spec;
 use crate::paths::{
     find_prayspec_file, validate_package_relative_path, validate_registry_cache_identity,
 };
-use crate::registry::{RegistryPackageResolution, RegistryPackageVersion};
+use crate::registry::RegistryPackageVersion;
+use crate::resolve::PackageRootResolution;
 use crate::{PrayError, PrayResult};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +15,16 @@ use std::path::{Path, PathBuf};
 #[cfg(test)]
 #[path = "registry_cache_unit.rs"]
 mod tests;
+
+const RECEIPT: &str = ".pray-artifact-hash";
+
+fn artifact_matches(root: &Path, selected: &RegistryPackageVersion) -> bool {
+    use crate::source_path::{read_declared_file_bounded, DeclaredRead};
+    matches!(
+        read_declared_file_bounded(root, RECEIPT, "archive digest", 71),
+        Ok(DeclaredRead::Bytes(hash)) if Some(hash.as_slice()) == selected.artifact_hash.as_deref().map(str::as_bytes)
+    )
+}
 
 fn registry_cache_matches_selected(
     cache_directory: &Path,
@@ -48,11 +59,16 @@ pub(crate) fn try_reuse_cached_registry_package(
     cache_directory: &Path,
     selected: &RegistryPackageVersion,
     signer_fingerprint: Option<String>,
-) -> PrayResult<Option<RegistryPackageResolution>> {
-    if registry_cache_matches_selected(cache_directory, selected)? {
-        return Ok(Some(RegistryPackageResolution {
+) -> PrayResult<Option<PackageRootResolution>> {
+    if artifact_matches(cache_directory, selected)
+        && registry_cache_matches_selected(cache_directory, selected)?
+    {
+        return Ok(Some(PackageRootResolution {
+            artifact: None,
+            directory_check: None,
             root: cache_directory.to_path_buf(),
             signer_fingerprint,
+            artifact_hash: selected.artifact_hash.clone(),
             registry_latest_version: None,
         }));
     }
@@ -77,7 +93,10 @@ pub(crate) fn validate_and_unpack_registry_package(
     crate::paths::write_package_output(cache_directory, true, |staging| {
         fs::create_dir(staging)?;
         unpack_praypkg(artifact_bytes, staging)?;
-        verify_unpacked_package(staging, declaration, selected, artifact_bytes)
+        verify_unpacked_package(staging, declaration, selected, artifact_bytes)?;
+        use std::io::Write;
+        fs::File::create_new(staging.join(RECEIPT))?.write_all(artifact_hash.as_bytes())?;
+        Ok(())
     })
 }
 
@@ -156,6 +175,9 @@ pub(crate) fn try_vendored_package_root(
     let Ok(spec_path) = find_prayspec_file(&vendored) else {
         return Ok(None);
     };
+    if !artifact_matches(&vendored, selected) {
+        return Ok(None);
+    }
     let expected_tree_hash = selected.tree_hash.as_deref().ok_or_else(|| {
         PrayError::Integrity(format!(
             "package {package_name} {} is missing tree_hash",

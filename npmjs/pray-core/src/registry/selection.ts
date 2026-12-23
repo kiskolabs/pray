@@ -50,7 +50,7 @@ export function registryLatestVersionLabel(
 ): string | undefined {
   let highest: RegistryPackageVersion | undefined;
   for (const version of metadata.versions) {
-    if (version.yanked) {
+    if (version.yanked || semver.prerelease(version.version)) {
       continue;
     }
     if (!highest || semver.gt(version.version, highest.version)) {

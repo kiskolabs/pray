@@ -255,7 +255,7 @@ if ARGV.empty? || ARGV == ["inspect"]
 end
 failures = []
 TOOLS.each_key do |tool|
-  (ARGV.empty? ? FIXTURES + %w[analysis analysis-edge frequency input-contract input-leaves input-selection input-fork input-removal registry parents search branches local selected cross compatible missing replaced all file tree prune compose downloads withdrawal package-base offline spans owner recovery reconcile adoption invalid preview unchanged markers damaged redirected provision-link nested] : ARGV).each do |name|
+  (ARGV.empty? ? FIXTURES + %w[analysis analysis-edge frequency input-contract input-leaves input-selection input-fork input-removal registry parents search branches local selected cross compatible missing replaced all file tree prune compose adopt downloads withdrawal package-base offline spans owner recovery reconcile adoption invalid preview unchanged markers damaged redirected provision-link nested] : ARGV).each do |name|
     case name
     when "analysis" then analysis_matrix(tool)
     when "analysis-edge" then analysis_edge(tool)
@@ -265,7 +265,7 @@ TOOLS.each_key do |tool|
     when "input-removal" then input_removal(tool)
     when "input-selection" then input_selection(tool)
     when "input-contract" then input_contract(tool)
-    when "file", "tree", "prune", "compose" then update_outputs(tool, name)
+    when "file", "tree", "prune", "compose", "adopt" then update_outputs(tool, name)
     when "branches" then branch_checks(tool)
     when "local", "selected", "cross", "compatible", "missing", "replaced", "all" then named_update(tool, name.to_sym)
     when "package-base" then package_base_recovery(tool)

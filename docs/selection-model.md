@@ -6,6 +6,35 @@ It builds the CLIs, runs the model and checks interoperability. A disagreement
 fails the command. The [coverage guide](../spec/README.md) describes the
 separate implementation suites.
 
+## Resolution checks and existing locks
+
+The [CLI regression checks](../usr/scripts/resolution-contracts.rb) run on all three clients.
+They supplement the finite selection model with local archives, publication,
+version ranges, disputed marker IDs, destination order and text analysis.
+
+- A fresh wildcard selection skips prereleases. Pin an exact prerelease or use
+  `"~> 2.0.beta", prerelease: true` as in RFC 0010. The clients normalize
+  this form to `~> 2.0-beta` and compare against `2.0.0-beta` within major 2.
+  On ordinary releases, `> 1.2` excludes the entire 1.2 line and `<= 1.2`
+  includes it. The shared numeric tests stop at 9,007,199,254,740,991 per component.
+- A legacy destination consumes declaration order. Changing that order can
+  change both the manifest digest and the order of the rendered spans.
+- A registry or tarball lock identifies the archive bytes separately from
+  the package tree. For a path package the tree hash fills both fields.
+  A cache hit needs the selected archive digest recorded at extraction and
+  a matching tree. The local `.pray-artifact-hash` file is cache metadata.
+  A direct tarball has no registry tree digest, so resolution unpacks the
+  archive again before using its files.
+
+Older registry and tarball locks can have the tree hash in both fields.
+With the original distribution available, run `pray plan`, review the
+sources and versions, then run `pray install` and inspect the lock diff.
+Rebuild vendored copies with `pray vendor` where applicable. Test
+`pray install --frozen --offline` before disconnecting if the source
+supports offline replay. Frozen mode leaves a stale lock unchanged.
+A locked upstream with a different digest requires a reviewed update.
+Remote metadata held only in process memory is lost on exit.
+
 ## What counts as a valid selection
 
 The [model](../usr/scripts/selection-model.rb) constructs a local catalog

@@ -1,16 +1,11 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-} from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { unpackPraypkg } from "../archive/praypkg.js";
 import { PrayError } from "../errors.js";
 import { sha256Prefixed } from "../hashing.js";
 import { httpGet } from "../http/client.js";
 import { findPrayspecFile } from "../package-spec/index.js";
+import { replaceCacheDirectory } from "../registry/install.js";
 import { MAX_ARCHIVE_TOTAL_BYTES } from "../resource-limits.js";
 import type { ResolveOptions } from "./context.js";
 
@@ -19,13 +14,22 @@ export async function resolveTarballPackageRoot(
   tarball: string,
   options: ResolveOptions,
 ): Promise<string> {
+  return (await resolveTarball(projectRoot, tarball, options)).root;
+}
+
+export async function resolveTarball(
+  projectRoot: string,
+  tarball: string,
+  options: ResolveOptions,
+): Promise<{ root: string; artifactHash: string }> {
   const artifactBytes = await readTarballBytes(projectRoot, tarball, options);
   if (artifactBytes.byteLength > MAX_ARCHIVE_TOTAL_BYTES) {
     throw PrayError.integrity(
       `package archive exceeds ${MAX_ARCHIVE_TOTAL_BYTES} bytes`,
     );
   }
-  const cacheKey = sha256Prefixed(artifactBytes).slice("sha256:".length, 23);
+  const artifactHash = sha256Prefixed(artifactBytes);
+  const cacheKey = artifactHash.slice("sha256:".length, 23);
   const cacheDirectory = join(
     projectRoot,
     ".pray",
@@ -33,28 +37,12 @@ export async function resolveTarballPackageRoot(
     "tarball",
     cacheKey,
   );
-  if (existsSync(cacheDirectory)) {
-    try {
-      findPrayspecFile(cacheDirectory);
-      return cacheDirectory;
-    } catch {
-      // unpack below
-    }
-  }
-  const stagingDirectory = `${cacheDirectory}.staging`;
-  rmSync(stagingDirectory, { recursive: true, force: true });
-  mkdirSync(stagingDirectory, { recursive: true });
-  try {
-    unpackPraypkg(artifactBytes, stagingDirectory);
-    findPrayspecFile(stagingDirectory);
-  } catch (error) {
-    rmSync(stagingDirectory, { recursive: true, force: true });
-    throw error;
-  }
-  mkdirSync(join(cacheDirectory, ".."), { recursive: true });
-  rmSync(cacheDirectory, { recursive: true, force: true });
-  renameSync(stagingDirectory, cacheDirectory);
-  return cacheDirectory;
+  // A direct tarball has no independently declared tree hash for reuse.
+  replaceCacheDirectory(cacheDirectory, (staging) => {
+    unpackPraypkg(artifactBytes, staging);
+    findPrayspecFile(staging);
+  });
+  return { root: cacheDirectory, artifactHash };
 }
 
 async function readTarballBytes(

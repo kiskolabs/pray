@@ -1,16 +1,20 @@
 # frozen_string_literal: true
 
-require "fileutils"
 require "pathname"
 require_relative "archive_unpack"
 require_relative "hashing"
 require_relative "resource_limits"
+require_relative "registry_install"
 
 module Pray
   module ResolveTarball
     module_function
 
     def package_root(project_root, tarball, offline:)
+      resolve(project_root, tarball, offline: offline).first
+    end
+
+    def resolve(project_root, tarball, offline:)
       artifact_bytes = read_tarball_bytes(project_root, tarball, offline: offline)
       if artifact_bytes.bytesize > ResourceLimits::MAX_ARCHIVE_TOTAL_BYTES
         raise Error.integrity(
@@ -18,26 +22,15 @@ module Pray
         )
       end
 
-      cache_key = Hashing.sha256_prefixed(artifact_bytes).delete_prefix("sha256:")[0, 16]
+      hash = Hashing.sha256_prefixed(artifact_bytes)
+      cache_key = hash.delete_prefix("sha256:")[0, 16]
       cache_directory = File.join(project_root, ".pray", "cache", "tarball", cache_key)
-      if File.directory?(cache_directory)
-        begin
-          Resolve.find_prayspec_file(cache_directory)
-          return cache_directory
-        rescue Error
-          nil
-        end
+      # Direct tarballs have no independent tree hash to validate a cache hit.
+      RegistryInstall.replace_directory(cache_directory) do |candidate|
+        ArchiveUnpack.unpack_praypkg(artifact_bytes, candidate)
+        Resolve.find_prayspec_file(candidate)
       end
-
-      staging_directory = "#{cache_directory}.staging"
-      FileUtils.rm_rf(staging_directory)
-      FileUtils.mkdir_p(staging_directory)
-      ArchiveUnpack.unpack_praypkg(artifact_bytes, staging_directory)
-      Resolve.find_prayspec_file(staging_directory)
-      FileUtils.mkdir_p(File.dirname(cache_directory))
-      FileUtils.rm_rf(cache_directory)
-      FileUtils.mv(staging_directory, cache_directory)
-      cache_directory
+      [cache_directory, hash]
     end
 
     def read_tarball_bytes(project_root, tarball, offline:)

@@ -4,15 +4,16 @@ module Pray
   module Materialize
     module_function
 
-    def materialize_project(**options)
+    def materialize_project(**options, &)
       root = Invocation.invocation_context.project_root
       return Transaction.check(root) { materialize_in_transaction(**options) } if options[:frozen]
 
-      Transaction.run(root) { materialize_in_transaction(**options) }
+      Transaction.run(root) { materialize_in_transaction(**options, &) }
     end
 
     def materialize_in_transaction(
       manifest_path: nil,
+      adopt: false,
       frozen: false,
       strict: false,
       locked: false,
@@ -25,6 +26,8 @@ module Pray
       upstream_selection: nil
     )
       locked ||= frozen
+      raise Error.usage("--adopt cannot be combined with --locked or --frozen") if adopt && locked
+
       context = Invocation.invocation_context
       manifest_path = File.expand_path(manifest_path || context.manifest_path)
       unless File.exist?(manifest_path)
@@ -38,6 +41,7 @@ module Pray
       options = ResolveOptions.new(
         offline: offline,
         strict: strict,
+        adopt: adopt,
         refresh: refresh,
         refresh_source_revisions: refresh,
         refresh_git_upstreams: refresh_git_upstreams,
@@ -45,27 +49,11 @@ module Pray
         unlocked_packages: unlocked_packages ? Set.new(unlocked_packages) : Set.new,
         environment: context.environment
       )
-      allow_git_refresh_fallback = !locked && !frozen
-      project = begin
-        Resolve.resolve_project_in_context(manifest_path, project_root, options)
-      rescue Error => error
-        if allow_git_refresh_fallback &&
-            !offline &&
-            !refresh &&
-            GitRefresh.resolution_may_benefit_from_git_source_refresh?(error)
-          refreshed = options.dup
-          refreshed.refresh = true
-          begin
-            Resolve.resolve_project_in_context(manifest_path, project_root, refreshed)
-          rescue Error => retry_error
-            raise GitRefresh.annotate_failed_refresh(
-              default_lockfile_path(project_root),
-              retry_error
-            )
-          end
-        else
-          raise
-        end
+      project = GitRefresh.with_fallback(options, lockfile_path, !locked) do |attempt|
+        Resolve.resolve_project_in_context(manifest_path, project_root, attempt)
+      end
+      if adopt && project.packages.none? { |package| package.git_upstream && package.git_fork_changes }
+        raise Error.resolution("--adopt requires a first Git fork import with a commit pin")
       end
       previous_lockfile = project.previous_lockfile
       unless locked || frozen
@@ -75,18 +63,7 @@ module Pray
         end
       end
       rendered = Render.render_project(project)
-      next_lockfile = LockfileIO.build_lockfile(
-        project.manifest_hash,
-        project.environment,
-        project.project_root,
-        project.manifest.sources,
-        project.manifest.targets,
-        rendered,
-        project.packages,
-        project.source_revisions,
-        project.source_host_keys,
-        project
-      )
+      next_lockfile = build_lockfile(project, rendered)
 
       if locked
         unless File.exist?(lockfile_path)
@@ -121,9 +98,27 @@ module Pray
       unless Pray.read_manifest_text(manifest_path) == manifest && TransactionJournal.snapshot(lockfile_path) == lock
         raise Error.integrity("project changed during install. Run `pray plan` again.")
       end
-      return if locked || (previous_lockfile && Pray.lockfiles_equivalent?(previous_lockfile, next_lockfile))
+      return if locked
+
+      yield project if block_given?
+      return if previous_lockfile && Pray.lockfiles_equivalent?(previous_lockfile, next_lockfile)
 
       Transaction.replace(lockfile_path, lock, LockfileIO.serialize_lockfile(next_lockfile).b)
+    end
+
+    def build_lockfile(project, rendered)
+      LockfileIO.build_lockfile(
+        project.manifest_hash,
+        project.environment,
+        project.project_root,
+        project.manifest.sources,
+        project.manifest.targets,
+        rendered,
+        project.packages,
+        project.source_revisions,
+        project.source_host_keys,
+        project
+      )
     end
 
     def default_manifest_path(working_directory = Dir.pwd)

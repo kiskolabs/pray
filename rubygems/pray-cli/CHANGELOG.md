@@ -1,6 +1,13 @@
 # CHANGELOG
 
-## Unreleased
+## 1.33.0 (2026-12-23)
+
+- Run `pray install --adopt` to keep edits and deletions when importing a copied Git fork. Pin each new fork to the exact commit you copied.
+- Check archive and tree digests during frozen installs. Review `pray plan`, run `pray install` with the source available and refresh vendored copies with `pray vendor`.
+- Skip prereleases for wildcard requests and align partial version comparisons with the Rust and Node clients.
+- Preserve the lock environment when converting to and from a hash. Detect reordered packages in legacy destinations.
+- Keep the original publication time when restoring a missing torrent descriptor.
+- Correct rounding in moving-average type-token ratios reported by `pray analyze`.
 
 ## 1.32.0 (2026-12-22)
 

@@ -55,6 +55,7 @@ mod registry_cache;
 mod registry_http;
 mod registry_http_cache;
 mod registry_local;
+mod registry_resolution;
 pub mod registry_search;
 pub mod registry_select;
 mod registry_ssh;

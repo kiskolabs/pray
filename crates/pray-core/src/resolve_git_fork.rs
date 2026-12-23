@@ -25,6 +25,7 @@ pub(super) fn resolve_git_fork(
     root: &Path,
     lockfile: Option<&Lockfile>,
     options: &ResolveOptions,
+    import: super::GitImport,
 ) -> PrayResult<Option<ResolvedGitFork>> {
     let Some(upstream) = spec
         .git_upstream
@@ -41,6 +42,13 @@ pub(super) fn resolve_git_fork(
         ));
     }
     let locked = previous.and_then(|entry| entry.git_upstream.as_ref());
+    let adopt = locked.is_none() && import == super::GitImport::Adopt;
+    if adopt && !matches!(upstream.pin, GitPin::Commit(_)) {
+        return Err(PrayError::Resolution(format!(
+            "--adopt requires a commit pin for {}. Use the exact source commit of the copy.",
+            declaration.name
+        )));
+    }
     if let Some(locked) = locked {
         locked.check_mapping(&upstream)?;
     }
@@ -103,8 +111,8 @@ pub(super) fn resolve_git_fork(
         .cloned()
         .collect();
     let local = read_mapped_files(root, &managed)?;
-    // An identical preexisting file can be adopted. A different file is a local addition.
-    let merged = merge_file_trees(&previous_files, &next_files, &local).map_err(|conflicts| {
+    let previous_files = if adopt { &next_files } else { &previous_files };
+    let merged = merge_file_trees(previous_files, &next_files, &local).map_err(|conflicts| {
         let paths = describe_conflicts(&conflicts);
         let name = &declaration.name;
         let selected = &next.lock.commit;
@@ -112,8 +120,13 @@ pub(super) fn resolve_git_fork(
             || format!("importing {selected}"),
             |base| format!("refreshing {} to {selected}", base.lock.commit),
         );
+        let hint = if base.is_none() {
+            ". Use pray install --adopt only with the exact source commit of each copy."
+        } else {
+            ""
+        };
         PrayError::Resolution(format!(
-            "upstream merge conflict for {name} while {transition} in {paths}"
+            "upstream merge conflict for {name} while {transition} in {paths}{hint}"
         ))
     })?;
     let mut final_files =
@@ -138,7 +151,7 @@ pub(super) fn resolve_git_fork(
     let mut changes = ForkChanges::new(
         spec_file,
         next_spec,
-        &previous_files,
+        previous_files,
         &next_files,
         local,
         &merged,

@@ -1,10 +1,13 @@
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   renameSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
+import { dirname, join } from "node:path";
 import { unpackPraypkg } from "../archive/praypkg.js";
 import { PrayError } from "../errors.js";
 import { sha256Prefixed } from "../hashing.js";
@@ -14,8 +17,11 @@ import {
   parsePackageSpec,
   treeHashForRoot,
 } from "../package-spec/index.js";
+import { readSourceFile } from "../source-path.js";
 import { verifyRegistrySignature } from "./signature.js";
 import type { RegistryPackageVersion } from "./types.js";
+
+const receipt = ".pray-artifact-hash";
 
 export function installArtifactToCache(
   cacheDirectory: string,
@@ -24,23 +30,36 @@ export function installArtifactToCache(
   artifactBytes: Buffer,
 ): void {
   requireIntegrityFields(declaration.name, selected);
-  const stagingDirectory = `${cacheDirectory}.staging`;
-  rmSync(stagingDirectory, { recursive: true, force: true });
-  mkdirSync(stagingDirectory, { recursive: true });
-  const unpackedDirectory = `${stagingDirectory}/unpacked`;
-  mkdirSync(unpackedDirectory, { recursive: true });
+  replaceCacheDirectory(cacheDirectory, (candidate) => {
+    validateAndUnpack(candidate, declaration, selected, artifactBytes);
+    writeFileSync(join(candidate, receipt), selected.artifactHash!, {
+      flag: "wx",
+    });
+  });
+}
 
+export function replaceCacheDirectory(
+  destination: string,
+  prepare: (path: string) => void,
+): void {
+  const parent = dirname(destination);
+  mkdirSync(parent, { recursive: true });
+  const staging = mkdtempSync(join(parent, ".pray-"));
+  const candidate = join(staging, "package");
+  const previous = join(staging, "previous");
   try {
-    validateAndUnpack(unpackedDirectory, declaration, selected, artifactBytes);
-    if (existsSync(cacheDirectory)) {
-      rmSync(cacheDirectory, { recursive: true, force: true });
+    mkdirSync(candidate);
+    prepare(candidate);
+    if (existsSync(destination)) renameSync(destination, previous);
+    try {
+      renameSync(candidate, destination);
+    } catch (error) {
+      if (existsSync(previous)) renameSync(previous, destination);
+      throw error;
     }
-    renameSync(unpackedDirectory, cacheDirectory);
-  } catch (error) {
-    rmSync(stagingDirectory, { recursive: true, force: true });
-    throw error;
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
   }
-  rmSync(stagingDirectory, { recursive: true, force: true });
 }
 
 export function requireIntegrityFields(
@@ -102,6 +121,11 @@ export function cacheReady(
     return false;
   }
   try {
+    if (
+      readSourceFile(cacheDirectory, receipt, "archive digest").toString() !==
+      selected.artifactHash
+    )
+      return false;
     const specPath = findPrayspecFile(cacheDirectory);
     const spec = parsePackageSpec(readFileSync(specPath, "utf8"));
     return (

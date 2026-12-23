@@ -82,10 +82,10 @@ module Pray
       project.packages.each do |package|
         locked = locked_packages.delete(package.declaration.name)
         if locked
-          if locked.tree_hash != package.tree_hash
+          if locked.tree_hash != package.tree_hash || locked.artifact_hash != package.artifact_hash
             report.findings << VerificationFinding.new(
               kind: "package_integrity",
-              message: "Package `#{package.declaration.name}` no longer matches the locked tree hash. Run `pray install` to re-resolve packages."
+              message: "Package `#{package.declaration.name}` no longer matches the locked tree hash or artifact hash. Run `pray install` to re-resolve packages."
             )
           end
           if locked.version != package.spec.recorded_version

@@ -1,6 +1,6 @@
 {
   "name": "pray-core",
-  "version": "1.32.0",
+  "version": "1.33.0",
   "description": "Prayfile core library — package manager for the language placed before inference",
   "author": "Andrei Makarov <contact@kiskolabs.com>",
   "license": "MIT",
@@ -19,6 +19,26 @@
     "./parse": {
       "types": "./dist/parse.d.ts",
       "import": "./dist/parse.js"
+    },
+    "./project-context/types.js": {
+      "types": "./dist/project-context/types.d.ts",
+      "import": "./dist/domain/types.js"
+    },
+    "./registry/types.js": {
+      "types": "./dist/registry/types.d.ts",
+      "import": "./dist/domain/types.js"
+    },
+    "./render/types.js": {
+      "types": "./dist/render/types.d.ts",
+      "import": "./dist/domain/types.js"
+    },
+    "./resolve/types.js": {
+      "types": "./dist/resolve/types.d.ts",
+      "import": "./dist/domain/types.js"
+    },
+    "./trust/types.js": {
+      "types": "./dist/trust/types.d.ts",
+      "import": "./dist/domain/types.js"
     },
     "./*": {
       "types": "./dist/*",

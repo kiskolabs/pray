@@ -27,13 +27,14 @@ import { lockfilePreferredVersion, type ResolveOptions } from "./context.js";
 import { annotateMissingGitCatalog } from "./git-refresh.js";
 import type { HostSourceSet } from "./host-sources.js";
 import { impliedSourceName } from "./implied-source.js";
-import { resolveTarballPackageRoot } from "./tarball.js";
+import { resolveTarball } from "./tarball.js";
 
 export { impliedSourceName } from "./implied-source.js";
 
 export interface PackageRootResolution {
   root: string;
   artifact?: string;
+  artifactHash?: string;
   signerFingerprint?: string;
   registryLatestVersion?: string;
 }
@@ -58,13 +59,7 @@ export async function resolvePackageRoot(
   }
 
   if (declaration.tarball) {
-    return {
-      root: await resolveTarballPackageRoot(
-        projectRoot,
-        declaration.tarball,
-        options,
-      ),
-    };
+    return resolveTarball(projectRoot, declaration.tarball, options);
   }
 
   const sourceName = impliedSourceName(declaration, sources);
@@ -134,11 +129,7 @@ export async function resolvePackageRoot(
             declaration,
             registryOptions,
           );
-      return {
-        root: resolved.root,
-        signerFingerprint: resolved.signerFingerprint,
-        registryLatestVersion: resolved.registryLatestVersion,
-      };
+      return resolved;
     }
 
     if (source.kind === "pray_ssh") {
@@ -170,11 +161,7 @@ export async function resolvePackageRoot(
           declaration,
           registryOptions,
         );
-        return {
-          root: resolved.root,
-          signerFingerprint: resolved.signerFingerprint,
-          registryLatestVersion: resolved.registryLatestVersion,
-        };
+        return resolved;
       } catch (error) {
         throw annotateMissingGitCatalog(
           error,

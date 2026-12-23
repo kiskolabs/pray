@@ -24,6 +24,8 @@ spec.upstream git: "https://pray-git.f1a7c92e/shared/skills.git",
 
 Use `tag:` to follow a named tag or `commit:` to use an immutable revision. `rev:` is an alternative spelling for `commit:`. On the first install, Pray imports the directory and records its base in `Prayfile.lock`. Run `pray update` to bring in a later upstream tree while retaining independent edits. Run `pray outdated --remote` to inspect whether the mapped tree differs from its locked base.
 
+If you copied the directory before declaring its upstream, set `commit:` to the exact commit you copied. Run `pray install --adopt` once. Pray keeps local edits and treats missing mapped files as local deletions. Review the prayspec and lock before updating. A newer pin can hide upstream changes by treating them as local edits or deletions. If the original commit is unknown, import into a separate directory and reconcile the copies manually.
+
 If the locked base is missing, run `pray upstream recover PACKAGE` to fetch the exact commit from the declared repository. If the origin no longer has it, run `pray upstream recover PACKAGE --from PATH` with a local Git repository or bundle that contains the commit and mapped files. Retry the original command after recovery. If every copy is lost, import the current upstream into a new fork and reapply the saved local changes by hand.
 
 ## Reference-level explanation
@@ -34,7 +36,13 @@ If the locked base is missing, run `pray upstream recover PACKAGE` to fetch the 
 
 The Git upstream URL becomes public provenance when the fork is published. A network URL MUST omit credentials, query, and fragment. SSH URLs MAY include a login name. Use Git's credential configuration or SSH keys for authentication.
 
-`path:` and `into:` MUST be relative directory paths. The implementation MUST validate every imported path and reject traversal, symlinks, submodules, and mapped prayspec files. The first import MUST preserve unrelated local paths and reject preexisting mapped files whose contents differ from the imported bytes. The local prayspec defines package identity and exports. After a successful import or merge, the file list MUST include the resulting mapped files.
+`path:` and `into:` MUST be relative directory paths. The implementation MUST validate every imported path and reject traversal, symlinks, submodules, and mapped prayspec files. An ordinary first import MUST preserve unrelated local paths and reject preexisting mapped files whose contents differ from the imported bytes. The local prayspec defines package identity and exports. After a successful import or merge, the file list MUST include the resulting mapped files.
+
+### Adopting existing copies
+
+`pray install --adopt` asserts that each path-owned Git fork without a locked Git base was copied from its declared commit. It MUST require at least one such fork and a full `commit:` or equivalent `rev:` pin on every such fork. A branch or tag on any new fork MUST fail the whole install. The option MUST be rejected with `--locked` or `--frozen`. Offline use requires the exact verified objects.
+
+Use the verified pinned subtree as both base and incoming tree in the RFC 0114 merge. The local side MUST preserve present mapped bytes, including independent edits. Missing mapped paths MUST stay absent and be removed from `spec.files`. Keep unrelated files and their existing inclusion status. The resulting package and exports MUST validate. Record the pinned commit and upstream tree hash separately from the local package hash. Existing locked Git forks follow normal install rules. A failed operation MUST leave the fork, prayspec, destinations and lock unchanged.
 
 ### Lock and updates
 
@@ -64,6 +72,7 @@ Install and update MAY fetch missing base objects from the declared origin when 
 
 - prayspec Git form of `spec.upstream`
 - lockfile table `package.git_upstream`
+- CLI option `pray install --adopt`
 - CLI command `pray upstream recover PACKAGE [--from PATH]`
 
 ## Drawbacks

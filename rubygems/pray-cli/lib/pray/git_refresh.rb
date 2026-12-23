@@ -4,6 +4,20 @@ module Pray
   module GitRefresh
     module_function
 
+    def with_fallback(options, lockfile, enabled)
+      yield options
+    rescue Error => error
+      raise unless enabled && !options.offline && !options.refresh && resolution_may_benefit_from_git_source_refresh?(error)
+
+      refreshed = options.dup
+      refreshed.refresh = true
+      begin
+        yield refreshed
+      rescue Error => retry_error
+        raise annotate_failed_refresh(lockfile, retry_error)
+      end
+    end
+
     def resolution_may_benefit_from_git_source_refresh?(error)
       error.category == :resolution && catalog_miss_message?(error.message)
     end

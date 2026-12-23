@@ -265,7 +265,7 @@ export async function resolvePackage(
     root,
     spec,
     treeHash,
-    artifactHash: treeHash,
+    artifactHash: resolution.artifactHash ?? treeHash,
     artifact: resolution.artifact ?? `path:${resolve(root)}`,
     selectedExports,
     sourceChecksum: treeHash,

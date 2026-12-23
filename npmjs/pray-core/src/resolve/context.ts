@@ -6,6 +6,7 @@ export interface ResolveOptions {
   strict?: boolean;
   refreshSourceRevisions: boolean;
   refreshGitUpstreams?: boolean;
+  adopt?: boolean;
   upstreamConstraints?: Map<string, string>;
   ignoreLockedVersions: boolean;
   unlockedPackages: Set<string>;

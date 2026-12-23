@@ -8,4 +8,6 @@ The import fixture preserves `fork/local.md` and reports a collision if a mapped
 
 Additional cases reject symlinks, Git submodules, and upstream prayspec files. Trust cases accept a commit signed by a disposable fixture key and require rechecking cached commits with stricter policy. Recovery cases remove the cache and original origin, reject a bundle that lacks the locked commit, and restore the original base from a local repository or matching bundle.
 
+Run `ruby usr/scripts/lock-matrix.rb adopt` after building all three CLIs. This checks first import with an edited copy, a missing declared file, a local-only file and a second fork. It verifies refusal, offline replay, a later merge and a delete/edit conflict. On macOS, `ruby usr/scripts/adopt-pressure.rb ruby` measures three cold local installations per load. Substitute `rust` after building the release executable or `npm` after building the Node CLI.
+
 Run `cargo test -p pray-cli --test git_path_fork` for the Rust CLI conformance cases, including recovery from the original origin, retention through cleanup and garbage collection, first-install file export previews, and published fork consumption.

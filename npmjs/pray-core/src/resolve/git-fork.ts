@@ -61,6 +61,12 @@ export function resolveGitFork(
     );
   }
   const lock = previous?.git_upstream;
+  const adopt = options.adopt && !lock;
+  if (adopt && upstream.pinKind !== "commit") {
+    throw PrayError.resolution(
+      `--adopt requires a commit pin for ${declaration.name}. Use the exact source commit of the copy.`,
+    );
+  }
   if (lock) checkGitMapping(lock, upstream);
   const refresh =
     options.refreshGitUpstreams &&
@@ -96,12 +102,14 @@ export function resolveGitFork(
     next ?? (refresh && options.upstreamConstraints ? base : undefined);
   if (base && !selected) return { lock: base.lock };
   if (!selected) return undefined;
-  const before = mapped(upstream, base?.files ?? new Map());
   const after = mapped(upstream, selected.files);
+  const before = adopt ? after : mapped(upstream, base?.files ?? new Map());
   const paths = new Set([...before.keys(), ...after.keys()]);
   const local = localFiles(root, paths);
   const lineMerged: string[] = [];
-  const merged = mergeFileTrees(before, after, local, lineMerged);
+  const merged = adopt
+    ? local
+    : mergeFileTrees(before, after, local, lineMerged);
   if (Array.isArray(merged)) {
     const details = formatForkEntries(
       merged,
@@ -111,8 +119,11 @@ export function resolveGitFork(
     const transition = base
       ? `refreshing ${base.lock.commit} to ${selected.lock.commit}`
       : `importing ${selected.lock.commit}`;
+    const hint = base
+      ? ""
+      : ". Use pray install --adopt only with the exact source commit of each copy.";
     throw PrayError.resolution(
-      `upstream merge conflict for ${declaration.name} while ${transition} in ${details}`,
+      `upstream merge conflict for ${declaration.name} while ${transition} in ${details}${hint}`,
     );
   }
 
