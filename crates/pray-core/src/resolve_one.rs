@@ -120,7 +120,16 @@ pub(in crate::resolve) fn resolve_package(
             spec_path.parent().unwrap_or(&spec_path).to_string_lossy()
         )
     });
+    let invalid_document = file_bytes
+        .iter()
+        .find(|(path, bytes)| {
+            crate::package_license::is_license_document(path)
+                && std::str::from_utf8(bytes)
+                    .map_or(true, |s| s.trim().is_empty() || s.contains('\0'))
+        })
+        .map(|(path, _)| path.clone());
     Ok(ResolvedPackage {
+        invalid_document,
         directory_check,
         declaration: declaration.clone(),
         root,
@@ -163,7 +172,7 @@ impl ResolvedPackage {
         Ok(files)
     }
 
-    pub(super) fn verify_directory(&self) -> PrayResult<()> {
+    pub(crate) fn verify_directory(&self) -> PrayResult<()> {
         crate::source_path::verify_package_directory(&self.root, self.directory_check.as_ref())
     }
 

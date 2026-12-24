@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "resolve_package"
+require_relative "package_license"
 
 module Pray
   ResolvedProject = Struct.new(
@@ -15,7 +16,7 @@ module Pray
   ResolvedPackage = Struct.new(
     :declaration, :root, :spec, :tree_hash, :artifact_hash, :artifact,
     :selected_exports, :source_checksum, :export_bodies, :skill_files,
-    :signer_fingerprint, :registry_latest_version, :upstream, :git_upstream, :git_fork_changes, :spec_before
+    :signer_fingerprint, :registry_latest_version, :upstream, :git_upstream, :git_fork_changes, :spec_before, :invalid_document
   )
 
   ResolvedLocalFile = Struct.new(

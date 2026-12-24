@@ -7,6 +7,7 @@ use std::path::Path;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistrySearchHit {
     pub name: String,
+    pub license: Option<String>,
     pub summary: Option<String>,
 }
 
@@ -23,6 +24,10 @@ pub fn search_registry_index_names(index: &RegistryIndex, query: &str) -> Vec<St
 }
 
 pub fn latest_non_yanked_summary(metadata: &RegistryPackageMetadata) -> Option<String> {
+    latest_details(metadata).0
+}
+
+fn latest_details(metadata: &RegistryPackageMetadata) -> (Option<String>, Option<String>) {
     let mut best: Option<&crate::registry::RegistryPackageVersion> = None;
     for version in &metadata.versions {
         if version.yanked {
@@ -42,13 +47,14 @@ pub fn latest_non_yanked_summary(metadata: &RegistryPackageMetadata) -> Option<S
             _ => {}
         }
     }
-    best.and_then(|version| {
+    let summary = best.and_then(|version| {
         version
             .derived_metadata
             .as_ref()
             .map(|derived| derived.summary.clone())
             .filter(|summary| !summary.trim().is_empty())
-    })
+    });
+    (summary, best.and_then(|v| v.links.license.clone()))
 }
 
 pub fn search_local_registry(
@@ -69,7 +75,7 @@ pub fn search_local_registry(
     let names = search_registry_index_names(&index, query);
     let mut hits = Vec::with_capacity(names.len());
     for name in names {
-        let summary = if include_summary {
+        let (summary, license) = if include_summary {
             let metadata_path = root.join(format!("v1/packages/{name}.json"));
             if metadata_path.is_file() {
                 let text = fs::read_to_string(&metadata_path)?;
@@ -79,14 +85,18 @@ pub fn search_local_registry(
                         message: error.to_string(),
                     })?;
                 validate_metadata_name(&name, &metadata)?;
-                latest_non_yanked_summary(&metadata)
+                latest_details(&metadata)
             } else {
-                None
+                (None, None)
             }
         } else {
-            None
+            (None, None)
         };
-        hits.push(RegistrySearchHit { name, summary });
+        hits.push(RegistrySearchHit {
+            name,
+            summary,
+            license,
+        });
     }
     Ok(hits)
 }
@@ -107,7 +117,7 @@ pub fn search_http_registry(
     let names = search_registry_index_names(&index, query);
     let mut hits = Vec::with_capacity(names.len());
     for name in names {
-        let summary = if include_summary {
+        let (summary, license) = if include_summary {
             let metadata_url = join_url(source_url, &format!("v1/packages/{name}.json"));
             match http_get(&metadata_url) {
                 Ok(bytes) => {
@@ -117,14 +127,18 @@ pub fn search_http_registry(
                             message: error.to_string(),
                         })?;
                     validate_metadata_name(&name, &metadata)?;
-                    latest_non_yanked_summary(&metadata)
+                    latest_details(&metadata)
                 }
-                Err(_) => None,
+                Err(_) => (None, None),
             }
         } else {
-            None
+            (None, None)
         };
-        hits.push(RegistrySearchHit { name, summary });
+        hits.push(RegistrySearchHit {
+            name,
+            summary,
+            license,
+        });
     }
     Ok(hits)
 }

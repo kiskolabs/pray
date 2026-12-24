@@ -32,7 +32,9 @@ Package::Specification.new do |spec|
   spec.name = "sample/extra"
   spec.version = "1.0.0"
   spec.summary = "extra guidance"
-  spec.files = ["README.md", "exports/extra-note.md"]
+  spec.license = "MIT"
+  spec.authors = ["Test publisher"]
+  spec.files = ["LICENSE", "README.md", "exports/extra-note.md"]
   spec.exports = {
     "extra-note" => {
       type: "fragment",
@@ -44,6 +46,11 @@ end
 "#,
     )
     .expect("write extra prayspec");
+    fs::write(
+        repo.join("packages/extra/LICENSE"),
+        include_str!("../LICENSE.md"),
+    )
+    .unwrap();
     fs::write(repo.join("packages/extra/README.md"), "extra readme\n").expect("write extra readme");
     fs::write(
         repo.join("packages/extra/exports/extra-note.md"),

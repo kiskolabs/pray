@@ -1,6 +1,6 @@
 use crate::package_spec::PackageSpec;
 
-/// Prayfile keywords retained for compatibility and scheduled for removal in version 2.
+/// Prayfile keywords retained for compatibility.
 pub const DEPRECATED_TARGET: &str = "target";
 pub const DEPRECATED_OUTPUT: &str = "output";
 pub const DEPRECATED_AGENT: &str = "agent";
@@ -26,7 +26,7 @@ pub fn deprecation_warning(keyword: &str) -> Option<String> {
         _ => return None,
     };
     Some(format!(
-        "warning: `{keyword}` is deprecated and will be removed in version 2; prefer `{replacement}`"
+        "warning: `{keyword}` is deprecated and still supported in CLI version 2. Prefer `{replacement}`"
     ))
 }
 
@@ -69,7 +69,7 @@ mod tests {
         ]);
         assert_eq!(warnings.len(), 4);
         assert!(warnings[0].contains("`target`"));
-        assert!(warnings[0].contains("version 2"));
+        assert!(warnings[0].contains("still supported in CLI version 2"));
         assert!(warnings[1].contains("`output`"));
         assert!(warnings[2].contains("`agent`"));
         assert!(warnings[2].contains("`pray`"));

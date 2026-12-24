@@ -1,6 +1,6 @@
 prayfile_lock = "1"
 spec = "0.1"
-generated_by = "pray 0.1.0"
+generated_by = "pray 2.0.0"
 manifest_hash = "sha256:3a3cf35fd2e2b5798e904a2beac97e1303f3b32124c62d95007ab95c39d5026c"
 source = []
 
@@ -8,8 +8,8 @@ source = []
 name = "sample/compliance"
 version = "0.9.1"
 path = "./prayers/compliance"
-tree_hash = "sha256:8c05c4bc268ee1697343526f12ba5a0c514455bfa6352c861506cc8cb42f859a"
-artifact_hash = "sha256:8c05c4bc268ee1697343526f12ba5a0c514455bfa6352c861506cc8cb42f859a"
+tree_hash = "sha256:ca6a0e567641057b4b37437890125beea4ec5147cba827338103ef007b88ee4b"
+artifact_hash = "sha256:ca6a0e567641057b4b37437890125beea4ec5147cba827338103ef007b88ee4b"
 artifact = "path:./prayers/compliance"
 exports = [
     "audit-notes",
@@ -22,23 +22,45 @@ name = "tool_c"
 outputs = ["CHECKLIST.md"]
 
 [[managed_span]]
+id = "7abe9237"
+target = "CHECKLIST.md"
+open_line = 4
+close_line = 7
+ideal_checksum = "sha256:cfd09c94875d4cfcaa3581350988670567cda13c400df19672550ed4f16f18f8"
+package = "local"
+export = ".agents/project.md"
+source_checksum = "sha256:fd5c9a9f5446d26b057dde9a49be95945afaac4d8764db42265f4d20f1d59a94"
+silenced = false
+
+[[managed_span]]
+id = "54365352"
+target = "CHECKLIST.md"
+open_line = 10
+close_line = 13
+ideal_checksum = "sha256:171d7ecfc54b351bccf7ec4fe9d510b4811082da4e76d64eb67817a268c04054"
+package = "local"
+export = ".agents/security.md"
+source_checksum = "sha256:223a406a57b7ee4445fc10bce66ff0bea7b6f0df3eff33533ed9920054d23d6e"
+silenced = false
+
+[[managed_span]]
 id = "2cb9d907"
 target = "CHECKLIST.md"
-open_line = 13
-close_line = 16
+open_line = 17
+close_line = 20
 ideal_checksum = "sha256:826defc47232ee229507672708a816d6f360750450649549b8801f98f49397a9"
 package = "sample/compliance"
 export = "audit-notes"
-source_checksum = "sha256:8c05c4bc268ee1697343526f12ba5a0c514455bfa6352c861506cc8cb42f859a"
+source_checksum = "sha256:ca6a0e567641057b4b37437890125beea4ec5147cba827338103ef007b88ee4b"
 silenced = false
 
 [[managed_span]]
 id = "03b7305e"
 target = "CHECKLIST.md"
-open_line = 18
-close_line = 21
+open_line = 22
+close_line = 25
 ideal_checksum = "sha256:eea378ae738f594ba4b16ac4b238f3f584486efe54884ef495a07a3fe9101ee8"
 package = "sample/compliance"
 export = "rollback-plan"
-source_checksum = "sha256:8c05c4bc268ee1697343526f12ba5a0c514455bfa6352c861506cc8cb42f859a"
+source_checksum = "sha256:ca6a0e567641057b4b37437890125beea4ec5147cba827338103ef007b88ee4b"
 silenced = false

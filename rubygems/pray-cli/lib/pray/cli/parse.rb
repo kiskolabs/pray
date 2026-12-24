@@ -10,6 +10,8 @@ module Pray
       return [:analyze, arguments.drop(1)] if arguments.first == "analyze"
       return parse_upstream_command(arguments.drop(1)) if arguments.first == "upstream"
 
+      return parse_release(arguments) if %w[package publish yank license].include?(arguments.first)
+
       flags = {
         check: extract_flag!(arguments, "--check"),
         strict: extract_flag!(arguments, "--strict"),
@@ -60,8 +62,6 @@ module Pray
       when "verify" then [:verify, flags]
       when "drift" then [:drift, flags]
       when "format", "fmt" then [:format]
-      when "package" then [:package]
-      when "publish" then [:publish, parse_publish_arguments(arguments)]
       when "login" then [:login, parse_login_arguments(arguments)]
       when "serve" then [:serve, parse_serve_arguments(arguments)]
       when "confess" then [:confess, parse_confess_arguments(arguments)]
@@ -167,6 +167,24 @@ module Pray
       {name: name, constraint: constraint, path: path}
     end
 
+    def parse_release(arguments)
+      command = arguments.shift
+      return [:yank, arguments] if command == "yank"
+      return [:license] if command == "license" && arguments.empty?
+      raise Error.usage("license takes no arguments") if command == "license"
+
+      strict = arguments.delete("--strict")
+      metadata = arguments.delete("--metadata-only")
+      raise Error.usage("--strict cannot be combined with --metadata-only") if strict && metadata
+
+      mode = strict ? :strict : :standard
+      mode = :metadata if metadata
+      return [:publish, parse_publish_arguments(arguments).merge(mode: mode)] if command == "publish"
+      raise Error.usage("unexpected package argument: #{arguments.first}") unless arguments.empty?
+
+      [:package, mode]
+    end
+
     def parse_publish_arguments(arguments)
       roots = []
       servers = []
@@ -174,12 +192,11 @@ module Pray
       dry_run = false
       while (argument = arguments.shift)
         case argument
-        when "--root"
-          roots << arguments.shift
-        when "--server"
-          servers << arguments.shift
-        when "--to"
-          to << arguments.shift
+        when "--root", "--server", "--to"
+          value = arguments.shift
+          raise Error.usage("#{argument} requires a value") if !value || value.start_with?("--")
+
+          {"--root" => roots, "--server" => servers, "--to" => to}.fetch(argument) << value
         when "--dry-run"
           dry_run = true
         when "--signing-key"

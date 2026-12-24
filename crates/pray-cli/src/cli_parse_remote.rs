@@ -61,6 +61,7 @@ pub(crate) fn parse_yank_command(mut arguments: std::vec::IntoIter<String>) -> P
 pub(crate) fn parse_publish_command(
     mut arguments: std::vec::IntoIter<String>,
 ) -> PrayResult<Command> {
+    let mut mode = crate::licenses::ReleaseMode::default();
     let mut roots = Vec::new();
     let mut servers = Vec::new();
     let mut to = Vec::new();
@@ -101,6 +102,9 @@ pub(crate) fn parse_publish_command(
                 };
                 signing_key = Some(PathBuf::from(value));
             }
+            arg @ ("--metadata-only" | "--strict") => {
+                crate::licenses::release_flag(&mut mode, arg)?
+            }
             "--resign" => resign = true,
             "--dry-run" => dry_run = true,
             other if other.starts_with("--") => {
@@ -116,6 +120,7 @@ pub(crate) fn parse_publish_command(
         }
     }
     Ok(Command::Publish {
+        mode,
         roots,
         servers,
         to,

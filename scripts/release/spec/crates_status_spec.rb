@@ -3,6 +3,13 @@
 require "spec_helper"
 
 RSpec.describe "release crates.io status helpers" do
+  it "keeps the repository license in every published crate" do
+    license = File.binread(File.join(repo_root, "LICENSE.md"))
+    %w[pray-core pray-transport pray-cli].each do |name|
+      expect(File.binread(File.join(repo_root, "crates", name, "LICENSE.md"))).to eq(license)
+    end
+  end
+
   def call(expression)
     bash_stdout("crates_status.sh", expression)
   end

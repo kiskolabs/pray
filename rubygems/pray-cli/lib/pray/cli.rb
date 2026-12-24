@@ -24,6 +24,7 @@ require_relative "cli/commands/distribution"
 require_relative "cli/commands/trust"
 require_relative "cli/commands/auth"
 require_relative "cli/commands/meta"
+require_relative "cli/commands/licenses"
 
 module Pray
   module CLI
@@ -123,7 +124,9 @@ module Pray
       in [:verify, flags] then verify_command(flags)
       in [:drift, flags] then drift_command(flags)
       in [:format] then format_command
-      in [:package] then package_command
+      in [:package, mode] then package_command(mode)
+      in [:license] then license_command
+      in [:yank, args] then yank_command(args)
       in [:publish, publish_args] then publish_command(**publish_args)
       in [:unsupported, name] then raise Error.unsupported("#{name} is not implemented yet in pray-cli Ruby")
       in [:serve, serve_args] then serve_command(**serve_args)

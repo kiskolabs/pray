@@ -13,6 +13,7 @@ import {
 } from "./lockfile/index.js";
 import { parseLockfileValue } from "./lockfile/parse.js";
 import { canonicalLockfile, type Lockfile } from "./lockfile/types.js";
+import { manifestHash, parseManifest } from "./manifest/index.js";
 
 describe("lockfile", () => {
   it("parses lockfile text without reading from disk", () => {
@@ -47,7 +48,12 @@ managed_span = []
     const lockfile = readLockfile(fixturePath);
     assert.equal(lockfile.prayfile_lock, "1");
     assert.equal(lockfile.package[0]?.name, "sample/base");
-    assert.equal(lockfile.managed_span.length, 2);
+    const text = readFileSync(resolve(fixturePath, "../Prayfile"), "utf8");
+    assert.equal(manifestHash(parseManifest(text)), lockfile.manifest_hash);
+    assert.deepEqual(
+      lockfile.managed_span.map((span) => span.package),
+      ["local", "sample/base", "sample/base"],
+    );
   });
 
   it("rejects malformed lockfile values", () => {

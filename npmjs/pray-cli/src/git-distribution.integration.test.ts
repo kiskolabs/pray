@@ -29,7 +29,9 @@ render mode: :managed, conflict: :fail, churn: :minimal
   spec.name = "sample/base"
   spec.version = "1.4.3"
   spec.summary = "shared guidance"
-  spec.files = ["README.md", "exports/testing-basics.md"]
+  spec.license = "MIT"
+  spec.authors = ["Fixture team"]
+  spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
   spec.exports = {
     "testing-basics" => {
       type: "fragment",
@@ -40,6 +42,7 @@ render mode: :managed, conflict: :fail, churn: :minimal
 end
 `,
   );
+  writeFileSync(join(repo, "packages/base/LICENSE"), "Fixture terms\n");
   writeFileSync(join(repo, "packages/base/README.md"), "package readme\n");
   writeFileSync(
     join(repo, "packages/base/exports/testing-basics.md"),

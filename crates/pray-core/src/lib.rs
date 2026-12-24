@@ -39,6 +39,7 @@ mod manifest_parse;
 mod manifest_validate;
 mod package_archive;
 pub mod package_integrity;
+pub mod package_license;
 mod package_output;
 mod package_reader;
 mod package_relation;

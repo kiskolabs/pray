@@ -41,6 +41,8 @@ pray "local/notes"
 
 A declaration may still use `path:` when the package token is not under a path source, for example `pray "prayer-publisher", path: "prayers/prayer-publisher"`.
 
+Use `namespace/name` for registry packages. Put [licenses and notices](package-licenses.md) in each package directory and list them in `spec.files`. A repository-level license outside the directory stays outside the archive.
+
 Add `spec.version` before `pray package` or `pray publish`. Git install of this repository reads the published catalog under `prayers/v1/`.
 
 Do not add a second top-level source folder. `packages/`, `dist/`, and `shared/` are ordinary names in other tools and are not pray source conventions.

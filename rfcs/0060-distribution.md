@@ -10,6 +10,8 @@
 
 ## Summary
 
+RFC 0129 describes experimental release checks, per-version license metadata and offline inspection of packaged notices.
+
 Packages move through static registry trees, `pray serve`, publish and yank, substring search, and transport adapters. Every hop MUST verify artifact and tree hashes. Federation wire details belong in RFC 0104.
 
 ## Motivation

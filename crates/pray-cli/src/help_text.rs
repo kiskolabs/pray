@@ -21,7 +21,7 @@ pub(crate) const PACKAGE_COMMANDS: &[&str] = &[
 
 #[cfg(feature = "auth")]
 pub(crate) const DISTRIBUTION_COMMANDS: &[&str] = &[
-    "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--signing-key PATH] [--resign]",
+    "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--strict|--metadata-only] [--signing-key PATH] [--resign]",
     "yank <package> <version> [--root PATH | --to NAME] [--undo]",
     "token create|revoke [--root PATH | --to NAME] ...",
     "login --server URL --email EMAIL",
@@ -32,7 +32,7 @@ pub(crate) const DISTRIBUTION_COMMANDS: &[&str] = &[
 
 #[cfg(not(feature = "auth"))]
 pub(crate) const DISTRIBUTION_COMMANDS: &[&str] = &[
-    "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--signing-key PATH] [--resign]",
+    "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--strict|--metadata-only] [--signing-key PATH] [--resign]",
     "yank <package> <version> [--root PATH | --to NAME] [--undo]",
     "login --server URL --email EMAIL",
     "sync [--root PATH] [--peer URL ...]",
@@ -43,6 +43,7 @@ pub(crate) const TRUST_COMMANDS: &[&str] =
     &["trust list|show|add-key|remove-key|set-signed|set-require-signed-packages|set-allow|import-repo|import-registry|check"];
 
 pub(crate) const INSPECT_COMMANDS: &[&str] = &[
+    "license                                inspect locked licenses and notice paths",
     "list                                   list declared packages",
     "search <query> [--source|--root|--url]  find packages in a distribution index",
     "outdated [--remote]                    show constraint vs resolved versions",
@@ -56,7 +57,7 @@ pub(crate) const META_COMMANDS: &[&str] = &[
     "prayer init [name] [--path DIR]       scaffold a local prayer",
     "repo init                              scaffold a distribution root",
     "manifest                               print canonical Prayfile JSON",
-    "package                                build a distributable prayer archive",
+    "package [--strict|--metadata-only]      build a distributable prayer archive",
     "completion bash|zsh|fish               print shell completion script",
     "upgrade                                install the latest pray CLI release",
     "version | -V | --version               print the pray CLI version",
@@ -166,7 +167,11 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
         ),
         "publish" => Some(
             "upload path packages to a registry or local root\n\n\
-             Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--signing-key PATH] [--resign]\n\n\
+             Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--strict|--metadata-only] [--signing-key PATH] [--resign]\n\n\
+             Supply spec.license, authors or copyright, and LICENSE in spec.files.\n\
+             For a conversion or fork also set spec.source_code_uri.\n\
+             --strict checks for omitted license and notice files.\n\
+             --metadata-only allows a missing license file.\n\
              Prayfile publish remotes supply dests when flags are omitted.\n\
              Live publish prints published or unchanged lines and a short count footer.\n\
              --dry-run prints the planned lines without writing.\n\
@@ -240,7 +245,7 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
              The default name is project. The name v1 is reserved for the distribution layout.\n\
              Named prayers may sit beside prayers/v1/. Keep sources under prayers/<name>/.\n\
              Without a Prayfile, writes a versioned package spec in the current directory.\n\
-             Add spec.version before pray package or pray publish.\n\
+             Add spec.version before packaging. See pray help publish for license requirements.\n\
              A compose file such as .agents/project.md remains a shortcut for one local file.",
         ),
         "repo" => Some(
@@ -250,7 +255,8 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
              Keep sources under prayers/<name>/.",
         ),
         "manifest" => Some("print canonical Prayfile JSON\n\nUsage: pray manifest"),
-        "package" => Some("build a distributable prayer archive\n\nUsage: pray package"),
+        "license" => Some("inspect license declarations and file paths for locked packages offline\n\nUsage: pray license"),
+        "package" => Some("build a distributable prayer archive\n\nUsage: pray package [--strict|--metadata-only]\n\nList LICENSE or LICENSE-* in spec.files when declaring spec.license.\n--strict applies publish checks and detects omitted notices.\n--metadata-only permits a license identifier without packaged text."),
         "upgrade" => Some(
             "install the latest pray CLI release\n\n\
              Usage: pray upgrade\n\n\

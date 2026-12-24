@@ -16,7 +16,8 @@ module Pray
   module Publish
     module_function
 
-    def publish_to_root(project, root, signer: "local", signer_fingerprint: nil, dest_name: nil, target: nil)
+    def publish_to_root(project, root, signer: "local", signer_fingerprint: nil, dest_name: nil, target: nil, mode: :standard)
+      project.packages.each { |package| PackageLicense.check!(package, mode, publish: true) }
       root = File.expand_path(root)
       dest_name ||= root
       target ||= root
@@ -26,7 +27,6 @@ module Pray
       stats = {published: 0, unchanged: 0}
 
       project.packages.each do |package|
-        package.spec.require_release_version!
         artifact_path = registry_artifact_path(package.declaration.name, package.spec.version)
         metadata_path = registry_metadata_path(root, package.declaration.name)
         metadata = load_registry_package_metadata(metadata_path, package.declaration.name)
@@ -72,7 +72,8 @@ module Pray
       stats
     end
 
-    def publish_to_server(project, server_url, signer: "local", signer_fingerprint: nil, dest_name: nil, target: nil)
+    def publish_to_server(project, server_url, signer: "local", signer_fingerprint: nil, dest_name: nil, target: nil, mode: :standard)
+      project.packages.each { |package| PackageLicense.check!(package, mode, publish: true) }
       dest_name ||= server_url
       target ||= server_url
       distribution = Distribution.fetch_settings(server_url)
@@ -155,6 +156,10 @@ module Pray
         exports: package.spec.exports.keys,
         signer: signer,
         signer_fingerprint: signer_fingerprint,
+        license: package.spec.license,
+        homepage: package.spec.homepage,
+        source_code_uri: package.spec.source_code_uri,
+        changelog_uri: package.spec.changelog_uri,
         published_at: Time.now.to_i,
         signature: Registry.registry_artifact_signature(archive_bytes, package.tree_hash, signer),
         derived_metadata: DerivedMetadata.from_package_root(package.root, package.spec)
@@ -247,21 +252,7 @@ module Pray
     end
 
     def version_to_hash(entry)
-      hash = {
-        "version" => entry.version,
-        "artifact" => entry.artifact,
-        "yanked" => entry.yanked,
-        "targets" => entry.targets,
-        "exports" => entry.exports
-      }
-      hash["artifact_hash"] = entry.artifact_hash if entry.artifact_hash
-      hash["tree_hash"] = entry.tree_hash if entry.tree_hash
-      hash["signer"] = entry.signer if entry.signer
-      hash["signer_fingerprint"] = entry.signer_fingerprint if entry.signer_fingerprint
-      hash["published_at"] = entry.published_at if entry.published_at
-      hash["signature"] = entry.signature if entry.signature
-      hash["derived_metadata"] = entry.derived_metadata if entry.derived_metadata
-      hash
+      entry.to_h.compact.transform_keys(&:to_s)
     end
 
     def registry_metadata_path(root, package_name)

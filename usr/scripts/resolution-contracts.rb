@@ -6,6 +6,7 @@ require "open3"
 require "digest"
 require "json"
 require "./usr/scripts/selection-model"
+require_relative "release-fixture"
 
 def project(name = nil)
   Dir.mktmpdir do |root|
@@ -39,6 +40,7 @@ failures = []
 check = ->(key, pass) { failures << key unless pass }
 tools = [%w[target/debug/pray], %w[ruby rubygems/pray-cli/bin/pray], %w[node npmjs/pray-cli/bin/pray.js]]
 project("path-package") do |publisher|
+  ReleaseFixture.add_terms("#{publisher}/packages/base/base.prayspec")
   %w[1.0.0 2.0.0-beta.1].each do |v|
     FileUtils.cp("fixtures/resolver/path-package/Prayfile", publisher)
     version(publisher, v, v)
@@ -190,6 +192,7 @@ end
 tools.each do |tool|
   project("path-package") do |d|
     dist = "#{d}/distribution"
+    ReleaseFixture.add_terms("#{d}/packages/base/base.prayspec")
     success(tool, d, "publish", "--root", dist)
     path = "#{dist}/v1/packages/sample/base.json"
     data = JSON.parse(File.read(path))

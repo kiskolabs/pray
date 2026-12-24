@@ -18,11 +18,11 @@ mod tests;
 
 const RECEIPT: &str = ".pray-artifact-hash";
 
-fn artifact_matches(root: &Path, selected: &RegistryPackageVersion) -> bool {
+pub(crate) fn artifact_matches(root: &Path, expected: Option<&str>) -> bool {
     use crate::source_path::{read_declared_file_bounded, DeclaredRead};
     matches!(
         read_declared_file_bounded(root, RECEIPT, "archive digest", 71),
-        Ok(DeclaredRead::Bytes(hash)) if Some(hash.as_slice()) == selected.artifact_hash.as_deref().map(str::as_bytes)
+        Ok(DeclaredRead::Bytes(hash)) if Some(hash.as_slice()) == expected.map(str::as_bytes)
     )
 }
 
@@ -60,7 +60,7 @@ pub(crate) fn try_reuse_cached_registry_package(
     selected: &RegistryPackageVersion,
     signer_fingerprint: Option<String>,
 ) -> PrayResult<Option<PackageRootResolution>> {
-    if artifact_matches(cache_directory, selected)
+    if artifact_matches(cache_directory, selected.artifact_hash.as_deref())
         && registry_cache_matches_selected(cache_directory, selected)?
     {
         return Ok(Some(PackageRootResolution {
@@ -175,7 +175,7 @@ pub(crate) fn try_vendored_package_root(
     let Ok(spec_path) = find_prayspec_file(&vendored) else {
         return Ok(None);
     };
-    if !artifact_matches(&vendored, selected) {
+    if !artifact_matches(&vendored, selected.artifact_hash.as_deref()) {
         return Ok(None);
     }
     let expected_tree_hash = selected.tree_hash.as_deref().ok_or_else(|| {

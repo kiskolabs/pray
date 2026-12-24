@@ -34,6 +34,7 @@ mod confess;
 mod help;
 mod help_text;
 mod invocation;
+mod licenses;
 mod lockfile_ops;
 mod materialize;
 mod project_paths;
@@ -91,7 +92,6 @@ pub(crate) use registry_ops::{
 };
 
 use cli_parse::parse_command;
-use commands_doctor::doctor_command;
 use commands_init::{init_command, prayer_init_command, repo_init_command};
 use commands_inspect::{
     clean_command, explain_command, list_command, manifest_command, outdated_command, plan_command,
@@ -109,7 +109,6 @@ use help::maybe_print_help;
 use pray_core::client_trust::prepare_ephemeral_home;
 use pray_core::resolve_context::ResolveOptions;
 use pray_core::{PrayError, PrayResult};
-use publish::publish_command;
 use std::fs;
 use sync_command::sync_command;
 #[cfg(feature = "auth")]
@@ -200,15 +199,17 @@ fn run(arguments: Vec<String>, json_preview: &mut bool) -> PrayResult<()> {
         Command::Verify { strict } => verify_command(strict),
         Command::Drift { semantic } => drift_command(semantic),
         Command::Format => format_command(),
-        Command::Package => package_command(),
+        Command::License => licenses::report(),
+        Command::Package(mode) => package_command(mode),
         Command::Publish {
+            mode,
             roots,
             servers,
             to,
             signing_key,
             resign,
             dry_run,
-        } => publish_command(roots, servers, to, signing_key, resign, dry_run),
+        } => publish::publish_command(roots, servers, to, signing_key, resign, dry_run, mode),
         Command::Yank {
             package,
             version,
@@ -272,7 +273,7 @@ fn run(arguments: Vec<String>, json_preview: &mut bool) -> PrayResult<()> {
         Command::Explain { package } => explain_command(package),
         Command::Vendor => vendor_command(),
         Command::Clean { unused } => clean_command(unused),
-        Command::Doctor { migrate_git_cache } => doctor_command(migrate_git_cache),
+        Command::Doctor { migrate_git_cache } => commands_doctor::doctor_command(migrate_git_cache),
         Command::Tree => tree_command(),
         Command::Sync { root, peers } => sync_command(root, peers),
         Command::Trust { arguments } => trust_command::run_trust_command(arguments),

@@ -78,7 +78,7 @@ fn publish_writes_torrent_manifest_sidecar_for_registry_artifacts() {
     let package_metadata: Value =
         serde_json::from_str(&package_metadata_text).expect("package metadata json");
     let derived = &package_metadata["versions"][0]["derived_metadata"];
-    assert_eq!(derived["file_count"], 2);
+    assert_eq!(derived["file_count"], 3);
     assert!(derived["summary"]
         .as_str()
         .expect("summary")
@@ -135,7 +135,7 @@ fn publish_packs_when_spec_files_lists_the_package_spec() {
     create_add_fixture(&repo);
     rewrite_base_spec_files(
         &repo,
-        r#"["sample-base.prayspec", "README.md", "exports/testing-basics.md"]"#,
+        r#"["LICENSE", "sample-base.prayspec", "README.md", "exports/testing-basics.md"]"#,
     );
 
     let add = run_pray(&repo, &["add", "sample/base", "--path", "packages/base"]);
@@ -482,7 +482,7 @@ fn rewrite_base_spec_files(repo: &Path, files_literal: &str) {
     let spec_path = repo.join("packages/base/sample-base.prayspec");
     let original = fs::read_to_string(&spec_path).expect("read prayspec");
     let rewritten = original.replace(
-        r#"spec.files = ["README.md", "exports/testing-basics.md"]"#,
+        r#"spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]"#,
         &format!("spec.files = {files_literal}"),
     );
     assert_ne!(

@@ -34,9 +34,12 @@ run!("cargo", "build", "--release", "--locked", "-p", "pray-cli", chdir: ROOT)
 check!(:rust_binary, File.size(File.join(ROOT, "target/release/pray")))
 
 Dir.mktmpdir("pray-package-sizes-") do |temporary|
-  gem_path = File.join(temporary, "pray-cli.gem")
-  run!("gem", "build", "pray-cli.gemspec", "--output", gem_path, chdir: File.join(ROOT, "rubygems/pray-cli"))
-  check!(:ruby_gem, File.size(gem_path))
+  Dir.chdir(File.join(ROOT, "rubygems/pray-cli")) do
+    require_relative "../rubygems/pray-cli/usr/lib/release_artifacts"
+    version = ReleaseArtifacts.specification.version.to_s
+    gem = ReleaseArtifacts.build(temporary, version).first
+    check!(:ruby_gem, File.size(gem.fetch(:path)))
+  end
 
   npm_core = File.join(ROOT, "npmjs/pray-core")
   run!("npm", "run", "--silent", "build", chdir: npm_core)

@@ -66,7 +66,7 @@ module Pray
       cache_directory, revision = GitCache.ensure_git_repository(
         project_root,
         clone_url,
-        refresh: refresh,
+        refresh: refresh || (!offline && !pinned_revision),
         pinned_revision: pinned_revision,
         sparse_subdir: source.subdir,
         offline: offline

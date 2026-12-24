@@ -159,6 +159,8 @@ function isTopLevelCommand(token: string): boolean {
     "drift",
     "format",
     "fmt",
+    "license",
+    "yank",
     "package",
     "publish",
     "login",

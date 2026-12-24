@@ -12,6 +12,18 @@ RSpec.describe Pray::Publish do
     FileUtils.rm_rf(workspace)
   end
 
+  it "validates the full project before local writes or contacting a server" do
+    project = Pray::Resolve.resolve_project(File.join(simple_project, "Prayfile"))
+    invalid = project.packages.first.dup
+    invalid.spec = invalid.spec.dup
+    invalid.spec.authors = []
+    project.packages << invalid
+    destination = File.join(workspace, "dist")
+    expect { described_class.publish_to_root(project, destination) }.to raise_error(Pray::Error, /spec.authors/)
+    expect(File).not_to exist(destination)
+    expect { described_class.publish_to_server(project, "invalid:") }.to raise_error(Pray::Error, /spec.authors/)
+  end
+
   it "publishes resolved packages to a local distribution root" do
     project_dir = File.join(workspace, "project")
     publish_root = File.join(workspace, "dist")
@@ -31,6 +43,7 @@ RSpec.describe Pray::Publish do
     metadata_path = File.join(publish_root, "v1", "packages", "sample/base.json")
     expect(File).to exist(metadata_path)
     metadata = JSON.parse(File.read(metadata_path, encoding: "UTF-8"))
+    expect(metadata["versions"].first["license"]).to eq("MIT")
     expect(metadata["versions"].first["version"]).to eq("1.4.3")
   end
 

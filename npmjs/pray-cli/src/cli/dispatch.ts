@@ -27,12 +27,14 @@ import {
 } from "./commands/distribution.js";
 import { runInit, runPrayerInit } from "./commands/init.js";
 import { runExplain, runList, runOutdated } from "./commands/inspect.js";
+import { previewLicenses, reportLicenses } from "./commands/licenses.js";
 import { runAdd, runRemove, runUnlock } from "./commands/packages.js";
 import { runPlanCommand } from "./commands/plan.js";
 import { runSearch } from "./commands/search.js";
 import { runUpdateCommand } from "./commands/update.js";
 import { runUpstream } from "./commands/upstream.js";
 import { runFormat, runPackage } from "./commands/workspace.js";
+import { runYank } from "./commands/yank.js";
 import { conciseHelpText } from "./help.js";
 import {
   lockfilePath,
@@ -123,6 +125,7 @@ export async function dispatchCommand(
         ...(command === "install" ? ["--strict", "--adopt"] : []),
       ]);
       await materializeProject({
+        beforeRender: command === "install" ? previewLicenses : undefined,
         adopt: rest.includes("--adopt"),
         frozen: rest.includes("--frozen"),
         locked: rest.includes("--locked"),
@@ -172,8 +175,16 @@ export async function dispatchCommand(
     case "fmt":
       await runFormat();
       return 0;
+    case "license":
+      rejectUnknownArguments(command, rest, []);
+      reportLicenses();
+      return 0;
+    case "yank":
+      runYank(rest);
+      return 0;
     case "package":
-      await runPackage();
+      rejectUnknownArguments(command, rest, ["--strict", "--metadata-only"]);
+      await runPackage(rest);
       return 0;
     case "publish":
       await runPublish(rest);

@@ -15,6 +15,7 @@ import {
   resolveCurrentProject,
   resolveCurrentProjectWithGitRefreshFallback,
 } from "../invocation.js";
+import { previewLicenses } from "./licenses.js";
 
 export async function runPlanCommand(argumentsList: string[]): Promise<void> {
   const remote = parsePlanArguments(argumentsList);
@@ -29,6 +30,7 @@ export async function runPlanCommand(argumentsList: string[]): Promise<void> {
         defaultResolveOptions(),
         true,
       );
+  previewLicenses(project);
   const rendered = renderProject(project);
   const previous = existsSync(lockfilePath())
     ? readLockfile(lockfilePath())

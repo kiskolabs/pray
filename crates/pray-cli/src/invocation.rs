@@ -105,16 +105,6 @@ fn parse_global_options(
             "--env" | "--environment" => {
                 options.environment = Some(require_environment_value(&argument, iter.next())?);
             }
-            value if is_top_level_command(value) => {
-                remaining.push(argument);
-                remaining.extend(iter);
-                break;
-            }
-            other if other.starts_with('-') => {
-                remaining.push(argument);
-                remaining.extend(iter);
-                break;
-            }
             _ => {
                 remaining.push(argument);
                 remaining.extend(iter);
@@ -133,44 +123,4 @@ fn require_option_value(flag: &str, value: Option<String>) -> PrayResult<PathBuf
 
 fn require_environment_value(flag: &str, value: Option<String>) -> PrayResult<String> {
     value.ok_or_else(|| PrayError::Usage(format!("{flag} requires a value")))
-}
-
-fn is_top_level_command(token: &str) -> bool {
-    matches!(
-        token,
-        "analyze"
-            | "manifest"
-            | "init"
-            | "prayer"
-            | "repo"
-            | "install"
-            | "add"
-            | "remove"
-            | "update"
-            | "unlock"
-            | "render"
-            | "plan"
-            | "apply"
-            | "verify"
-            | "drift"
-            | "format"
-            | "package"
-            | "publish"
-            | "login"
-            | "serve"
-            | "confess"
-            | "list"
-            | "outdated"
-            | "explain"
-            | "vendor"
-            | "clean"
-            | "tree"
-            | "sync"
-            | "trust"
-            | "version"
-            | "-V"
-            | "--version"
-            | "-h"
-            | "--help"
-    )
 }

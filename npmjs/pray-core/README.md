@@ -39,6 +39,8 @@ const manifest = parseManifest(`prayfile 1\n`);
 const project = await resolveProject("./Prayfile");
 ```
 
+Both `publishToRoot` and `publishToServer` check the entire selection before delivery. Use `checkReleaseLicense(entry, "strict", true)` on a resolved package to check for omitted files before publishing. The final optional argument of either writer selects `"standard"`, `"strict"` or `"metadata"`. The last mode permits an identifier without packaged terms. It still requires attribution and a source URI for declared conversions.
+
 For the `pray` executable and CLI dispatch, install [`pray-cli`](https://www.npmjs.com/package/pray-cli).
 
 ### Cloudflare Workers and browsers (parse only)

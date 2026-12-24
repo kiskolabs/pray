@@ -211,6 +211,7 @@ RSpec.describe "package upstream refresh" do
   def write_fork_package(catalog, source, constraint)
     root = File.join(catalog, "packages/fork-base")
     FileUtils.mkdir_p(File.join(root, "exports"))
+    FileUtils.cp(File.join(source, "packages/base/LICENSE"), File.join(root, "LICENSE"))
     FileUtils.cp(File.join(source, "packages/base/README.md"), File.join(root, "README.md"))
     FileUtils.cp(
       File.join(source, "packages/base/exports/testing-basics.md"),
@@ -223,7 +224,10 @@ RSpec.describe "package upstream refresh" do
           spec.name = "fork/base"
           spec.version = "1.0.0"
           spec.summary = "forked guidance"
-          spec.files = ["README.md", "exports/testing-basics.md"]
+          spec.source_code_uri = "https://source.5ce91e"
+          spec.license = "MIT"
+          spec.authors = ["Fixture team"]
+          spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
           spec.exports = {
             "testing-basics" => {
               type: "fragment",
@@ -260,7 +264,9 @@ RSpec.describe "package upstream refresh" do
           spec.name = "sample/base"
           spec.version = "1.4.4"
           spec.summary = "shared guidance"
-          spec.files = ["README.md", "exports/testing-basics.md"]
+          spec.license = "MIT"
+          spec.authors = ["Fixture team"]
+          spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
           spec.exports = {
             "testing-basics" => {
               type: "fragment",

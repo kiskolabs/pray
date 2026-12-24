@@ -42,6 +42,9 @@ import { verifyProject } from "./verify/project.js";
 
 /** Options for {@link materializeProject}: resolve, render, and write lockfile. */
 export interface MaterializeOptions {
+  beforeRender?: (
+    project: import("./resolve/types.js").ResolvedProject,
+  ) => void;
   /** Absolute or relative path to the Prayfile. */
   manifestPath?: string;
   /** Require an existing lockfile and fail when resolution would change it. */
@@ -159,6 +162,7 @@ async function materializeWithOptions(
       );
     }
   }
+  options.beforeRender?.(project);
   const rendered = renderProject(project);
   const nextLockfile = buildLockfile({
     manifestHash: project.manifestHash,

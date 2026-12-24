@@ -114,7 +114,7 @@ function prepareOneGitSource(
   const { cacheDirectory, revision } = ensureGitRepository(
     projectRoot,
     cloneUrl,
-    refresh,
+    refresh || (!offline && !pinnedRevision),
     pinnedRevision,
     source.subdir,
     offline,

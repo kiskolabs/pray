@@ -36,6 +36,7 @@ pub(crate) fn published_registry_package_version(
         signer_public_key: signature_material.signer_public_key,
         published_at: Some(published_at),
         signature: Some(signature_material.signature),
+        links: (&package.spec).into(),
         derived_metadata: Some(derive_registry_derived_metadata_from_archive_bytes(
             archive_bytes,
         )?),

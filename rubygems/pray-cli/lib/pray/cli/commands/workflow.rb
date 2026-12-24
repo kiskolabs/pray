@@ -6,7 +6,7 @@ module Pray
   module CLI
     def install_command(flags)
       summary = []
-      Pray.materialize_project(**flags.slice(:locked, :frozen, :offline, :strict, :adopt)) do |project|
+      Pray.materialize_project(before_render: method(:preview_licenses), **flags.slice(:locked, :frozen, :offline, :strict, :adopt)) do |project|
         summary = ApplyReport.local_summary_lines(project.previous_lockfile, project)
       end
       summary.each { |line| Terminal.println_stdout(line) }
@@ -75,6 +75,7 @@ module Pray
         ResolveOptions.new(refresh_source_revisions: remote, refresh_git_upstreams: remote, ignore_locked_versions: remote),
         allow_git_refresh_fallback: true
       )
+      preview_licenses(project)
       rendered = Render.render_project(project)
       lockfile = build_lockfile(project, rendered)
       previous_lockfile = project.previous_lockfile

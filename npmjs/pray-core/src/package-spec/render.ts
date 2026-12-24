@@ -20,6 +20,11 @@ export function renderPackageSpec(spec: PackageSpec): string {
   if (spec.maintainers.length > 0) {
     pushArray(lines, "maintainers", spec.maintainers);
   }
+  pushOptional(lines, "upstream_uri", spec.upstreamUri);
+  pushOptional(lines, "upstream_license", spec.upstreamLicense);
+  pushOptional(lines, "copyright", spec.copyright);
+  pushOptional(lines, "modified", spec.modified);
+  pushOptional(lines, "notice", spec.notice);
   pushOptional(lines, "license", spec.license);
   pushOptional(lines, "homepage", spec.homepage);
   pushOptional(lines, "source_code_uri", spec.sourceCodeUri);

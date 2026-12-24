@@ -3,7 +3,7 @@
 require "json"
 
 module Pray
-  RegistrySearchHit = Struct.new(:name, :summary, keyword_init: true)
+  RegistrySearchHit = Struct.new(:name, :summary, :license, keyword_init: true)
 
   module RegistrySearch
     module_function
@@ -36,14 +36,6 @@ module Pray
       end.sort
     end
 
-    def latest_non_yanked_summary(metadata)
-      return unless metadata
-
-      latest = metadata.versions.reject(&:yanked).max_by { |version| Gem::Version.new(version.version) }
-      summary = latest&.derived_metadata&.fetch("summary", nil).to_s.strip
-      summary unless summary.empty?
-    end
-
     def parse_index(text)
       index = JSON.parse(text)
       unless index["spec"] == "prayfile-distribution-1" && index["packages"].is_a?(Array)
@@ -67,7 +59,9 @@ module Pray
       if metadata && metadata.name != name
         raise Error.integrity("registry metadata name mismatch for #{name}")
       end
-      RegistrySearchHit.new(name: name, summary: latest_non_yanked_summary(metadata))
+      latest = metadata&.versions&.reject(&:yanked)&.max_by { |version| Gem::Version.new(version.version) }
+      summary = latest&.derived_metadata&.fetch("summary", nil).to_s.strip
+      RegistrySearchHit.new(name: name, summary: (summary unless summary.empty?), license: latest&.license)
     end
   end
 end

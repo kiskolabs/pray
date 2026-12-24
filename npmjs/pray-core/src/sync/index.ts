@@ -4,12 +4,12 @@ import { PrayError } from "../errors.js";
 import { sha256Prefixed } from "../hashing.js";
 import { httpGet, joinUrl } from "../http/client.js";
 import type { ManifestPackage } from "../manifest/types.js";
+import { writeRegistryPackageMetadata } from "../publish/registry-store.js";
 import { parseMetadata } from "../registry/index.js";
 import {
   installArtifactToCache,
   requireIntegrityFields,
 } from "../registry/install.js";
-import type { RegistryPackageMetadata } from "../registry/types.js";
 import { MAX_FEDERATION_PEERS } from "../resource-limits.js";
 import {
   rejectAbsoluteArtifactPath,
@@ -74,7 +74,7 @@ export async function syncDistributionRoot(
         latest,
         artifactBytes,
       );
-      writeRegistryPackageMetadataLocal(
+      writeRegistryPackageMetadata(
         resolveDistributionPath(
           distributionRoot,
           join("v1", "packages", `${packageName}.json`),
@@ -130,36 +130,4 @@ async function fetchPackageIndex(
   );
   const data = JSON.parse(text) as { packages?: string[] };
   return { packages: data.packages ?? [] };
-}
-
-function writeRegistryPackageMetadataLocal(
-  path: string,
-  metadata: RegistryPackageMetadata,
-): void {
-  mkdirSync(join(path, ".."), { recursive: true });
-  writeFileSync(
-    path,
-    `${JSON.stringify(
-      {
-        name: metadata.name,
-        versions: metadata.versions.map((entry) => ({
-          version: entry.version,
-          artifact: entry.artifact,
-          artifact_hash: entry.artifactHash,
-          tree_hash: entry.treeHash,
-          yanked: entry.yanked,
-          targets: entry.targets,
-          exports: entry.exports,
-          signer: entry.signer,
-          signer_fingerprint: entry.signerFingerprint,
-          signer_public_key: entry.signerPublicKey,
-          published_at: entry.publishedAt,
-          signature: entry.signature,
-        })),
-      },
-      null,
-      2,
-    )}\n`,
-    "utf8",
-  );
 }

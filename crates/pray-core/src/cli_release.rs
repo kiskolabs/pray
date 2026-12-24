@@ -107,7 +107,15 @@ pub fn should_check_upgrade(command: &str, offline: bool) -> bool {
     }
     !matches!(
         command,
-        "upgrade" | "version" | "upstream" | "help" | "-h" | "--help" | "-V" | "--version"
+        "license"
+            | "upgrade"
+            | "version"
+            | "upstream"
+            | "help"
+            | "-h"
+            | "--help"
+            | "-V"
+            | "--version"
     )
 }
 

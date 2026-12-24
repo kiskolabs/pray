@@ -51,12 +51,19 @@ fn product_hybrid_publishes_path_source_into_prayers_v1() {
     );
 
     let prayspec_path = repository.join("prayers/notes/notes.prayspec");
-    let prayspec = fs::read_to_string(&prayspec_path).expect("prayspec");
+    fs::write(
+        repository.join("prayers/notes/LICENSE"),
+        include_str!("../LICENSE.md"),
+    )
+    .unwrap();
+    let prayspec = fs::read_to_string(&prayspec_path)
+        .expect("prayspec")
+        .replace("spec.files = [", "spec.files = [\"LICENSE\", ");
     fs::write(
         &prayspec_path,
         prayspec.replace(
             "spec.name = \"local/notes\"\n",
-            "spec.name = \"local/notes\"\n  spec.version = \"0.1.0\"\n",
+            "spec.name = \"local/notes\"\n  spec.version = \"0.1.0\"\n  spec.authors = [\"Test publisher\"]\n  spec.license = \"MIT\"\n",
         ),
     )
     .expect("version");

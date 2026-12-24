@@ -51,6 +51,7 @@ fn init_distribution(distribution: &Path) {
 fn write_fork_package(catalog: &Path, source: &Path, upstream_constraint: &str) {
     let root = catalog.join("packages/fork-base");
     fs::create_dir_all(root.join("exports")).expect("fork directories");
+    fs::copy(source.join("packages/base/LICENSE"), root.join("LICENSE")).unwrap();
     fs::copy(
         source.join("packages/base/README.md"),
         root.join("README.md"),
@@ -67,9 +68,12 @@ fn write_fork_package(catalog: &Path, source: &Path, upstream_constraint: &str) 
             r#"
 Package::Specification.new do |spec|
   spec.name = "fork/base"
+  spec.source_code_uri = "https://fork.5ce91e"
   spec.version = "1.0.0"
   spec.summary = "forked guidance"
-  spec.files = ["README.md", "exports/testing-basics.md"]
+  spec.license = "MIT"
+  spec.authors = ["Test publisher"]
+  spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
   spec.exports = {{
     "testing-basics" => {{
       type: "fragment",
@@ -134,7 +138,9 @@ Package::Specification.new do |spec|
   spec.name = "sample/base"
   spec.version = "1.4.4"
   spec.summary = "shared guidance"
-  spec.files = ["README.md", "exports/testing-basics.md"]
+  spec.license = "MIT"
+  spec.authors = ["Test publisher"]
+  spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
   spec.exports = {
     "testing-basics" => {
       type: "fragment",

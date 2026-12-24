@@ -35,7 +35,7 @@ export function deprecationWarnings(keywords: string[] | undefined): string[] {
       if (!replacement) {
         return undefined;
       }
-      return `warning: \`${keyword}\` is deprecated and will be removed in version 2; prefer \`${replacement}\``;
+      return `warning: \`${keyword}\` is deprecated and still supported in CLI version 2. Prefer \`${replacement}\``;
     })
     .filter((warning): warning is string => warning !== undefined);
 }

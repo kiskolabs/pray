@@ -43,6 +43,9 @@ impl GitSourceSet {
                 refresh.insert(source.name.clone());
             } else if let Some(revision) = pinned_revision_for_source(lockfile, source) {
                 pins.insert(source.name.clone(), revision);
+            } else if !offline && !options.refresh_source_revisions {
+                // A shared bare HEAD may predate the first install in this project.
+                refresh.insert(source.name.clone());
             }
         }
         Self {

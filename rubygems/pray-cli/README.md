@@ -28,6 +28,12 @@ bundle install
 bundle exec pray version
 ```
 
+## Redistribution
+
+List `LICENSE` or `LICENSE-<suffix>` in `spec.files` when declaring a license. Publication requires an identifier, an author or copyright statement and a source URI for declared conversions and forks. Use `--strict` to detect omitted notices. Review the [redistribution checklist](https://github.com/kiskolabs/pray/blob/main/docs/package-licenses.md) before publishing.
+
+Run `pray license` offline after installation. To withdraw a release from new installations, run `pray yank sample/base 1.0.0 --root ./prayers`. Add `--undo` to restore it. Existing locks may retain that version.
+
 ## Library vs CLI
 
 `require "pray"` loads the core library and does not define `Pray::CLI`.
@@ -40,6 +46,10 @@ require "pray"
 manifest = Pray.parse_manifest(File.read("Prayfile"))
 project = Pray.resolve_project
 ```
+
+Both `Pray::Publish.publish_to_root` and `Pray::Publish.publish_to_server` check all selected packages before delivery. Pass `mode: :strict` to catch omitted files or `mode: :metadata` to permit an identifier without packaged text. The default is `:standard`.
+
+The release build and its tests use `libdeflate-gzip` (`libdeflate-tools` on Ubuntu or `libdeflate` on Homebrew). Installing and running the gem requires no external gzip tool.
 
 ## Commands
 
@@ -65,6 +75,7 @@ pray update
 pray unlock sample/base
 pray list
 pray search base --source default
+pray license
 pray tree
 pray explain sample/base
 pray outdated
@@ -74,7 +85,8 @@ Package authoring:
 
 ```bash
 pray prayer init
-pray package
+pray package --strict
+pray publish --strict --dry-run --root ./prayers
 ```
 
 Auth, trust, and federation:

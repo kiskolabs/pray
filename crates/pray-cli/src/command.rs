@@ -56,8 +56,10 @@ pub(crate) enum Command {
         semantic: bool,
     },
     Format,
-    Package,
+    License,
+    Package(crate::licenses::ReleaseMode),
     Publish {
+        mode: crate::licenses::ReleaseMode,
         roots: Vec<PathBuf>,
         servers: Vec<String>,
         to: Vec<String>,

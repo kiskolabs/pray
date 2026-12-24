@@ -42,6 +42,11 @@ export interface PackageSpec {
   description?: string;
   authors: string[];
   maintainers: string[];
+  upstreamUri?: string;
+  upstreamLicense?: string;
+  copyright?: string;
+  modified?: string;
+  notice?: string;
   license?: string;
   homepage?: string;
   sourceCodeUri?: string;

@@ -4,7 +4,10 @@ import { buildPackageArchiveBytes } from "../archive/praypkg.js";
 import { allowsTorrent, readDistributionSettings } from "../distribution.js";
 import { sha256Prefixed } from "../hashing.js";
 import { httpPut, joinUrl } from "../http/client.js";
-import { requireReleaseVersion } from "../package-spec/index.js";
+import {
+  checkReleaseLicense,
+  type ReleaseMode,
+} from "../package-spec/license.js";
 import { deriveRegistryDerivedMetadataFromRoot } from "../registry/derived-metadata.js";
 import { registryArtifactSignature } from "../registry/index.js";
 import { signRegistryHashes } from "../registry/package-signing.js";
@@ -52,7 +55,9 @@ export async function publishToRoot(
   destName = root,
   target = root,
   signingKey?: KeyObject,
+  mode: ReleaseMode = "standard",
 ): Promise<PublishStats> {
+  for (const entry of project.packages) checkReleaseLicense(entry, mode, true);
   const distributionRoot = root;
   const index = loadRegistryIndex(distributionRoot);
   const distribution = readDistributionSettings(distributionRoot);
@@ -60,7 +65,6 @@ export async function publishToRoot(
   const stats = emptyPublishStats();
 
   for (const packageEntry of project.packages) {
-    requireReleaseVersion(packageEntry.spec);
     const artifactPath = registryArtifactPath(
       packageEntry.declaration.name,
       packageEntry.spec.version,
@@ -138,7 +142,9 @@ export async function publishToServer(
   destName = serverUrl,
   target = serverUrl,
   signingKey?: KeyObject,
+  mode: ReleaseMode = "standard",
 ): Promise<PublishStats> {
+  for (const entry of project.packages) checkReleaseLicense(entry, mode, true);
   const distribution = await fetchDistributionSettings(serverUrl);
   const stats = emptyPublishStats();
   for (const packageEntry of project.packages) {
@@ -211,6 +217,10 @@ function publishedRegistryPackageVersion(
     exports: [...packageEntry.spec.exports.keys()],
     signer,
     signerFingerprint,
+    license: packageEntry.spec.license,
+    homepage: packageEntry.spec.homepage,
+    sourceCodeUri: packageEntry.spec.sourceCodeUri,
+    changelogUri: packageEntry.spec.changelogUri,
     publishedAt: Math.floor(Date.now() / 1000),
     ...(signed ?? {
       signature: registryArtifactSignature(

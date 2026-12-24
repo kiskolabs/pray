@@ -27,6 +27,18 @@ RSpec.describe ReleaseMetrics do
     Thread.current[:release_metrics_build] = nil
   end
 
+  it "keeps every source byte in a verifiable release gem" do
+    package = Gem::Package.new(build.first.fetch(:path))
+    package.verify
+    directory = File.join(build_directory, "extracted")
+    package.extract_files(directory)
+    source = ReleaseArtifacts.specification
+    expect(package.contents.sort).to eq(source.files.sort)
+    source.files.each do |file|
+      expect(File.binread(File.join(directory, file))).to eq(File.binread(file))
+    end
+  end
+
   it "prints the frequency change at the exact growth limit" do
     counts = baseline_counts
     data = {"schema" => 1, "name" => gem_name, "version" => "1.0", "platforms" => {"ruby" => counts}}

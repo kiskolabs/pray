@@ -103,22 +103,16 @@ module Pray
     end
 
     def registry_version_from_transport(data)
-      signer = data.dig("publisher", "id") || data["signer"]
-      fingerprint = data.dig("publisher", "key_fingerprint") || data["signer_fingerprint"]
-      signature = data.dig("signature", "value") || data["signature"]
-      RegistryPackageVersion.new(
-        version: data["version"].to_s,
-        artifact: data["artifact"].to_s,
-        artifact_hash: data["artifact_hash"].to_s,
-        tree_hash: data["tree_hash"],
-        yanked: data.fetch("yanked", false),
-        targets: Array(data["targets"]),
-        exports: Array(data["exports"]),
-        signer: signer,
-        signer_fingerprint: fingerprint,
-        published_at: data["published_at"],
-        signature: signature.is_a?(Hash) ? signature["value"] : signature
-      )
+      signature = data["signature"]
+      Registry.version_from_hash(data.merge(
+        "version" => data["version"].to_s,
+        "artifact" => data["artifact"].to_s,
+        "targets" => Array(data["targets"]),
+        "exports" => Array(data["exports"]),
+        "signer" => data.dig("publisher", "id") || data["signer"],
+        "signer_fingerprint" => data.dig("publisher", "key_fingerprint") || data["signer_fingerprint"],
+        "signature" => signature.is_a?(Hash) ? signature["value"] : signature
+      ))
     end
 
     def same_identity?(left, right)

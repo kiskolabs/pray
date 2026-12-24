@@ -1,8 +1,10 @@
 ## Additional instructions
 
 ### .agents/project.md
+<!-- pray:242e7b71 -->
 Keep pull requests small and reviewable.
 Prefer explicit recovery steps when a rendered file changes unexpectedly.
+<!-- pray:242e7b71 -->
 
 ## Shared instructions
 

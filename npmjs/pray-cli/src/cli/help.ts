@@ -19,7 +19,9 @@ const PACKAGE_COMMANDS = [
 ];
 
 const DISTRIBUTION_COMMANDS = [
-  "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--signing-key PATH]",
+  "yank <package> <version> [--root PATH|--to NAME] [--undo]",
+  "license                                inspect locked licenses and notices",
+  "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--signing-key PATH] [--strict|--metadata-only]",
   "login --server URL --email EMAIL",
   "serve [--root PATH | --to NAME] [--host HOST] [--port PORT] [--stdio]",
   "sync [--root PATH] [--peer URL ...]",
@@ -44,7 +46,7 @@ const META_COMMANDS = [
   "prayer init [name] [--path DIR]       scaffold a local prayer",
   "repo init                              scaffold a distribution root",
   "manifest                               print canonical Prayfile JSON",
-  "package                                build a distributable prayer archive",
+  "package [--strict|--metadata-only]     build a distributable prayer archive",
   "upgrade                                install the latest pray CLI release",
   "version | -V | --version               print the pray CLI version",
 ];
@@ -150,7 +152,7 @@ const COMMAND_HELP: Record<string, string> = {
   init: "create a starter Prayfile\n\nUsage: pray init [--targets tool_a,tool_b]",
   publish:
     "upload path packages to a registry or local root\n\n" +
-    "Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--signing-key PATH]\n\n" +
+    "Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--signing-key PATH] [--strict|--metadata-only]\n\n" +
     "Prayfile publish remotes supply dests when flags are omitted.\n" +
     "Live publish prints published or unchanged lines and a short count footer.\n" +
     "--dry-run prints the planned lines without writing.\n" +
@@ -190,7 +192,10 @@ const COMMAND_HELP: Record<string, string> = {
     "Writes prayers/v1/. Git install discovers that catalog. Named prayers may sit beside v1/.\n" +
     "Keep sources under prayers/<name>/.",
   manifest: "print canonical Prayfile JSON\n\nUsage: pray manifest",
-  package: "build a distributable prayer archive\n\nUsage: pray package",
+  license: "Usage: pray license\nRead installed licenses and notices offline.",
+  yank: "Usage: pray yank <package> <version> [--root PATH|--to NAME] [--undo]",
+  package:
+    "Usage: pray package [--strict|--metadata-only]\nList LICENSE or LICENSE-* for a declared license.\n--strict applies publish checks and detects omitted notices.\n--metadata-only permits an identifier without packaged text.",
   version:
     "print the pray CLI version\n\n" +
     "Usage: pray version\n       pray -V | --version",
@@ -222,11 +227,9 @@ export function conciseHelpText(): string {
     "Declare shared instructions in Prayfile, lock versions, and render tool-specific output.",
     "",
     "Getting started:",
-    "  pray init",
-    "  pray install",
-    "  pray plan",
-    "  pray apply",
-    "  pray verify",
+    ...["init", "install", "plan", "apply", "verify"].map(
+      (name) => `  pray ${name}`,
+    ),
     "",
     printCommandGroups(),
     "",

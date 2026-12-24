@@ -8,6 +8,7 @@ import {
   searchLocalRegistry,
 } from "pray-core/registry/search.js";
 import { manifestPath } from "../invocation.js";
+import { display } from "./licenses.js";
 
 interface SearchArguments {
   query: string;
@@ -113,10 +114,9 @@ function printHits(hits: RegistrySearchHit[]): void {
     return;
   }
   for (const hit of hits) {
-    process.stdout.write(
-      hit.summary === undefined
-        ? `${hit.name}\n`
-        : `${hit.name} — ${hit.summary}\n`,
-    );
+    let text = hit.name;
+    if (hit.license !== undefined) text += ` [${hit.license}]`;
+    if (hit.summary !== undefined) text += ` — ${hit.summary}`;
+    process.stdout.write(`${display(text)}\n`);
   }
 }

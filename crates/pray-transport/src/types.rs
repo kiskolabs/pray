@@ -90,6 +90,8 @@ pub struct PackageMetadata {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PackageVersion {
+    #[serde(flatten)]
+    pub links: pray_core::registry::PackageLinks,
     pub version: String,
     pub artifact: String,
     pub artifact_hash: String,

@@ -46,11 +46,12 @@ module Pray
       push_optional(lines, "description", spec.description)
       push_array(lines, "authors", spec.authors) unless spec.authors.nil? || spec.authors.empty?
       push_array(lines, "maintainers", spec.maintainers) unless spec.maintainers.nil? || spec.maintainers.empty?
-      push_optional(lines, "license", spec.license)
-      push_optional(lines, "homepage", spec.homepage)
-      push_optional(lines, "source_code_uri", spec.source_code_uri)
-      push_optional(lines, "changelog_uri", spec.changelog_uri)
-      push_optional(lines, "prayfile_version", spec.prayfile_version)
+      %w[
+        upstream_uri upstream_license copyright modified notice
+        license homepage source_code_uri changelog_uri prayfile_version
+      ].each do |field|
+        push_optional(lines, field, spec[field])
+      end
     end
 
     def push_content_fields(lines, spec)

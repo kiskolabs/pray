@@ -13,14 +13,15 @@ RSpec.describe Pray::RegistrySearch do
     write_index(%w[sample/base sample/webapp])
     write_metadata("sample/base", [
       version("1.0.0", "old summary"),
-      version("2.0.0", "ignored summary", yanked: true),
-      version("1.1.0", "current summary")
+      version("2.0.0", "ignored summary", yanked: true).merge("license" => "MIT"),
+      version("1.1.0", "current summary").merge("license" => "Apache-2.0")
     ])
 
     hits = described_class.search_local_registry(root, "BASE", include_summary: true)
 
     expect(hits.map(&:name)).to eq(["sample/base"])
     expect(hits.first.summary).to eq("current summary")
+    expect(hits.first.license).to eq("Apache-2.0")
   end
 
   it "rejects unsafe package names from an untrusted index" do

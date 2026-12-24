@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "release-fixture"
+
 # Dependency sets vary by release. Only the test writer uses the CLI to build archives.
 module RegistryModel
   module_function
@@ -89,5 +91,6 @@ module RegistryModel
       #{lines.join("\n")}
       end
     SPEC
+    ReleaseFixture.add_terms(File.join(root, name, "#{name}.prayspec"))
   end
 end

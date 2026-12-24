@@ -13,7 +13,12 @@ module Pray
       if hits.empty?
         puts "no packages matched"
       else
-        hits.each { |hit| puts(hit.summary ? "#{hit.name} — #{hit.summary}" : hit.name) }
+        hits.each do |hit|
+          line = hit.name.dup
+          line << " [#{hit.license}]" if hit.license
+          line << " — #{hit.summary}" if hit.summary
+          puts display(line)
+        end
       end
     end
 

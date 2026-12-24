@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 2.0.0 (2026-12-24)
+
+- Keep using `prayfile "1"` and existing lockfiles. The deprecated keywords scheduled for removal still work in 2.0.0.
+- Preserve `upstream_uri`, `upstream_license`, `copyright`, `modified` and `notice` when parsing and rendering package specifications.
+- Keep declared licenses and project links when publishing or synchronizing catalog versions.
+- Omit empty package roles and false binding flags from canonical manifest JSON to match Rust and Ruby. Regenerate affected Node lockfiles.
+- Check every selected package in `publishToRoot` and `publishToServer` before writing or contacting a registry. Return the license and summary of the same version in registry searches.
+- Refresh the shared Git mirror for fresh online resolutions without a pinned revision.
+
 ## 1.33.0 (2026-12-23)
 
 - Set `adopt: true` in `materializeProject` to keep edits and deletions when importing a copied Git fork. Pin each new fork to the exact commit you copied.

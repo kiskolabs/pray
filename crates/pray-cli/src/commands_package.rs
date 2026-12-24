@@ -48,7 +48,7 @@ pub(crate) fn format_command() -> PrayResult<()> {
     Ok(())
 }
 
-pub(crate) fn package_command() -> PrayResult<()> {
+pub(crate) fn package_command(mode: crate::licenses::ReleaseMode) -> PrayResult<()> {
     let project = resolve_project(&manifest_path())?;
     let allowed = pray_core::publish_remote::path_owned_package_names(&project.manifest);
     let packages: Vec<_> = project
@@ -61,8 +61,10 @@ pub(crate) fn package_command() -> PrayResult<()> {
             "no path packages to package; remote dependencies are not packed".to_string(),
         ));
     }
+    for package in &packages {
+        package.check_release_license(false, mode)?;
+    }
     for package in packages {
-        package.spec.require_release_version()?;
         let output_path = package_archive_path(&package.declaration.name, &package.spec.version);
         write_package_archive(package, &output_path)?;
     }

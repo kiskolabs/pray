@@ -13,6 +13,7 @@ pub const TOP_LEVEL_COMMANDS: &[&str] = &[
     "help",
     "init",
     "install",
+    "license",
     "list",
     "login",
     "manifest",

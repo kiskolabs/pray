@@ -36,6 +36,7 @@ First crates.io publish must go in order: `pray-core`, then `pray-transport`, th
 - `npm login` for npmjs
 - jsr.io: create `@kiskolabs` / `pray-core` and `@kiskolabs` / `pray-cli` once; local publish uses browser auth; CI may set `JSR_TOKEN`. Provenance requires GitHub Actions OIDC via `.github/workflows/publish-jsr.yml` after each package is linked to this repository in JSR settings. Set package description and runtime compatibility (Node.js, Deno) on each jsr.io Settings tab for search score.
 - `gem push` credentials (MFA) for RubyGems
+- Install `libdeflate-gzip` for the release gem and `make size-check` (`libdeflate-tools` on Ubuntu or `libdeflate` on Homebrew). Both use the same RubyGems builder. A standalone `gem build` uses RubyGems' default compression and can produce a larger file.
 - RubyGems release dependencies are installed under `rubygems/pray-cli/tmp/release-gems/` in a cache keyed by the complete Ruby build and platform. The release helper ignores user-installed gems so native extensions from another Ruby patch release cannot enter the build.
 - A working `pray` binary for distribution-point publish (`PRAY` selects it; after `gem push`, PATH `pray` may be the RubyGems CLI)
 - `gh` authenticated for `kiskolabs/pray` when creating or editing GitHub Releases

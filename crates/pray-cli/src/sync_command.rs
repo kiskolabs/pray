@@ -39,9 +39,7 @@ pub(crate) fn sync_command(root: PathBuf, peers: Vec<String>) -> PrayResult<()> 
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|error| {
-            PrayError::Unsupported(format!("failed to start sync runtime: {error}"))
-        })?;
+        .map_err(|e| PrayError::Unsupported(format!("failed to start sync runtime: {e}")))?;
 
     let summary = synchronize_registry(&runtime, &root, peer_sources)?;
     record_root_revision(&root, RevisionAction::Sync)?;
@@ -362,6 +360,7 @@ pub(crate) fn sync_package_version_from_transport(
             .signature
             .as_ref()
             .map(|signature| signature.signature.clone()),
+        links: version.links.clone(),
         derived_metadata: version.derived_metadata.clone(),
     })
 }

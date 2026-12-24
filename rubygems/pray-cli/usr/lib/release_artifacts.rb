@@ -3,8 +3,22 @@
 require "digest"
 require "fileutils"
 require "rubygems/package"
+require "open3"
+require "stringio"
 
 module ReleaseArtifacts
+  # RubyGems retains ownership of tar entries, signatures and checksums.
+  class ReleaseGem < Gem::Package
+    def gzip_to(io)
+      input = StringIO.new(+"".b)
+      yield input
+      bytes, error, status = Open3.capture3("libdeflate-gzip", "-12", "-c", stdin_data: input.string, binmode: true)
+      abort "libdeflate-gzip failed: #{error}" unless status.success?
+
+      io.write(bytes)
+    end
+  end
+
   module_function
 
   def gemspec_path
@@ -28,7 +42,7 @@ module ReleaseArtifacts
     abort "Unexpected gem version #{source.version}" unless source.version.to_s == version
 
     path = paths(directory, version).fetch("ruby")
-    Gem::Package.build(source, false, false, path)
+    ReleaseGem.build(source, false, false, path)
     read(directory, version)
   end
 

@@ -1,6 +1,6 @@
 prayfile_lock = "1"
 spec = "0.1"
-generated_by = "pray 1.33.0"
+generated_by = "pray 2.0.0"
 manifest_hash = "sha256:85603948a2b26449729cf81f11dcc8d991c315669cd27dc28c7d7bcbae02926c"
 
 [[source]]
@@ -452,10 +452,10 @@ dependencies = []
 
 [[package]]
 name = "prayer-publisher"
-version = "0.1.0"
+version = "0.1.1"
 path = "./prayers/prayer-publisher"
-tree_hash = "sha256:0d728cf913686ac98aecb4e4b01c53c34a8f3b58c939332eb3215441a1113c4c"
-artifact_hash = "sha256:0d728cf913686ac98aecb4e4b01c53c34a8f3b58c939332eb3215441a1113c4c"
+tree_hash = "sha256:b3b3e753565adf9882cc0b9a4ecd807815841325b8b5a9dc39ebfe0e88a6b973"
+artifact_hash = "sha256:b3b3e753565adf9882cc0b9a4ecd807815841325b8b5a9dc39ebfe0e88a6b973"
 artifact = "path:./prayers/prayer-publisher"
 exports = ["skill"]
 dependencies = []
@@ -1074,7 +1074,7 @@ export = "skill"
 
 [[provisioned]]
 path = ".agents/skills/prayer-publisher/SKILL.md"
-content_hash = "sha256:f958325a1b4f2d6220aa251435195b1e08cc94345b7058cb0279692e35579370"
+content_hash = "sha256:c6b54b3cb2b0f58b85eacc20ca12126273d3ca82d1c2eaeeb38885ec876fb753"
 package = "prayer-publisher"
 export = "skill"
 

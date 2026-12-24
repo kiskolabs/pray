@@ -29,6 +29,16 @@ pub struct PackageSpec {
     pub authors: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub maintainers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upstream_uri: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upstream_license: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copyright: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<String>,
     pub license: Option<String>,
     pub homepage: Option<String>,
     pub source_code_uri: Option<String>,
@@ -69,24 +79,9 @@ pub struct PackageExport {
     pub inputs: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct PackageSkill {
-    pub path: String,
-    pub summary: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct PackageTemplate {
-    pub path: String,
-    pub summary: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct PackageDependency {
-    pub name: String,
-    pub constraint: String,
-    pub optional: bool,
-}
+#[path = "package_spec_types.rs"]
+mod types;
+pub use types::{PackageDependency, PackageSkill, PackageTemplate};
 
 pub fn parse_package_spec(text: &str) -> PrayResult<PackageSpec> {
     let lines = prepare_parser_lines(text);
@@ -179,6 +174,11 @@ impl<'a> BlockParser<'a> {
             "description" => spec.description = Some(string_from_literal(value)?),
             "authors" => spec.authors = array_of_strings(value)?,
             "maintainers" => spec.maintainers = array_of_strings(value)?,
+            "upstream_uri" => spec.upstream_uri = Some(string_from_literal(value)?),
+            "upstream_license" => spec.upstream_license = Some(string_from_literal(value)?),
+            "copyright" => spec.copyright = Some(string_from_literal(value)?),
+            "modified" => spec.modified = Some(string_from_literal(value)?),
+            "notice" => spec.notice = Some(string_from_literal(value)?),
             "license" => spec.license = Some(string_from_literal(value)?),
             "homepage" => spec.homepage = Some(string_from_literal(value)?),
             "source_code_uri" => spec.source_code_uri = Some(string_from_literal(value)?),

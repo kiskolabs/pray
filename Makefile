@@ -37,6 +37,7 @@ model-check:
 	ruby usr/scripts/selection-check.rb
 	ruby usr/scripts/resolution-contracts.rb
 	ruby usr/scripts/lock-matrix.rb
+	ruby usr/scripts/license-matrix.rb
 
 test-rs:
 	cargo test --workspace --locked

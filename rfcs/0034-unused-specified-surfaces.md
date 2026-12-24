@@ -22,7 +22,7 @@ RFC 0011 and RFC 0030 name adapters, extra export kinds, extra render modes, `se
 
 A prayspec may still parse `spec.adapters`. Install does not open those paths. `compose` and `tree` already name dest files.
 
-Supported export types remain `fragment`, `file`, and `folder`. `skill` is a deprecated folder alias and still parses until version 2. A `template`, `command`, `rule`, `asset`, or `bundle` type matches no destination role and is not selected.
+Supported export types remain `fragment`, `file`, and `folder`. `skill` is a deprecated folder alias and still parses. A `template`, `command`, `rule`, `asset`, or `bundle` type matches no destination role and is not selected.
 
 `render mode: :managed` is the only render mode. Dry-run is `pray plan` or `pray render --check`. Offline copies are `pray vendor`. A personal dest is an in-root `compose` or `file:` path, not `mode: :local`.
 

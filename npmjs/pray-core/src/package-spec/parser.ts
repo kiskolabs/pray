@@ -150,6 +150,21 @@ class BlockParser {
       case "maintainers":
         spec.maintainers = arrayOfStrings(value);
         return;
+      case "upstream_uri":
+        spec.upstreamUri = stringFromLiteral(value, PARSE_CONTEXT);
+        return;
+      case "upstream_license":
+        spec.upstreamLicense = stringFromLiteral(value, PARSE_CONTEXT);
+        return;
+      case "copyright":
+        spec.copyright = stringFromLiteral(value, PARSE_CONTEXT);
+        return;
+      case "modified":
+        spec.modified = stringFromLiteral(value, PARSE_CONTEXT);
+        return;
+      case "notice":
+        spec.notice = stringFromLiteral(value, PARSE_CONTEXT);
+        return;
       case "license":
         spec.license = stringFromLiteral(value, PARSE_CONTEXT);
         return;

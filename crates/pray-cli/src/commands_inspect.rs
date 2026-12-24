@@ -43,6 +43,7 @@ pub(crate) fn plan_command(remote: bool) -> PrayResult<()> {
             true,
         )?
     };
+    crate::licenses::preview(&project)?;
     let rendered = render_project(&project)?;
     let previous_lockfile = read_lockfile(&lockfile_path()).ok();
     let laid_out = layout_rendered_targets_with_previous_lockfile(

@@ -52,6 +52,8 @@ pub struct ResolvedPackage {
     pub upstream: Option<crate::package_upstream::LockedUpstream>,
     pub git_upstream: Option<crate::git_upstream::LockedGitUpstream>,
     pub(crate) directory_check: Option<crate::source_path::DirectoryCheck>,
+    /// First invalid release document in the resolved tree, if any.
+    pub(crate) invalid_document: Option<String>,
     pub(crate) spec_before: String,
     pub(crate) fork_changes: Option<fork_changes::ForkChanges>,
 }

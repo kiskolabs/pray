@@ -526,7 +526,9 @@ Package::Specification.new do |spec|
   spec.name = "sample/base"
   spec.version = "2.0.0"
   spec.summary = "shared guidance"
-  spec.files = ["README.md", "exports/testing-basics.md"]
+  spec.license = "MIT"
+  spec.authors = ["Test publisher"]
+  spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
   spec.exports = {
     "testing-basics" => {
       type: "fragment",

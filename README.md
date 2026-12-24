@@ -46,6 +46,24 @@ pray completion fish > ~/.config/fish/completions/pray.fish
 
 Man page (from a checkout): `man ./docs/man/pray.1`. Exit codes: [docs/cli-exit-codes.md](docs/cli-exit-codes.md).
 
+## Upgrading to 2.0.0
+
+Keep `prayfile "1"` and the existing lock format. The removal announced in earlier releases has been deferred. Legacy keywords still parse and produce warnings. Prefer `compose`, `tree`, `pray` and folder exports in new projects.
+
+Node now omits empty package roles and false binding flags when computing the manifest hash. If a lock written by an older Node CLI reports a changed manifest, review `pray plan` and run `pray install` before using frozen mode. Check the lock diff before sharing it.
+
+Before publishing with the Rust, Ruby or TypeScript CLI, [check the license and attribution for each package](docs/package-licenses.md). Include the license text in the package and declare its path. Run `pray publish --strict --dry-run` with the intended destination to find omissions. Consumers can inspect installed notices with `pray license`.
+
+Rust library users who construct or destructure records must account for the new fields.
+
+| Type | Change for callers |
+| --- | --- |
+| `pray_core::package_spec::PackageSpec` | Supply `upstream_uri`, `upstream_license`, `copyright`, `modified` and `notice` when known. Use `None` for absent values. |
+| `pray_core::registry::RegistryPackageVersion` and `pray_transport::PackageVersion` | Set `links` from the package spec or use `Default::default()` for absent metadata. The JSON fields remain at the top level of the version record. |
+| `pray_core::registry_search::RegistrySearchHit` | Handle `license: Option<String>`. Older catalog entries may omit it. |
+
+Use `..` in patterns that only need some fields.
+
 ## Why
 
 Modern inference engines increasingly rely on surrounding input files such as `AGENTS.md`, `CLAUDE.md`, instruction libraries, prompt templates, review checklists, memories, formatting rules, and workflow notes.
@@ -668,6 +686,12 @@ Run these from a checkout with the Ruby dependencies installed. Replace `ROOT` w
 - `ruby usr/reports/locked-span.rb ROOT AGENTS.md current:12` looks up line 12 on disk. Use `locked:12` (or `12`) for the position in `Prayfile.lock`, or `pray:abcd1234` for a marker. The report distinguishes local, managed and unknown text. It checks the destination even if the package is unavailable. A uniquely identified edit still reports its owner and exits with a finding. Source verification remains unchecked. See [draft RFC 0126](rfcs/0126-destination-provenance.md).
 - `ruby usr/reports/destination-plan.rb ROOT` previews an offline install as JSON. It lists packages, proposed destinations and content hashes. It may populate the cache. Add `--diff` only when the output can safely contain local text. The report grants no approval to overwrite a file.
 
+### Package licenses
+
+Before redistributing guidance, [check the documents in each package](docs/package-licenses.md).
+All three CLIs check the selected packages with `pray publish --strict --dry-run` and the intended destination.
+After installation, run `pray license` to find the terms and credits for locked packages.
+
 ### Other commands
 
 Example command set:
@@ -685,6 +709,7 @@ pray render
 pray format
 pray verify
 pray drift
+pray license
 pray package
 pray publish
 pray confess
@@ -712,7 +737,7 @@ pray --path "$HOME" install
 
 `--path /` with `/Prayfile` is allowed. Choose a narrower root to limit writes: every declared destination is relative to the selected root.
 
-Group blocks in `Prayfile` assign environment names to packages. Ungrouped packages always render. With no environment selected, only ungrouped packages render. With `--env development`, ungrouped packages plus packages in the `development` group render. Resolution and locking still include every declared package.
+Group blocks in `Prayfile` assign environment names to packages. Ungrouped packages always render. With no environment selected, only ungrouped packages render. With `--env development`, ungrouped packages plus packages in the `development` group render. Resolution and locking still include every declared package. In [team-workflow](examples/team-workflow/Prayfile), run `pray --env core plan` or `pray --env ui plan` from the example directory to preview each group.
 
 ## Package storage modes
 

@@ -1,6 +1,6 @@
 prayfile_lock = "1"
 spec = "0.1"
-generated_by = "pray 1.9.2"
+generated_by = "pray 2.0.0"
 manifest_hash = "sha256:048ae75ab6e5138b83e21b0f3e05fca99be32bf5c4db8888642fbe445f2c6ff8"
 
 [[source]]
@@ -12,8 +12,8 @@ url = "https://agents.7c3e9a1b"
 name = "sample/base"
 version = "1.4.3"
 path = "./prayers/base"
-tree_hash = "sha256:e44996a4fe56c88a2f0f6e9cbd4b40b5b0b1425d0d02a14254fec4915d391853"
-artifact_hash = "sha256:e44996a4fe56c88a2f0f6e9cbd4b40b5b0b1425d0d02a14254fec4915d391853"
+tree_hash = "sha256:da04a526c430bbe37a06497771b250ee3d077a2ed0e13b416e4085a1e490ddeb"
+artifact_hash = "sha256:da04a526c430bbe37a06497771b250ee3d077a2ed0e13b416e4085a1e490ddeb"
 artifact = "path:./prayers/base"
 exports = [
     "testing-basics",
@@ -26,23 +26,34 @@ name = "tool_a"
 outputs = ["INSTRUCTIONS.md"]
 
 [[managed_span]]
+id = "242e7b71"
+target = "INSTRUCTIONS.md"
+open_line = 4
+close_line = 7
+ideal_checksum = "sha256:e6c2c3b38965b2daca4aaf2a2b43d2a8edf073bb436abc2e1d784bd41eeb5413"
+package = "local"
+export = ".agents/project.md"
+source_checksum = "sha256:0428715f0543d60706d898ceeb2eac6dca1a6ead55fd03973ca419609c52b75b"
+silenced = false
+
+[[managed_span]]
 id = "621c7072"
 target = "INSTRUCTIONS.md"
-open_line = 9
-close_line = 12
+open_line = 11
+close_line = 14
 ideal_checksum = "sha256:f9c12155822e6cef961610d3b037c408f1223eb2979b62212a8228af903c6cd0"
 package = "sample/base"
 export = "testing-basics"
-source_checksum = "sha256:e44996a4fe56c88a2f0f6e9cbd4b40b5b0b1425d0d02a14254fec4915d391853"
+source_checksum = "sha256:da04a526c430bbe37a06497771b250ee3d077a2ed0e13b416e4085a1e490ddeb"
 silenced = false
 
 [[managed_span]]
 id = "b8c5e234"
 target = "INSTRUCTIONS.md"
-open_line = 14
-close_line = 17
+open_line = 16
+close_line = 19
 ideal_checksum = "sha256:abbd7b4b11c35cd569786d8cce785415f1c98d602f91b2344344a11950ca82f0"
 package = "sample/base"
 export = "security-basics"
-source_checksum = "sha256:e44996a4fe56c88a2f0f6e9cbd4b40b5b0b1425d0d02a14254fec4915d391853"
+source_checksum = "sha256:da04a526c430bbe37a06497771b250ee3d077a2ed0e13b416e4085a1e490ddeb"
 silenced = false

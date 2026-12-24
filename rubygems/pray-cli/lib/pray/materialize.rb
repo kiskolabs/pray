@@ -13,6 +13,7 @@ module Pray
 
     def materialize_in_transaction(
       manifest_path: nil,
+      before_render: nil,
       adopt: false,
       frozen: false,
       strict: false,
@@ -62,6 +63,7 @@ module Pray
           previous_lockfile = project.previous_lockfile
         end
       end
+      before_render&.call(project)
       rendered = Render.render_project(project)
       next_lockfile = build_lockfile(project, rendered)
 

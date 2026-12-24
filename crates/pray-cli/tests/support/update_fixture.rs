@@ -74,11 +74,18 @@ Package::Specification.new do |spec|
   spec.name = "sample/files"
   spec.version = "{version}"
   spec.summary = "fixture"
-  spec.files = ["exports/a.md", "exports/b.md"]
+  spec.license = "MIT"
+  spec.authors = ["Test publisher"]
+  spec.files = ["LICENSE", "exports/a.md", "exports/b.md"]
   spec.exports = {{ "files" => {{ type: "folder", path: "exports" }} }}
 end
 "#
             ),
+        )
+        .unwrap();
+        fs::write(
+            self.root.join("source/package/LICENSE"),
+            include_str!("../../LICENSE.md"),
         )
         .unwrap();
         for name in ["a.md", "b.md"] {

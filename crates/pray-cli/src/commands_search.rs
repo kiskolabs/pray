@@ -72,10 +72,14 @@ fn print_hits(hits: &[RegistrySearchHit]) -> PrayResult<()> {
         writeln!(output, "no packages matched")?;
     }
     for hit in hits {
-        match &hit.summary {
-            Some(summary) => writeln!(output, "{} — {summary}", hit.name)?,
-            None => writeln!(output, "{}", hit.name)?,
+        write!(output, "{}", hit.name)?;
+        if let Some(license) = &hit.license {
+            write!(output, " [{}]", crate::licenses::display(license))?;
         }
+        if let Some(summary) = &hit.summary {
+            write!(output, " — {}", crate::licenses::display(summary))?;
+        }
+        writeln!(output)?;
     }
     Ok(())
 }

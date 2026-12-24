@@ -63,6 +63,7 @@ pub(crate) fn materialize_command(
     }
     let mut project =
         resolve_project_with_git_refresh_fallback(import, &resolve_options, !locked && !frozen)?;
+    crate::licenses::preview(&project)?;
     if !locked && !frozen {
         if pray_core::resolve::apply_path_upstream_refreshes(
             &project,

@@ -29,7 +29,9 @@ render mode: :managed, conflict: :fail, churn: :minimal
   spec.name = "sample/base"
   spec.version = "1.4.3"
   spec.summary = "shared guidance"
-  spec.files = ["README.md", "exports/testing-basics.md"]
+  spec.license = "MIT"
+  spec.authors = ["Fixture team"]
+  spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
   spec.exports = {
     "testing-basics" => {
       type: "fragment",
@@ -40,6 +42,7 @@ render mode: :managed, conflict: :fail, churn: :minimal
 end
 `,
   );
+  writeFileSync(join(repo, "packages/base/LICENSE"), "Fixture terms\n");
   writeFileSync(join(repo, "packages/base/README.md"), "package readme\n");
   writeFileSync(
     join(repo, "packages/base/exports/testing-basics.md"),
@@ -113,7 +116,12 @@ async function runCliWithCache(
 }
 
 describe("global git cache install", () => {
-  it("refreshes the stale global mirror when constraints require newer versions", async () => {
+  for (const constraint of [">= 1.0", "~> 2.0"]) {
+    it(`refreshes the stale mirror on a fresh install with ${constraint}`, async () =>
+      checkNewInstall(constraint));
+  }
+
+  async function checkNewInstall(constraint: string) {
     const workspace = mkdtempSync(join(tmpdir(), "pray-global-git-cache-"));
     const globalCache = join(workspace, "global-cache");
     const sourceRepo = join(workspace, "source");
@@ -148,7 +156,9 @@ describe("global git cache install", () => {
   spec.name = "sample/base"
   spec.version = "2.0.0"
   spec.summary = "shared guidance"
-  spec.files = ["README.md", "exports/testing-basics.md"]
+  spec.license = "MIT"
+  spec.authors = ["Fixture team"]
+  spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
   spec.exports = {
     "testing-basics" => {
       type: "fragment",
@@ -169,7 +179,7 @@ end
         "HEAD",
       ).trim();
 
-      writeConsumerPrayfile(secondConsumer, distributionRepo, "~> 2.0");
+      writeConsumerPrayfile(secondConsumer, distributionRepo, constraint);
       process.chdir(secondConsumer);
       assert.equal(await runCliWithCache(globalCache, ["install"]), 0);
 
@@ -183,5 +193,5 @@ end
       process.chdir(previousDirectory);
       rmSync(workspace, { recursive: true, force: true });
     }
-  });
+  }
 });

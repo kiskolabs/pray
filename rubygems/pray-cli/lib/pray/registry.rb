@@ -17,7 +17,8 @@ require_relative "git_materialize"
 module Pray
   RegistryPackageVersion = Struct.new(
     :version, :artifact, :artifact_hash, :tree_hash, :yanked, :targets, :exports,
-    :signer, :signer_fingerprint, :published_at, :signature, :derived_metadata
+    :signer, :signer_fingerprint, :published_at, :signature, :derived_metadata,
+    :license, :homepage, :source_code_uri, :changelog_uri
   ) do
     def initialize(yanked: false, targets: [], exports: [], **fields)
       super(**fields, yanked: yanked, targets: targets, exports: exports)

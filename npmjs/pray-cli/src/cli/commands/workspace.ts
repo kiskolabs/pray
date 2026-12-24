@@ -16,7 +16,10 @@ import {
   parseManifest,
   readManifestText,
 } from "pray-core/manifest/index.js";
-import { requireReleaseVersion } from "pray-core/package-spec/index.js";
+import {
+  checkReleaseLicense,
+  releaseMode,
+} from "pray-core/package-spec/license.js";
 import { pathOwnedPackageNames } from "pray-core/publish/remote.js";
 import { defaultResolveOptions } from "pray-core/resolve/context.js";
 import { resolveProject } from "pray-core/resolve/project.js";
@@ -73,7 +76,8 @@ function formatMarkerComments(text: string): string {
   return text.replace(/<!--\s*pray:/g, "<!-- pray:");
 }
 
-export async function runPackage(): Promise<void> {
+export async function runPackage(args: string[] = []): Promise<void> {
+  const mode = releaseMode(args);
   const project = await resolveProject(defaultManifestPath());
   const allowed = pathOwnedPackageNames(project.manifest);
   const packages = project.packages.filter((entry) =>
@@ -84,8 +88,8 @@ export async function runPackage(): Promise<void> {
       "no path packages to package; remote dependencies are not packed",
     );
   }
+  for (const entry of packages) checkReleaseLicense(entry, mode);
   for (const packageEntry of packages) {
-    requireReleaseVersion(packageEntry.spec);
     const outputPath = packageArchivePath(
       packageEntry.declaration.name,
       packageEntry.spec.version,

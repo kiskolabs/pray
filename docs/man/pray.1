@@ -99,7 +99,20 @@ Print the pray CLI version.
 with subcommands list, show, add-key, remove-key, set-signed,
 set-require-signed-packages, set-allow, import-repo, import-registry, check.
 .SS Inspect
-.BR list ", " search ", " outdated ", " explain ", " tree
+.BR list ", " search ", " outdated ", " explain ", " tree ", " license
+.PP
+.B pray license
+reads installed packages offline and shows their declared terms and document paths.
+.PP
+.B pray package
+requires a listed LICENSE or LICENSE-* file when a license is declared.
+.B pray publish
+also requires an identifier, authors or copyright, and a source URI for declared conversions.
+Use
+.B \-\-strict
+on either command to apply publish checks and find omitted license and notice files.
+.B \-\-metadata-only
+allows an identifier without a license document and conflicts with strict mode.
 .SS Meta
 .BR init ", " prayer\ init ", " repo\ init ", " manifest ", " package ", "
 .BR upgrade ", " version ", " completion ", " help

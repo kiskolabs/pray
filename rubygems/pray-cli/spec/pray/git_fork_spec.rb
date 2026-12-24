@@ -121,7 +121,14 @@ RSpec.describe "Git path forks" do
       pray "sample/fork", path: "fork", file: "REVIEW.md"
     PRAY
     spec = File.join(@project, "fork/fork.prayspec")
-    File.write(spec, File.read(spec).sub('"fragment"', '"file"'))
+    File.write(File.join(@project, "fork/LICENSE"), "Fixture terms\n")
+    terms = <<~SPEC.strip
+      spec.license = "MIT"
+      spec.authors = ["Fixture team"]
+      spec.source_code_uri = "https://source.5ce91e"
+      spec.files = ["LICENSE",
+    SPEC
+    File.write(spec, File.read(spec).sub('"fragment"', '"file"').sub("spec.files = [", terms))
     expect(cli("plan")).to include("REVIEW.md")
     expect(cli("render", success: false)).to include("pray install")
     expect(File.exist?(File.join(@project, "REVIEW.md"))).to be false

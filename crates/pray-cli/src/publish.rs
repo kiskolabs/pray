@@ -29,6 +29,7 @@ pub(crate) fn publish_command(
     signing_key_path: Option<PathBuf>,
     resign: bool,
     dry_run: bool,
+    mode: crate::licenses::ReleaseMode,
 ) -> PrayResult<()> {
     let project = resolve_project(&manifest_path())?;
     let (_project_root, dests) = publish_destinations(PublishCliDest { to, roots, servers })?;
@@ -50,8 +51,23 @@ pub(crate) fn publish_command(
             "publish --resign cannot be combined with --dry-run".to_string(),
         ));
     }
+    let mut checked = std::collections::BTreeSet::new();
+    let plan = dests
+        .iter()
+        .map(|dest| {
+            let packages = selected_packages(&project, &dest.packages)?;
+            for package in &packages {
+                if checked.insert(&package.declaration.name) {
+                    package.check_release_license(true, mode)?;
+                }
+            }
+            Ok((dest, packages))
+        })
+        .collect::<PrayResult<Vec<_>>>()?;
     if dry_run {
-        print_publish_plan(&project, &dests)?;
+        for (dest, packages) in plan {
+            print_publish_plan(dest, &packages);
+        }
         return Ok(());
     }
     let runtime = if dests.iter().any(|dest| dest.server.is_some()) {
@@ -78,9 +94,8 @@ pub(crate) fn publish_command(
         published: 0,
         unchanged: 0,
     };
-    for dest in dests {
-        let packages = selected_packages(&project, &dest.packages)?;
-        let target = dest_target(&dest);
+    for (dest, packages) in plan {
+        let target = dest_target(dest);
         let label = PublishDestLabel {
             dest_name: &dest.name,
             target: &target,

@@ -7,7 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { unpackPraypkg } from "../archive/praypkg.js";
 import { PrayError } from "../errors.js";
 import { sha256Prefixed } from "../hashing.js";
@@ -117,21 +117,37 @@ export function cacheReady(
   cacheDirectory: string,
   selected: RegistryPackageVersion,
 ): boolean {
-  if (!existsSync(cacheDirectory)) {
+  if (
+    !existsSync(cacheDirectory) ||
+    !artifactMatches(cacheDirectory, selected.artifactHash)
+  )
+    return false;
+  let specPath: string;
+  try {
+    specPath = findPrayspecFile(cacheDirectory);
+  } catch {
     return false;
   }
+  const bytes = readSourceFile(cacheDirectory, basename(specPath), "prayspec");
+  const spec = parsePackageSpec(
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+  );
+  // A missing listed file in a receipted tree is an integrity failure.
+  return (
+    spec.version === selected.version &&
+    selected.treeHash !== undefined &&
+    treeHashForRoot(cacheDirectory, spec) === selected.treeHash
+  );
+}
+
+export function artifactMatches(
+  root: string,
+  hash: string | undefined,
+): boolean {
   try {
-    if (
-      readSourceFile(cacheDirectory, receipt, "archive digest").toString() !==
-      selected.artifactHash
-    )
-      return false;
-    const specPath = findPrayspecFile(cacheDirectory);
-    const spec = parsePackageSpec(readFileSync(specPath, "utf8"));
     return (
-      spec.version === selected.version &&
-      selected.treeHash !== undefined &&
-      treeHashForRoot(cacheDirectory, spec) === selected.treeHash
+      hash !== undefined &&
+      readSourceFile(root, receipt, "archive digest").equals(Buffer.from(hash))
     );
   } catch {
     return false;

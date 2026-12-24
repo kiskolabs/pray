@@ -10,6 +10,8 @@
 
 ## Summary
 
+RFC 0129 describes experimental release checks, per-version license metadata and offline inspection of packaged notices.
+
 RFC 0127 defines optional types and inputs and requires an exact inputs list on every contracted export.
 
 A package is a static text tree with a `*.prayspec`, named exports, optional provisioned folders, a `*.praypkg` archive, and a normalized tree hash. Parse is declaration-only.
@@ -160,7 +162,7 @@ add_dependency add_optional_dependency upstream
 
 `pray_version=` is an alias for `prayfile_version=`. Render and the canonical JSON key are `prayfile_version`. `maintainers=` is a string array, canonicalized in sorted order like `authors=`.
 
-`skills=` is deprecated and will be removed in version 2. Prefer a `folder` export.
+`skills=` is deprecated. Prefer a `folder` export.
 
 Forbidden:
 
@@ -230,7 +232,7 @@ Supported export types:
 - file: Exact file bytes via `pray ..., file: "path"` (preferred) or nested under a legacy folder root
 - folder: Directory tree provisioned into a `tree` / legacy folder root
 
-`skill` is a deprecated alias for `folder` and will be removed in version 2. Types `template`, `command`, `rule`, `asset`, and `bundle` match no destination role (RFC 0034). Do not invent dest types for them.
+`skill` is a deprecated alias for `folder`. Types `template`, `command`, `rule`, `asset`, and `bundle` match no destination role (RFC 0034). Do not invent dest types for them.
 
 Folder exports may declare `only: [...]` or `except: [...]` relative paths to provision a subset of the tree. `default_path` on a `file` export is a publisher hint only; the consumer `file:` path wins.
 
@@ -261,7 +263,7 @@ target :agents do
 end
 ```
 
-`skills` in a target block is a deprecated alias for `folder` and will be removed in version 2.
+`skills` in a target block is a deprecated alias for `folder`.
 
 Optional support files may live under `assets/`, `templates/`, or `examples/` inside the folder export.
 
@@ -358,7 +360,7 @@ Archive members MUST NOT escape the extract root. Implementations MUST NOT execu
 
 ## Registrar
 
-Prayspec fields: name, version, summary, description, authors, maintainers, exports, adapters, and related declaration keys in the grammar above. `spec.skills` and export `type: "skill"` still parse and warn; they are removed in version 2.
+Prayspec fields: name, version, summary, description, authors, maintainers, exports, adapters, and related declaration keys in the grammar above. `spec.skills` and export `type: "skill"` still parse and warn.
 
 ## Unresolved questions
 

@@ -19,6 +19,15 @@ pub fn render_package_spec(spec: &PackageSpec) -> String {
     if !spec.maintainers.is_empty() {
         push_array(&mut lines, "maintainers", &spec.maintainers);
     }
+    push_optional(&mut lines, "upstream_uri", spec.upstream_uri.as_deref());
+    push_optional(
+        &mut lines,
+        "upstream_license",
+        spec.upstream_license.as_deref(),
+    );
+    push_optional(&mut lines, "copyright", spec.copyright.as_deref());
+    push_optional(&mut lines, "modified", spec.modified.as_deref());
+    push_optional(&mut lines, "notice", spec.notice.as_deref());
     push_optional(&mut lines, "license", spec.license.as_deref());
     push_optional(&mut lines, "homepage", spec.homepage.as_deref());
     push_optional(

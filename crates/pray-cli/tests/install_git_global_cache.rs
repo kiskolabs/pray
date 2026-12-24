@@ -136,6 +136,23 @@ fn update_refreshes_project_cache_seeded_from_stale_global_mirror() {
     );
 
     fs::write(
+        second_consumer.join("Prayfile"),
+        consumer_prayfile(&distribution_repo),
+    )
+    .expect("second consumer Prayfile");
+    assert_success(
+        &run_pray_with_cache(&second_consumer, &global_cache, &["install"]),
+        "second install",
+    );
+
+    let stale_lockfile =
+        fs::read_to_string(second_consumer.join("Prayfile.lock")).expect("lockfile");
+    assert!(
+        stale_lockfile.contains(&initial_commit),
+        "second consumer should initially pin the first revision:\n{stale_lockfile}"
+    );
+
+    fs::write(
         source_repo.join("packages/base/exports/testing-basics.md"),
         "Updated testing guidance after republish\n",
     )
@@ -169,23 +186,31 @@ fn update_refreshes_project_cache_seeded_from_stale_global_mirror() {
             .to_string();
     assert_ne!(initial_commit, updated_commit);
 
+    assert_success(
+        &run_pray_with_cache(&first_consumer, &global_cache, &["install", "--offline"]),
+        "offline install",
+    );
+    let fresh = workspace.join("online");
+    fs::create_dir(&fresh).unwrap();
     fs::write(
-        second_consumer.join("Prayfile"),
+        fresh.join("Prayfile"),
         consumer_prayfile(&distribution_repo),
     )
-    .expect("second consumer Prayfile");
+    .unwrap();
     assert_success(
-        &run_pray_with_cache(&second_consumer, &global_cache, &["install"]),
-        "second install",
+        &run_pray_with_cache(&fresh, &global_cache, &["install"]),
+        "online install",
     );
-
-    let stale_lockfile =
-        fs::read_to_string(second_consumer.join("Prayfile.lock")).expect("lockfile");
-    assert!(
-        stale_lockfile.contains(&initial_commit),
-        "second consumer should seed from the stale global mirror on install:\n{stale_lockfile}"
+    assert!(fs::read_to_string(fresh.join("Prayfile.lock"))
+        .unwrap()
+        .contains(&updated_commit));
+    assert_success(
+        &run_pray_with_cache(&first_consumer, &global_cache, &["install"]),
+        "locked install",
     );
-
+    assert!(fs::read_to_string(first_consumer.join("Prayfile.lock"))
+        .unwrap()
+        .contains(&initial_commit));
     assert_success(
         &run_pray_with_cache(&second_consumer, &global_cache, &["update"]),
         "second update",
@@ -282,7 +307,9 @@ Package::Specification.new do |spec|
   spec.name = "sample/base"
   spec.version = "2.0.0"
   spec.summary = "shared guidance"
-  spec.files = ["README.md", "exports/testing-basics.md"]
+  spec.license = "MIT"
+  spec.authors = ["Test publisher"]
+  spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
   spec.exports = {
     "testing-basics" => {
       type: "fragment",

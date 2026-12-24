@@ -30,7 +30,11 @@ agent "sample/base", "~> 1.0"
     ]);
     const warnings = deprecationWarnings(manifest.deprecatedKeywords);
     assert.equal(warnings.length, 3);
-    assert.ok(warnings.every((warning) => warning.includes("version 2")));
+    assert.ok(
+      warnings.every((warning) =>
+        warning.includes("still supported in CLI version 2"),
+      ),
+    );
   });
 
   it("records skills keyword", () => {
@@ -75,7 +79,11 @@ end
     const warnings = packageSpecDeprecationWarnings(spec);
     assert.ok(warnings.some((warning) => warning.includes("`spec.skills`")));
     assert.ok(warnings.some((warning) => warning.includes("`skill`")));
-    assert.ok(warnings.every((warning) => warning.includes("version 2")));
+    assert.ok(
+      warnings.every((warning) =>
+        warning.includes("still supported in CLI version 2"),
+      ),
+    );
     assert.equal(DEPRECATED_SPEC_SKILLS, "spec.skills");
     assert.equal(DEPRECATED_SKILL, "skill");
   });

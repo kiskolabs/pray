@@ -99,6 +99,7 @@ fn sync_pulls_packages_from_configured_peers() {
     );
     let downstream_version = downstream_metadata["versions"][0].clone();
     assert_eq!(downstream_version["version"], "1.4.3");
+    assert_eq!(downstream_version["license"], "MIT");
     assert!(downstream_version["derived_metadata"]["summary"]
         .as_str()
         .expect("summary")

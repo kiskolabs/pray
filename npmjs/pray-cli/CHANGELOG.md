@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2.0.0 (2026-12-24)
+
+- Keep using `prayfile "1"` and existing lockfiles. The deprecated keywords scheduled for removal still work in 2.0.0.
+- Carry upstream attribution, license details and change statements into packaged guidance.
+- Include the declared license, homepage, source and changelog links in new catalog versions. Preserve those fields during sync.
+- Match Rust and Ruby manifest hashes in Node when package roles are empty or bindings are absent. For affected Node locks, review `pray plan` and run `pray install` before verifying again.
+- List a license file when declaring a license. Supply authors or copyright for publication and identify the source of conversions and forks.
+- Check every selected package with `pray publish --strict --dry-run`. Use `--metadata-only` to allow a declared license without packaged text.
+- Review licenses in search, plan and install output. Run `pray license` offline to locate the documents for locked versions.
+- Withdraw or restore a version in a local catalog with `pray yank` or `pray yank --undo`. Refresh the shared Git mirror for new online installs without a pinned revision.
+
 ## 1.33.0 (2026-12-23)
 
 - Run `pray install --adopt` to keep edits and deletions when importing a copied Git fork. Pin each new fork to the exact commit you copied.

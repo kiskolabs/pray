@@ -11,10 +11,25 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { resolveProject } from "../resolve/project.js";
-import { publishToRoot } from "./index.js";
+import { publishToRoot, publishToServer } from "./index.js";
 import { redactPublishTarget } from "./report.js";
 
 describe("publish", () => {
+  it("checks all packages before local writes or contacting a server", async () => {
+    const project = await resolveProject(
+      resolve(
+        import.meta.dirname,
+        "../../../../examples/simple-project/Prayfile",
+      ),
+    );
+    const entry = project.packages[0]!;
+    project.packages.push({ ...entry, spec: { ...entry.spec, authors: [] } });
+    const dest = join(mkdtempSync(join(tmpdir(), "pray-preflight-")), "dist");
+    await assert.rejects(publishToRoot(project, dest), /spec.authors/);
+    assert.ok(!existsSync(dest));
+    await assert.rejects(publishToServer(project, "invalid:"), /spec.authors/);
+  });
+
   it("preserves publish metadata until package content changes", async () => {
     const workspace = mkdtempSync(join(tmpdir(), "pray-publish-"));
     const projectRoot = join(workspace, "project");
@@ -32,6 +47,7 @@ describe("publish", () => {
     const metadata = readMetadata(metadataPath);
     const initial = metadata.versions[0];
     assert.ok(initial);
+    assert.equal(initial.license, "MIT");
     initial.published_at = "2020-01-01T00:00:00.123Z";
     initial.yanked = true;
     const catalogBytes = `${JSON.stringify(metadata, null, 2)}\n`;
@@ -250,6 +266,7 @@ describe("publish", () => {
 
 interface StoredMetadata {
   versions: Array<{
+    license?: string;
     artifact_hash?: string;
     published_at?: number | string;
     signer?: string;

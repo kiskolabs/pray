@@ -24,6 +24,7 @@ import {
   parsePackageSpec,
   satisfyPackageConstraint,
 } from "../package-spec/index.js";
+import { invalidDocument } from "../package-spec/license.js";
 import {
   readPackageFiles,
   treeHashFromFileBytes,
@@ -275,6 +276,7 @@ export async function resolvePackage(
     registryLatestVersion: resolution.registryLatestVersion,
     gitUpstream: fork?.lock,
     specBefore: specBytes,
+    invalidDocument: invalidDocument(files),
     upstream: upstream?.pin,
     gitForkChanges: upstream?.changes ?? fork?.changes,
   };

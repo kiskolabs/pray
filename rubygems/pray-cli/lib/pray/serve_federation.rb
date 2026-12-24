@@ -74,16 +74,12 @@ module Pray
     end
 
     def transport_version(version)
-      hash = {
-        "version" => version.version,
-        "artifact" => version.artifact,
-        "artifact_hash" => version.artifact_hash.to_s,
-        "tree_hash" => version.tree_hash.to_s,
-        "yanked" => version.yanked,
-        "targets" => version.targets,
-        "exports" => version.exports
-      }
-      hash["published_at"] = version.published_at if version.published_at
+      hash = Publish.version_to_hash(version).slice(
+        "version", "artifact", "yanked", "targets", "exports", "published_at",
+        "license", "homepage", "source_code_uri", "changelog_uri"
+      )
+      hash["artifact_hash"] = version.artifact_hash.to_s
+      hash["tree_hash"] = version.tree_hash.to_s
       if version.signer || version.signer_fingerprint
         hash["publisher"] = {
           "id" => version.signer.to_s,

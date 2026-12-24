@@ -13,12 +13,14 @@ module Pray
 
   PackageSpec = Struct.new(
     :name, :version, :summary, :description, :authors, :maintainers, :license, :homepage,
-    :source_code_uri, :changelog_uri, :prayfile_version, :files, :exports,
+    :source_code_uri, :changelog_uri, :prayfile_version,
+    :upstream_uri, :upstream_license, :copyright, :modified, :notice, :files, :exports,
     :skills, :templates, :adapters, :targets, :related, :dependencies, :metadata, :upstream, :git_upstream, :types, :inputs
   ) do
     def initialize(
       name: "", version: "", summary: nil, description: nil, authors: [], maintainers: [], license: nil,
       homepage: nil, source_code_uri: nil, changelog_uri: nil, prayfile_version: nil,
+      upstream_uri: nil, upstream_license: nil, copyright: nil, modified: nil, notice: nil,
       files: [], exports: {}, skills: {}, templates: {}, adapters: {}, targets: [],
       related: [], dependencies: [], metadata: {}, upstream: nil, git_upstream: nil, types: nil, inputs: nil
     )
@@ -202,7 +204,8 @@ module Pray
       def apply_assignment(spec, field, value)
         case field
         when "name", "version", "summary", "description", "license", "homepage",
-             "source_code_uri", "changelog_uri", "prayfile_version"
+             "source_code_uri", "changelog_uri", "prayfile_version",
+             "upstream_uri", "upstream_license", "copyright", "modified", "notice"
           spec[field] = string_from_literal(value)
         when "pray_version"
           spec.prayfile_version = string_from_literal(value)

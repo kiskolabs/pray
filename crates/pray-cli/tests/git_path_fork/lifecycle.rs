@@ -158,6 +158,16 @@ fn plan_previews_imported_file_exports_before_materializing_the_fork() {
 fn a_catalog_consumer_can_install_the_published_fork_without_the_git_origin() {
     let project = Project::new();
     project.success(&["install"]);
+    project.write("fork/LICENSE", include_str!("../../LICENSE.md"));
+    let metadata = r#"  spec.license = "MIT"
+  spec.authors = ["Test publisher"]
+  spec.source_code_uri = "https://fork.5ce91e"
+  spec.name"#;
+    let spec = project
+        .read("fork/fork.prayspec")
+        .replace("spec.files = [", "spec.files = [\"LICENSE\", ")
+        .replace("  spec.name", metadata);
+    project.write("fork/fork.prayspec", &spec);
     project.success(&["publish", "--root", "catalog"]);
     let metadata = project.read("catalog/v1/packages/sample/fork.json");
     let row: serde_json::Value = serde_json::from_str(&metadata).unwrap();

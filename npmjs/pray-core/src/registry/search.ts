@@ -7,15 +7,12 @@ import {
   validateRegistryCacheIdentity,
 } from "../sync/path-safety.js";
 import { parseMetadata } from "./index.js";
-import type {
-  RegistryIndex,
-  RegistryPackageMetadata,
-  RegistryPackageVersion,
-} from "./types.js";
+import type { RegistryIndex, RegistryPackageVersion } from "./types.js";
 
 export interface RegistrySearchHit {
   name: string;
   summary?: string;
+  license?: string;
 }
 
 export function searchRegistryIndexNames(
@@ -118,13 +115,6 @@ function hitFromMetadata(name: string, text: string): RegistrySearchHit {
       `registry metadata name ${metadata.name} does not match ${name}`,
     );
   }
-  const summary = latestNonYankedSummary(metadata);
-  return summary === undefined ? { name } : { name, summary };
-}
-
-function latestNonYankedSummary(
-  metadata: RegistryPackageMetadata,
-): string | undefined {
   const latest = metadata.versions
     .filter((version) => !version.yanked)
     .reduce<RegistryPackageVersion | undefined>((current, candidate) => {
@@ -137,7 +127,11 @@ function latestNonYankedSummary(
       return current;
     }, undefined);
   const summary = latest?.derivedMetadata?.summary?.trim();
-  return summary === "" ? undefined : summary;
+  return {
+    name,
+    ...(summary ? { summary } : {}),
+    ...(latest?.license !== undefined ? { license: latest.license } : {}),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -62,6 +62,10 @@ export type {
 export type { MaterializeOptions } from "./materialize.js";
 export { materializeProject, printManifest } from "./materialize.js";
 export { parsePackageSpec } from "./package-spec/index.js";
+export {
+  checkReleaseLicense,
+  type ReleaseMode,
+} from "./package-spec/license.js";
 export { publishToRoot, publishToServer } from "./publish/index.js";
 export type { RegistrySearchHit } from "./registry/search.js";
 export {

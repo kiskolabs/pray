@@ -22,7 +22,9 @@ module Pray
         "clean                                  remove local cache and vendor trees"
       ].freeze
       DISTRIBUTION_COMMANDS = [
-        "publish [--root PATH|--server URL|--to NAME] [--dry-run]",
+        "yank <package> <version> [--root PATH|--to NAME] [--undo]",
+        "license                                inspect locked licenses and notices",
+        "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--strict|--metadata-only]",
         "login --server URL --email EMAIL",
         "serve [--root PATH | --to NAME] [--host HOST] [--port PORT] [--stdio]",
         "sync [--root PATH] [--peer URL ...]",
@@ -44,7 +46,7 @@ module Pray
         "prayer init [name] [--path DIR]       scaffold a local prayer",
         "repo init                              scaffold a distribution root",
         "manifest                               print canonical Prayfile JSON",
-        "package                                build a distributable prayer archive",
+        "package [--strict|--metadata-only]     build a distributable prayer archive",
         "version | -V | --version               print the pray CLI version"
       ].freeze
       GLOBAL_OPTIONS = [
@@ -152,7 +154,7 @@ module Pray
         "publish" => <<~TEXT.strip,
           upload path packages to a registry or local root
 
-          Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run]
+          Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--strict|--metadata-only]
 
           Prayfile publish remotes supply dests when flags are omitted.
           Live publish prints published or unchanged lines and a short count footer.
@@ -230,7 +232,9 @@ module Pray
           Keep sources under prayers/<name>/.
         TEXT
         "manifest" => "print canonical Prayfile JSON\n\nUsage: pray manifest",
-        "package" => "build a distributable prayer archive\n\nUsage: pray package",
+        "license" => "Usage: pray license\nRead installed licenses and notices offline.",
+        "yank" => "Usage: pray yank <package> <version> [--root PATH|--to NAME] [--undo]",
+        "package" => "Usage: pray package [--strict|--metadata-only]\nList LICENSE or LICENSE-* for a declared license.\n--strict applies publish checks and detects omitted notices.\n--metadata-only permits an identifier without packaged text.",
         "version" => <<~TEXT.strip,
           print the pray CLI version
 
@@ -253,11 +257,7 @@ module Pray
         puts "Declare shared instructions in Prayfile, lock versions, and render tool-specific output."
         puts
         puts "Getting started:"
-        puts "  pray init"
-        puts "  pray install"
-        puts "  pray plan"
-        puts "  pray apply"
-        puts "  pray verify"
+        %w[init install plan apply verify].each { |command| puts "  pray #{command}" }
         puts
         print_command_groups
         puts

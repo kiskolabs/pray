@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { it } from "node:test";
 import { writePackage } from "pray-core/render-test-package.js";
 import { runCli } from "./cli/main.js";
+import { addLicense } from "./license.support.js";
 
 it("publishes Ed25519 signatures and enforces the registry trust rule even with a warm cache", async () => {
   const root = mkdtempSync(join(tmpdir(), "pray-signed-install-"));
@@ -33,6 +34,7 @@ it("publishes Ed25519 signatures and enforces the registry trust rule even with 
       "exports/guide.md",
       "Guidance\n",
     );
+    addLicense(join(root, "packages/base/base.prayspec"));
     writeFileSync(
       manifest,
       'prayfile "1"\npray "sample/base", path: "packages/base"\n',

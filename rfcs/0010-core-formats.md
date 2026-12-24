@@ -22,7 +22,7 @@ Independent implementations need one meaning for a Prayfile regardless of Ruby-l
 
 A project commits Prayfile and usually Prayfile.lock. `pray install` writes the lock and renders destinations. `pray format` rewrites the manifest toward `compose` / `tree` / `pray ..., file:`.
 
-Deprecated keywords `target`, `output`, `agent`, and `skills` still parse and warn. Changelog 1.6.0 schedules removal in CLI version 2. RFC 0102 tracks making destination DSL the documented default.
+Deprecated keywords `target`, `output`, `agent`, and `skills` still parse and warn. CLI version 2 retains these keywords for compatibility with existing manifests. RFC 0102 tracks making destination DSL the documented default.
 
 ## Reference-level explanation
 
@@ -247,7 +247,7 @@ Host package sources (`gem`, `npm`, `crate`, `hex`, `pypi`) and optional `subdir
 
 Optional grouping for legacy Prayfiles and selective apply. Not required when using top-level `compose` / `tree` / `pray ..., file:`.
 
-Deprecated in prayfile `"1"`: implementations should warn that `target`, nested `output`, and nested `skills` will be removed in version 2. Prefer `compose` / `tree` / `folder`. Top-level `output "path" do ... end` (compose alias) is likewise deprecated in favor of `compose`. Top-level `skills "path" do ... end` is likewise deprecated in favor of `tree`.
+Deprecated in prayfile `"1"`: implementations should warn when they encounter `target`, nested `output`, or nested `skills`. Prefer `compose` / `tree` / `folder`. Top-level `output "path" do ... end` (compose alias) is likewise deprecated in favor of `compose`. Top-level `skills "path" do ... end` is likewise deprecated in favor of `tree`.
 
 ```manifest
 target :tool_a do
@@ -297,7 +297,7 @@ tree ".agents/skills" do
 end
 ```
 
-Alias: `folder`. Deprecated alias: `skills` (block form at top level); removed in version 2.
+Alias: `folder`. The top-level block alias `skills` remains deprecated.
 
 Rules:
 
@@ -318,7 +318,7 @@ compose "AGENTS.md" do
 end
 ```
 
-Aliases: `use`, `include`. Legacy `agent` / `package` remain valid in prayfile `"1"`. Implementations should warn that `agent` is deprecated and will be removed in version 2; prefer `pray`.
+Aliases: `use`, `include`. Legacy `agent` / `package` remain valid in prayfile `"1"`. Implementations should warn that `agent` is deprecated and recommend `pray`.
 
 Forms:
 

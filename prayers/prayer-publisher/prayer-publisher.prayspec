@@ -1,8 +1,11 @@
 Package::Specification.new do |spec|
   spec.name = "prayer-publisher"
-  spec.version = "0.1.0"
+  spec.version = "0.1.1"
+  spec.license = "MIT"
+  spec.authors = ["pray contributors"]
+  spec.source_code_uri = "https://github.com/kiskolabs/pray/tree/main/prayers/prayer-publisher"
   spec.summary = "Language-first packaging guidance for prayer-managed content"
-  spec.files = ["skills/prayer-publisher/SKILL.md"]
+  spec.files = ["LICENSE", "skills/prayer-publisher/SKILL.md"]
   spec.exports = {
     "skill" => {
       type: "folder",

@@ -118,6 +118,7 @@ fn run_transaction<T>(
         Command::Install { frozen: true, .. }
         | Command::Render { check: true }
         | Command::Update { dry_run: true, .. }
+        | Command::License
         | Command::Verify { .. }
         | Command::Analyze(_)
         | Command::Drift { .. } => {

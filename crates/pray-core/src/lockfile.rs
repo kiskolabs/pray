@@ -271,6 +271,9 @@ fn normalize_lockfile_artifact(project_root: &Path, artifact: &str, package_root
     }
 }
 
+#[path = "lockfile_package.rs"]
+mod installed;
+
 #[path = "lockfile_build.rs"]
 mod build;
 pub use build::build_lockfile;

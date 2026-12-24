@@ -252,8 +252,8 @@ export function manifestToJson(manifest: Manifest): Record<string, unknown> {
       tarball: packageEntry.tarball ?? null,
       oci: packageEntry.oci ?? null,
       ...(packageEntry.file ? { file: packageEntry.file } : {}),
-      roles: packageEntry.roles ?? [],
-      bound: packageEntry.bound ?? false,
+      ...(packageEntry.roles?.length ? { roles: packageEntry.roles } : {}),
+      ...(packageEntry.bound ? { bound: true } : {}),
     })),
     local: canonical.local.map((entry) => ({
       path: entry.path,

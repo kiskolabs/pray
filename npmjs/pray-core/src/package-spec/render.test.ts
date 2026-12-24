@@ -15,8 +15,13 @@ Package::Specification.new do |spec|
   spec.homepage = "https://pray-fixture.7c3e9a1b"
   spec.source_code_uri = "https://pray-fixture.7c3e9a1b/source"
   spec.changelog_uri = "https://pray-fixture.7c3e9a1b/changelog"
+  spec.upstream_uri = "https://upstream.5ce91e"
+  spec.upstream_license = "MIT"
+  spec.copyright = "Team"
+  spec.modified = "Edited"
+  spec.notice = "NOTICE"
   spec.prayfile_version = "1"
-  spec.files = ["a.md"]
+  spec.files = ["a.md", "NOTICE"]
   spec.exports = {
     "a" => {
       type: "fragment",

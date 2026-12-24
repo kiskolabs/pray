@@ -6,7 +6,7 @@ import {
 import { parseManifest, readManifestText } from "../manifest/index.js";
 import type { ManifestPublishRemote } from "../manifest/types.js";
 import { printlnStdout } from "../output.js";
-import { requireReleaseVersion } from "../package-spec/index.js";
+import { checkReleaseLicense, releaseMode } from "../package-spec/license.js";
 import { loadPackageSigningKey } from "../registry/package-signing.js";
 import { resolveProject } from "../resolve/project.js";
 import type { ResolvedPackage, ResolvedProject } from "../resolve/types.js";
@@ -38,18 +38,33 @@ export function loadPublishRemotes(): {
 }
 
 export async function runPublish(argumentsList: string[]): Promise<void> {
-  const cli = parsePublishCli(argumentsList);
+  const mode = releaseMode(argumentsList);
+  const cli = parsePublishCli(
+    argumentsList.filter(
+      (arg) => arg !== "--strict" && arg !== "--metadata-only",
+    ),
+  );
   const { projectRoot, remotes } = loadPublishRemotes();
   const dests = resolvePublishDestinations(remotes, cli, projectRoot);
   const project = await resolveProject(defaultManifestPath());
+  const selections = dests.map((dest) => ({
+    dest,
+    packages: selectedPackages(project, dest.packages),
+  }));
+  // Each writer validates its selection. Check across destinations before the first write.
+  if (cli.dryRun || selections.length > 1) {
+    for (const entry of new Set(
+      selections.flatMap((selection) => selection.packages),
+    ))
+      checkReleaseLicense(entry, mode, true);
+  }
   if (cli.dryRun) {
-    printPublishPlan(project, dests);
+    printPublishPlan(selections);
     return;
   }
   const signingKey = loadPackageSigningKey(cli.signingKey);
   let stats = emptyPublishStats();
-  for (const dest of dests) {
-    const packages = selectedPackages(project, dest.packages);
+  for (const { dest, packages } of selections) {
     const filtered = { ...project, packages };
     const target = dest.root ?? dest.server ?? dest.name;
     if (dest.root) {
@@ -63,6 +78,7 @@ export async function runPublish(argumentsList: string[]): Promise<void> {
           dest.name,
           target,
           signingKey,
+          mode,
         ),
       );
     }
@@ -77,6 +93,7 @@ export async function runPublish(argumentsList: string[]): Promise<void> {
           dest.name,
           target,
           signingKey,
+          mode,
         ),
       );
     }
@@ -119,21 +136,21 @@ function parsePublishCli(
     const argument = argumentsList[index];
     if (argument === "--root") {
       const value = argumentsList[index + 1];
-      if (!value) {
+      if (!value || value.startsWith("--")) {
         throw PrayError.usage("publish requires a path after --root");
       }
       roots.push(value);
       index += 1;
     } else if (argument === "--server") {
       const value = argumentsList[index + 1];
-      if (!value) {
+      if (!value || value.startsWith("--")) {
         throw PrayError.usage("publish requires a URL after --server");
       }
       servers.push(value);
       index += 1;
     } else if (argument === "--to") {
       const value = argumentsList[index + 1];
-      if (!value) {
+      if (!value || value.startsWith("--")) {
         throw PrayError.usage("publish requires a name after --to");
       }
       to.push(value);
@@ -168,18 +185,13 @@ function selectedPackages(
       "no path packages to publish; remote dependencies are not published",
     );
   }
-  for (const packageEntry of selected) {
-    requireReleaseVersion(packageEntry.spec);
-  }
   return selected;
 }
 
 function printPublishPlan(
-  project: ResolvedProject,
-  dests: PublishDestination[],
+  selections: { dest: PublishDestination; packages: ResolvedPackage[] }[],
 ): void {
-  for (const dest of dests) {
-    const packages = selectedPackages(project, dest.packages);
+  for (const { dest, packages } of selections) {
     const target = dest.root ?? dest.server ?? dest.name;
     for (const packageEntry of packages) {
       printlnStdout(

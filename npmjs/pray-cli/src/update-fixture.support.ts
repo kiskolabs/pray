@@ -66,12 +66,15 @@ end
   }
 
   publish(version: string): void {
+    writeFileSync(join(this.source, "package/LICENSE"), "Fixture terms\n");
     writeFileSync(
       join(this.source, "package/files.prayspec"),
       `Package::Specification.new do |spec|
   spec.name = "sample/files"
   spec.version = "${version}"
-  spec.files = ["exports/a.md", "exports/b.md"]
+  spec.license = "MIT"
+  spec.authors = ["Fixture team"]
+  spec.files = ["LICENSE", "exports/a.md", "exports/b.md"]
   spec.exports = { "files" => { type: "folder", path: "exports" } }
 end
 `,

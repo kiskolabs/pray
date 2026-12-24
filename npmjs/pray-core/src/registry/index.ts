@@ -247,6 +247,14 @@ export function versionFromHash(
     signerPublicKey: entry.signer_public_key
       ? String(entry.signer_public_key)
       : undefined,
+    license: typeof entry.license === "string" ? entry.license : undefined,
+    homepage: typeof entry.homepage === "string" ? entry.homepage : undefined,
+    sourceCodeUri:
+      typeof entry.source_code_uri === "string"
+        ? entry.source_code_uri
+        : undefined,
+    changelogUri:
+      typeof entry.changelog_uri === "string" ? entry.changelog_uri : undefined,
     publishedAt: publishTimestampFromValue(entry.published_at),
     signature: entry.signature ? String(entry.signature) : undefined,
     derivedMetadata: derivedMetadataFromHash(entry.derived_metadata),

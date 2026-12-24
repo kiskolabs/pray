@@ -122,6 +122,7 @@ fn install_recovers_after_distribution_point_restart_and_consumes_published_pack
     let published_metadata: Value =
         serde_json::from_str(&published_metadata_text).expect("published metadata json");
     assert_eq!(published_metadata["name"], "sample/base");
+    assert_eq!(published_metadata["versions"][0]["license"], "MIT");
     assert!(registry_root
         .join("v1/artifacts/sample/base/1.4.3/sample-base-1.4.3.praypkg")
         .is_file());
@@ -159,4 +160,11 @@ fn install_recovers_after_distribution_point_restart_and_consumes_published_pack
 
     let _ = server.kill();
     let _ = server.wait();
+    let licenses = run_pray(&consumer_repo, &["license"]);
+    assert!(
+        licenses.status.success(),
+        "{}",
+        String::from_utf8_lossy(&licenses.stderr)
+    );
+    assert!(String::from_utf8_lossy(&licenses.stdout).contains("MIT"));
 }

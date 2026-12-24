@@ -16,8 +16,8 @@ describe("registry search", () => {
           name: "sample/base",
           versions: [
             version("1.0.0", "old summary"),
-            version("2.0.0", "ignored summary", true),
-            version("1.1.0", "current summary"),
+            { ...version("2.0.0", "ignored summary", true), license: "MIT" },
+            { ...version("1.1.0", "current summary"), license: "Apache-2.0" },
           ],
         }),
       );
@@ -25,7 +25,11 @@ describe("registry search", () => {
       const hits = await searchLocalRegistry(root, "BASE", true);
 
       assert.deepEqual(hits, [
-        { name: "sample/base", summary: "current summary" },
+        {
+          name: "sample/base",
+          summary: "current summary",
+          license: "Apache-2.0",
+        },
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });

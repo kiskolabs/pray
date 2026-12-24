@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
+require_relative "release-fixture"
+
 def input_fork(tool)
   Dir.mktmpdir do |root|
     release = File.join(root, "publisher")
     folder = File.join(release, "base")
     FileUtils.mkdir_p(File.join(folder, "exports"))
-    spec = File.read("testdata/shared/inputs/pressure.prayspec")
-    File.write(File.join(folder, "base.prayspec"), spec)
+    FileUtils.cp("testdata/shared/inputs/pressure.prayspec", File.join(folder, "base.prayspec"))
+    spec = ReleaseFixture.add_terms(File.join(folder, "base.prayspec"))
     FileUtils.cp("testdata/shared/inputs/pressure.txt", File.join(folder, "exports/a.md"))
     File.write(File.join(release, "Prayfile"), %(prayfile "1"\npray "sample/base", path: "base"\n))
     origin = File.join(root, "distribution")

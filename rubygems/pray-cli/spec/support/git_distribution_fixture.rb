@@ -25,7 +25,9 @@ module GitDistributionFixture
           spec.name = "sample/base"
           spec.version = "1.4.3"
           spec.summary = "shared guidance"
-          spec.files = ["README.md", "exports/testing-basics.md"]
+          spec.license = "MIT"
+          spec.authors = ["Fixture team"]
+          spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
           spec.exports = {
             "testing-basics" => {
               type: "fragment",
@@ -36,6 +38,7 @@ module GitDistributionFixture
         end
       PRAYSPEC
     )
+    File.write(File.join(repo, "packages/base/LICENSE"), "Fixture terms\n")
     File.write(File.join(repo, "packages/base/README.md"), "package readme\n")
     File.write(
       File.join(repo, "packages/base/exports/testing-basics.md"),
@@ -52,7 +55,9 @@ module GitDistributionFixture
           spec.name = "sample/extra"
           spec.version = "1.0.0"
           spec.summary = "extra guidance"
-          spec.files = ["README.md", "exports/extra-note.md"]
+          spec.license = "MIT"
+          spec.authors = ["Fixture team"]
+          spec.files = ["LICENSE", "README.md", "exports/extra-note.md"]
           spec.exports = {
             "extra-note" => {
               type: "fragment",
@@ -63,6 +68,7 @@ module GitDistributionFixture
         end
       PRAYSPEC
     )
+    File.write(File.join(repo, "packages/extra/LICENSE"), "Fixture terms\n")
     File.write(File.join(repo, "packages/extra/README.md"), "extra readme\n")
     File.write(
       File.join(repo, "packages/extra/exports/extra-note.md"),

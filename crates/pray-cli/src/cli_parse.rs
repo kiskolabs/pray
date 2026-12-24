@@ -96,7 +96,15 @@ pub(crate) fn parse_command(arguments: Vec<String>) -> PrayResult<Command> {
         "verify" => Ok(Command::Verify { strict }),
         "drift" => Ok(Command::Drift { semantic }),
         "format" | "fmt" => Ok(Command::Format),
-        "package" => Ok(Command::Package),
+        "license" if iter.len() == 0 => Ok(Command::License),
+        "license" => Err(PrayError::Usage("Usage: pray license".into())),
+        "package" => {
+            let mut mode = crate::licenses::ReleaseMode::default();
+            for arg in iter {
+                crate::licenses::release_flag(&mut mode, &arg)?;
+            }
+            Ok(Command::Package(mode))
+        }
         "publish" => parse_publish_command(iter),
         "yank" => parse_yank_command(iter),
         "search" => parse_search_command(iter),

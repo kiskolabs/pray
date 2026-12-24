@@ -49,6 +49,11 @@
         "minLength": 1
       }
     },
+    "upstream_uri": { "type": "string", "minLength": 1 },
+    "upstream_license": { "type": "string", "minLength": 1 },
+    "copyright": { "type": "string", "minLength": 1 },
+    "modified": { "type": "string", "minLength": 1 },
+    "notice": { "type": "string", "minLength": 1 },
     "license": {
       "type": ["string", "null"],
       "minLength": 1

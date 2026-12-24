@@ -155,6 +155,10 @@ fn registry_metadata_validates_against_registry_schema() {
             signer_public_key: None,
             published_at: None,
             signature: None,
+            links: pray_core::registry::PackageLinks {
+                license: Some("MIT".into()),
+                ..Default::default()
+            },
             derived_metadata: None,
         }],
     };

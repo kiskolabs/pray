@@ -176,7 +176,9 @@ RSpec.describe "pray update --latest" do
           spec.name = "sample/base"
           spec.version = "#{version}"
           spec.summary = "shared guidance"
-          spec.files = ["README.md", "exports/testing-basics.md"]
+          spec.license = "MIT"
+          spec.authors = ["Fixture team"]
+          spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
           spec.exports = {
             "testing-basics" => {
               type: "fragment",

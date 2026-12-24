@@ -660,7 +660,7 @@
           "dependencies": [
             "npm:@biomejs/biome@^2.6.11",
             "npm:@types/node@^22.15.0",
-            "npm:pray-core@1.33.0",
+            "npm:pray-core@2.0.0",
             "npm:typescript@~7.1.2"
           ]
         }

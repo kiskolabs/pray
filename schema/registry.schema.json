@@ -38,6 +38,10 @@
           "type": "string",
           "minLength": 1
         },
+        "license": { "type": "string" },
+        "homepage": { "type": "string" },
+        "source_code_uri": { "type": "string" },
+        "changelog_uri": { "type": "string" },
         "artifact": {
           "type": "string",
           "minLength": 1

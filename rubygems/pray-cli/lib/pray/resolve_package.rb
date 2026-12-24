@@ -62,6 +62,7 @@ module Pray
         git_upstream: fork&.lock,
         git_fork_changes: fork&.changes,
         spec_before: spec_text,
+        invalid_document: PackageLicense.invalid_document(file_bytes),
         upstream: upstream
       )
     end

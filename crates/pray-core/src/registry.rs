@@ -47,8 +47,34 @@ pub struct RegistryPackageMetadata {
     pub versions: Vec<RegistryPackageVersion>,
 }
 
+/// Publisher declarations for discovery. The packaged spec remains authoritative.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PackageLinks {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_code_uri: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changelog_uri: Option<String>,
+}
+
+impl From<&crate::package_spec::PackageSpec> for PackageLinks {
+    fn from(spec: &crate::package_spec::PackageSpec) -> Self {
+        Self {
+            license: spec.license.clone(),
+            homepage: spec.homepage.clone(),
+            source_code_uri: spec.source_code_uri.clone(),
+            changelog_uri: spec.changelog_uri.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RegistryPackageVersion {
+    #[serde(flatten)]
+    pub links: PackageLinks,
     pub version: String,
     pub artifact: String,
     #[serde(default)]
@@ -95,6 +121,9 @@ impl RegistryPackageVersion {
     }
 
     pub fn merge_annotations_from(&mut self, other: &Self) {
+        if self.links == PackageLinks::default() {
+            self.links.clone_from(&other.links);
+        }
         if self.derived_metadata.is_none() {
             self.derived_metadata = other.derived_metadata.clone();
         }

@@ -58,7 +58,7 @@ fn locator_path(reference: &str) -> &str {
     reference.split(['?', '#']).next().unwrap_or_default()
 }
 
-fn absolute_uri(reference: &str) -> bool {
+pub(crate) fn absolute_uri(reference: &str) -> bool {
     let Some((scheme, rest)) = reference.split_once(':') else {
         return false;
     };
@@ -72,7 +72,7 @@ fn absolute_uri(reference: &str) -> bool {
         })
 }
 
-fn uri_has_userinfo(reference: &str) -> bool {
+pub(crate) fn uri_has_userinfo(reference: &str) -> bool {
     let Some((_, after_scheme)) = reference.split_once("://") else {
         return false;
     };

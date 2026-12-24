@@ -15,7 +15,7 @@ RSpec.describe "legacy Prayfile keyword deprecation" do
     expect(manifest.deprecated_keywords).to eq(%w[target output agent])
     warnings = manifest.deprecation_warnings
     expect(warnings.length).to eq(3)
-    expect(warnings).to all(include("version 2"))
+    expect(warnings).to all(include("still supported in CLI version 2"))
   end
 
   it "records the skills keyword" do
@@ -62,7 +62,7 @@ RSpec.describe "legacy Prayfile keyword deprecation" do
     warnings = spec.deprecation_warnings
     expect(warnings).to include(a_string_including("`spec.skills`"))
     expect(warnings).to include(a_string_including("`skill`"))
-    expect(warnings).to all(include("version 2"))
+    expect(warnings).to all(include("still supported in CLI version 2"))
   end
 
   it "does not mark recommended compose/pray forms" do

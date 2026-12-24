@@ -28,11 +28,13 @@ Clients verify `artifact_hash` and `tree_hash` on remote installs. Signatures ar
 ## Publish without a server (CI-friendly)
 
 ```bash
-pray package
-pray publish --root ./distribution --signing-key "$PRAY_SIGNING_KEY"
+pray package --strict
+pray publish --strict --root ./distribution --signing-key "$PRAY_SIGNING_KEY"
 ```
 
 This writes index, metadata, and bytes under `./distribution`. Host that tree with any static file server, object storage, or `pray serve --root ./distribution`. Git is not required.
+
+New version records include the declared `license`, `homepage`, `source_code_uri` and `changelog_uri` when available. Follow the [package license checklist](package-licenses.md) before publishing. Release a new version to correct a missing file or add metadata.
 
 Publishing unchanged bytes preserves their recorded signature. To sign an existing version with a new key, run `pray publish --root ./distribution --signing-key "$PRAY_SIGNING_KEY" --resign`. This keeps its yank state and first-publish time.
 
@@ -107,6 +109,8 @@ pray yank sample/base 1.4.3 --root ./distribution
 pray yank sample/base 1.4.3 --root ./distribution --undo
 ```
 
+All three CLIs support `yank` and `--undo` for a local distribution root or a named path remote. Ruby and TypeScript leave version control and synchronization to the operator. Rust uses its existing distribution revision settings.
+
 Yank flips the `yanked` flag in package metadata only. Artifact bytes stay immutable. New resolves skip yanked versions. Locked installs may continue with a warning; `pray install --strict` refuses them.
 
 ## Local override for offline roots
@@ -148,4 +152,4 @@ pray search web --url https://prayers.a403e82c
 pray search sample --source default
 ```
 
-Substring match on package names from `v1/index.json`. Optional summaries come from package metadata. No ranking.
+Substring match on package names from `v1/index.json`. Search displays the available license and summary from the latest non-yanked version. No ranking.

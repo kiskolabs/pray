@@ -1,91 +1,55 @@
 ---
 name: prayer-publisher
-description: Turn source text, files, or folders into packaged prayer and publish it.
+description: Package guidance or a skill, check redistribution notices, and publish an approved release with the Rust pray CLI.
 ---
 
-# Prayer Publisher
+# Publish a prayer
 
-## Purpose
+## Check the source
 
-Turn a source text file, folder, or existing skill into a packaged prayer and publish it through the Pray workflow.
+Identify the files, source revision, authors, applicable terms and any changes.
+Confirm permission to redistribute each part. Stop if the terms or ownership
+are unclear. A license label in a README alone may leave the copyright notice
+or the scope of permission unclear. Never guess a holder or rewrite terms.
 
-## When to use
+## Prepare the package
 
-Use this skill when you want to:
+1. Keep the entry point at `skills/<name>/SKILL.md`. Place support files inside
+   that folder. Keep scripts inert. Use a `folder` export for the skill.
+2. Put the applicable license text in the package root as `LICENSE` or
+   `LICENSE-<label>`. List each file in `spec.files`. A repository license
+   outside the package does not travel in the archive automatically.
+3. Set `spec.name`, a new `spec.version`, `spec.authors` or `spec.copyright`,
+   and `spec.license`. Use `namespace/name` for registry packages.
+   Prefer an SPDX identifier or expression. It identifies
+   the terms. The packaged file supplies the text. Review each package
+   independently when a catalog contains several licenses.
+4. For conversions and forks, set `spec.source_code_uri` to the package source.
+   Record the original URI and license in `spec.upstream_uri` and
+   `spec.upstream_license`. Retain the upstream license, copyright and
+   attribution. Describe changes in `spec.modified` and mark changed files
+   where required. Keep applicable notices in a listed `NOTICE` and set
+   `spec.notice = "NOTICE"`. State that an unofficial fork is independent
+   and has no upstream endorsement. Keep that disclaimer with the attribution.
+5. Declare every payload path explicitly. Review the tree against the source.
+   Leave the prayspec out of `spec.files`. Pray includes it automatically.
 
-- package existing guidance as prayer-managed input
-- convert one file or many files into a skill directory
-- install the result under `.agents/skills`
-- build a `.praypkg` and publish it to a distribution point
+## Check the release
 
-## Inputs
+Use the Rust CLI. Run `pray package --strict` and
+`pray publish --strict --dry-run` with the intended destination. Review the
+actual archive and each selected package. The checks cannot establish whether
+the terms cover the material or whether the notices are sufficient.
 
-Preferred inputs:
+Test a local distribution in a disposable consumer before a public release.
+Declare the source in its Prayfile and select the skill in a
+`tree ".agents/skills"` block. Run `pray plan`, `pray install`, `pray license`
+and `pray verify`. Check the listed notice paths and exported files. Retain
+required credits in copies that leave the cache.
 
-- a single Markdown or text file
-- a folder of Markdown/text files
-- an existing skill directory with `SKILL.md`
-- the target skill name
-- the desired package name and version
+## Publish
 
-## Process
-
-1. Identify the source root.
-   - If the input is a folder, decide which files belong in the package.
-   - Keep the source static and deterministic.
-
-2. Shape the package layout.
-   - Put the main skill entrypoint at `skills/<name>/SKILL.md`.
-   - Put support files under `assets/`, `examples/`, or `templates/`.
-   - Keep scripts inert if present.
-
-3. Declare every file explicitly.
-   - List each packaged file in `spec.files`.
-   - Do not rely on hidden globbing or implicit discovery.
-   - Preserve the package tree shape exactly.
-
-4. Add the consumer `Prayfile` entry.
-   - Declare the package source.
-   - Opt into the skill export.
-   - Render to `.agents/skills` or the target skills directory.
-
-5. Resolve and render.
-   - Resolve the package deterministically.
-   - Render the skill into the target repository.
-   - Keep churn minimal and output stable.
-
-6. Verify the result.
-   - Run `pray verify` to check checksums, marker positions, and lockfile consistency.
-   - Run `pray drift` when you want a broader drift report.
-
-7. Package and publish.
-   - Build the package with `pray package`.
-   - Publish it with `pray publish` to a configured distribution point.
-
-## Output
-
-A successful run produces:
-
-- a normalized skill directory
-- a `*.prayspec` that declares the skill files and exports
-- a `Prayfile` that opts the skill into a target
-- a rendered copy under `.agents/skills/<name>`
-- a locked, verifiable state in `Prayfile.lock`
-- a publishable `.praypkg`
-
-## Practices
-
-- Prefer small, reviewable diffs.
-- Keep `SKILL.md` as the canonical entrypoint.
-- Keep provenance in `Prayfile.lock`, not in rendered files.
-- Do not execute package code.
-- Prefer explicit paths over magic.
-- Treat manual edits to managed output as drift unless the workflow says otherwise.
-
-## Good defaults
-
-- Name the skill after the behavior it provides.
-- Keep supporting files close to `SKILL.md`.
-- Include examples only when they help use or review the skill.
-- Use `render mode: :managed` for repository-shared output.
-- Use `conflict: :fail`.
+With approval for the destination and release, run `pray publish --strict`
+with the same destination. Verify the version, hashes and license in the
+catalog. For a correction, publish a new version. Review whether to yank
+the earlier version. Existing locks may still select it.

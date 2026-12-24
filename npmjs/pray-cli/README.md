@@ -31,13 +31,21 @@ From a project with a `Prayfile`:
 ```sh
 pray manifest
 pray install
+pray license
 pray update --dry-run --diff
 pray update --expect "$PLAN_ID"
 pray verify --strict
 pray drift
-pray publish --root ./prayers
+pray package --strict
+pray publish --strict --dry-run --root ./prayers
 pray serve --root ./prayers --port 7429
 ```
+
+## Redistribution
+
+List `LICENSE` or `LICENSE-<suffix>` in `spec.files` when declaring a license. Publication requires an identifier, an author or copyright statement and a source URI for declared conversions and forks. Use `--strict` to detect omitted notices. Review the [redistribution checklist](https://github.com/kiskolabs/pray/blob/main/docs/package-licenses.md) before publishing.
+
+Run `pray license` offline after installation. To withdraw a release from new installations, run `pray yank sample/base 1.0.0 --root ./prayers`. Add `--undo` to restore it. Existing locks may retain that version.
 
 ## Library vs CLI
 

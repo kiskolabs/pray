@@ -170,6 +170,11 @@ end
 pub fn create_add_fixture(repo: &Path) {
     fs::create_dir_all(repo.join("packages/base/exports")).expect("fixture directories");
     fs::write(
+        repo.join("packages/base/LICENSE"),
+        include_str!("../LICENSE.md"),
+    )
+    .unwrap();
+    fs::write(
         repo.join("Prayfile"),
         r#"
 prayfile "1"
@@ -188,7 +193,9 @@ Package::Specification.new do |spec|
   spec.name = "sample/base"
   spec.version = "1.4.3"
   spec.summary = "shared guidance"
-  spec.files = ["README.md", "exports/testing-basics.md"]
+  spec.license = "MIT"
+  spec.authors = ["Test publisher"]
+  spec.files = ["LICENSE", "README.md", "exports/testing-basics.md"]
   spec.exports = {
     "testing-basics" => {
       type: "fragment",

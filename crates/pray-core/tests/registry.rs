@@ -113,6 +113,7 @@ fn registry_package_version_merges_derived_metadata_without_conflict() {
         signer_public_key: None,
         published_at: Some(1),
         signature: Some("signature".to_string()),
+        links: Default::default(),
         derived_metadata: None,
     };
     let incoming = RegistryPackageVersion {
@@ -515,6 +516,7 @@ end
             signer_public_key: None,
             published_at: None,
             signature: None,
+            links: Default::default(),
             derived_metadata: None,
         }],
     }

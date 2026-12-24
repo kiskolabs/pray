@@ -79,6 +79,7 @@ pub(crate) fn transport_package_version(version: &RegistryPackageVersion) -> Pac
         publisher,
         signature,
         origin,
+        links: version.links.clone(),
         derived_metadata: version.derived_metadata.clone(),
     }
 }
@@ -181,6 +182,7 @@ pub(crate) fn registry_package_version_from_transport(
             .and_then(|value| empty_string_to_none(&value)),
         published_at: version.published_at,
         signature,
+        links: version.links.clone(),
         derived_metadata: version.derived_metadata.clone(),
     })
 }

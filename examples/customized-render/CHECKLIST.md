@@ -1,12 +1,16 @@
 ## Additional instructions
 
-### ./.agents/project.md
+### .agents/project.md
+<!-- pray:7abe9237 -->
 Keep compliance-facing changes auditable.
 Call out any place where manual approval is required.
+<!-- pray:7abe9237 -->
 
-### ./.agents/security.md
+### .agents/security.md
+<!-- pray:54365352 -->
 Treat any external input as untrusted until it is verified.
 Never hide a manual review step behind automation.
+<!-- pray:54365352 -->
 
 ## Shared instructions
 

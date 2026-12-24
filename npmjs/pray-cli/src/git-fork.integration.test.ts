@@ -14,6 +14,7 @@ import { unpackPraypkg } from "pray-core/archive/praypkg.js";
 import { cacheKey } from "pray-core/git/paths.js";
 import { parsePackageSpec } from "pray-core/package-spec/index.js";
 import { history, setup } from "./git-fork.support.js";
+import { addLicense } from "./license.support.js";
 import { runGit } from "./package-upstream.support.js";
 
 test("rejects credentials in Git declarations before contacting the origin", (context) => {
@@ -207,6 +208,7 @@ test("previews a mapped file export and packages its Git provenance", (context) 
     spec,
     readFileSync(spec, "utf8").replace('"fragment"', '"file"'),
   );
+  addLicense(spec);
   assert.match(cli(["plan"]), /REVIEW.md/);
   assert.match(cli(["render"], false), /pray install/);
   assert.equal(existsSync(join(project, "REVIEW.md")), false);

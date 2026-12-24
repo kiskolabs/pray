@@ -37,6 +37,7 @@ for argument in "$@"; do
 done
 
 release_require_command gem
+release_require_command libdeflate-gzip
 release_require_command bundle
 release_require_command ruby
 release_require_command curl

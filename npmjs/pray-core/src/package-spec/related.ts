@@ -46,7 +46,7 @@ function locatorPath(reference: string): string {
   return reference.split(/[?#]/u, 1)[0] ?? "";
 }
 
-function uriHasUserInfo(reference: string): boolean {
+export function uriHasUserInfo(reference: string): boolean {
   const schemeSeparator = reference.indexOf("://");
   if (schemeSeparator === -1) return false;
   const authority = reference.slice(schemeSeparator + 3).split(/[/?#]/u, 1)[0];

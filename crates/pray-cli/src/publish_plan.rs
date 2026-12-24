@@ -30,9 +30,6 @@ pub(crate) fn selected_packages<'a>(
             "no path packages to publish; remote dependencies are not published".to_string(),
         ));
     }
-    for package in &selected {
-        package.spec.require_release_version()?;
-    }
     Ok(selected)
 }
 
@@ -46,24 +43,17 @@ pub(crate) fn dest_target(dest: &PublishDestination) -> String {
     redact_destination_target(&raw)
 }
 
-pub(crate) fn print_publish_plan(
-    project: &ResolvedProject,
-    dests: &[PublishDestination],
-) -> PrayResult<()> {
-    for dest in dests {
-        let packages = selected_packages(project, &dest.packages)?;
-        let target = dest_target(dest);
-        for package in packages {
-            println_stdout(format_publish_line(
-                "publish",
-                &package.declaration.name,
-                &package.spec.version,
-                &dest.name,
-                &target,
-            ));
-        }
+pub(crate) fn print_publish_plan(dest: &PublishDestination, packages: &[&ResolvedPackage]) {
+    let target = dest_target(dest);
+    for package in packages {
+        println_stdout(format_publish_line(
+            "publish",
+            &package.declaration.name,
+            &package.spec.version,
+            &dest.name,
+            &target,
+        ));
     }
-    Ok(())
 }
 
 pub(crate) fn report_published(

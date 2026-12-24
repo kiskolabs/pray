@@ -63,12 +63,22 @@ module Pray
 
     def cache_ready?(cache_directory, selected)
       return false unless File.directory?(cache_directory)
-      return false unless SourcePath.read(cache_directory, RECEIPT, "archive digest") == selected.artifact_hash
+      return false unless artifact_matches?(cache_directory, selected.artifact_hash)
 
-      spec_path = Resolve.find_prayspec_file(cache_directory)
-      spec = Pray.parse_package_spec(File.read(spec_path))
+      spec_path = begin
+        Resolve.find_prayspec_file(cache_directory)
+      rescue Error, SystemCallError
+        return false
+      end
+      text = SourcePath.read(cache_directory, File.basename(spec_path), "prayspec")
+      spec = Pray.parse_package_spec(text.force_encoding(Encoding::UTF_8))
+      # A missing listed file in a receipted tree is an integrity failure.
       spec.version == selected.version && !selected.tree_hash.to_s.empty? &&
         spec.tree_hash_for_root(cache_directory) == selected.tree_hash
+    end
+
+    def artifact_matches?(root, hash)
+      SourcePath.read(root, RECEIPT, "archive digest") == hash
     rescue Error, SystemCallError
       false
     end

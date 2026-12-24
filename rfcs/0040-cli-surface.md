@@ -10,6 +10,8 @@
 
 ## Summary
 
+RFC 0129 describes experimental release checks, per-version license metadata and offline inspection of packaged notices.
+
 This RFC inventories the `pray` command set as implemented in the Rust reference CLI, and notes the Ruby and TypeScript ports. Section 50 defines the command set.
 
 ## Motivation

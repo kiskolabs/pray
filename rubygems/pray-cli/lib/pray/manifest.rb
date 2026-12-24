@@ -93,7 +93,7 @@ module Pray
         replacement = replacements[keyword]
         next unless replacement
 
-        "warning: `#{keyword}` is deprecated and will be removed in version 2; prefer `#{replacement}`"
+        "warning: `#{keyword}` is deprecated and still supported in CLI version 2. Prefer `#{replacement}`"
       end
     end
 

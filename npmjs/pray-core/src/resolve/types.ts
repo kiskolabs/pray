@@ -50,6 +50,7 @@ export interface ResolvedPackage {
   upstream?: import("../lockfile/types.js").LockedUpstream;
   gitUpstream?: import("../lockfile/types.js").LockedGitUpstream;
   specBefore?: Buffer;
+  invalidDocument?: string;
   gitForkChanges?: import("./git-fork.js").GitForkChanges;
 }
 

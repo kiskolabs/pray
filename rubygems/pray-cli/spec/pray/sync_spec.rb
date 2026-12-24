@@ -15,6 +15,15 @@ RSpec.describe Pray::Sync do
     end.to raise_error(Pray::Error, /exceeds 64 peers/)
   end
 
+  it "preserves registry links and a flat signature when reading peer metadata" do
+    data = {
+      "version" => "1.0.0", "signature" => "sha256:digest", "license" => "MIT",
+      "source_code_uri" => "https://source.5ce91e", "yanked" => false
+    }
+    version = described_class.registry_version_from_transport(data)
+    expect(Pray::Publish.version_to_hash(version)).to include(data)
+  end
+
   def build_package_fixture(root)
     FileUtils.mkdir_p(File.join(root, "packages", "base"))
     File.write(File.join(root, "Prayfile"), <<~PRAY)
@@ -28,7 +37,11 @@ RSpec.describe Pray::Sync do
         spec.name = "sample/base"
         spec.version = "1.0.0"
         spec.summary = "fixture"
-        spec.files = ["README.md"]
+        spec.homepage = "https://docs.5ce91e"
+        spec.changelog_uri = "https://docs.5ce91e/changes"
+        spec.authors = ["Fixture team"]
+        spec.license = "MIT"
+        spec.files = ["LICENSE", "README.md"]
         spec.exports = {
           "default" => {
             type: "fragment",
@@ -38,6 +51,7 @@ RSpec.describe Pray::Sync do
         }
       end
     SPEC
+    File.write(File.join(root, "packages", "base", "LICENSE"), "Fixture terms\n")
     File.write(File.join(root, "packages", "base", "README.md"), "base\n")
   end
 
@@ -84,7 +98,10 @@ RSpec.describe Pray::Sync do
     expect { Pray::CLI.run(["sync", "--root", downstream]) }.to output(/1 known peer/).to_stdout
 
     expect(File.read(File.join(downstream, "v1", "index.json"))).to include("sample/base")
-    expect(File).to exist(File.join(downstream, "v1", "packages", "sample", "base.json"))
+    path = File.join(downstream, "v1", "packages", "sample", "base.json")
+    expect(JSON.parse(File.read(path))["versions"].first).to include(
+      "license" => "MIT", "homepage" => "https://docs.5ce91e", "changelog_uri" => "https://docs.5ce91e/changes"
+    )
   ensure
     server&.close
     thread&.kill
