@@ -268,7 +268,7 @@ export function manifestToJson(manifest: Manifest): Record<string, unknown> {
             name: remote.name,
             ...(remote.path ? { path: remote.path } : {}),
             ...(remote.url ? { url: remote.url } : {}),
-            packages: remote.packages,
+            ...(remote.packages.length ? { packages: remote.packages } : {}),
           })),
         }
       : {}),

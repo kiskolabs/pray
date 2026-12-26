@@ -26,6 +26,59 @@ The lock chooses compose destinations and provisioned files. Each path counts on
 
 Use `pray verify --strict` when you need an integrity check. The report describes the environment already installed. To compare environments, install each one in a separate checkout and analyze each checkout. Passing `--env` to the analysis alone does not re-render anything.
 
+## Measure fragment boundaries and reader budgets
+
+See [the fragment marker guide](fragment-markers.md) for editing rules,
+whole-file exports and experiments with metadata inside reader copies.
+
+The Rust CLI can measure physical placement separately from lexical analysis.
+The usual `tokens` field counts words. It cannot predict a model's token budget.
+
+```sh
+pray analyze --markers
+pray analyze --layout --budget 32768b | jq '
+  .documents[] | .path as $file | .fragments[] |
+  select(.fit != "complete") | [$file, .package, .export, .fit, .reader_fit]'
+```
+
+The budget applies to each file separately. If a reader combines multiple
+files, subtract the bytes it has already consumed and allow for separators.
+A fragment fits when its complete body fits, even if its closing comment
+does not. Local text before the body counts toward the cutoff.
+
+`reader_bytes` predicts the bytes left after removing the marker lines and
+the first ignore directive in the preamble. The projection preserves local
+text, headings and blank lines. Removing comments can change Markdown
+interpretation. No files are rewritten. Keep the report private because
+it includes paths, package and export names, identifiers and checksums.
+
+### Compare token encodings locally
+
+From a checkout, use the optional research probe with Python and `tiktoken`
+(tested with 0.14.0). Cache the public `o200k_base` and `cl100k_base`
+vocabularies before working offline. The tokenizer may download missing
+vocabularies. File contents stay local.
+
+```sh
+umask 077
+pray analyze --layout > layout.json
+python3 usr/scripts/prayer-corpus/marker_study.py layout.json AGENTS.md --budget-tokens 8192
+python3 usr/scripts/prayer-corpus/marker_study.py layout.json AGENTS.md --samples 3
+```
+
+The first probe compares the installed file and the reader projection,
+using the bytes decoded from the first 8,192 tokens in each encoding.
+Match fragment IDs to the layout report. The second probe re-encodes each
+whole document and checks byte-for-byte reconstruction in memory. JSON
+lines include the parent variant, bytes, token counts, elapsed and CPU
+microseconds, and process lifetime peak RSS in bytes. No file is exported.
+
+The probe rejects a changed snapshot or drifted fragment. Only `installed`
+represents the supported on-disk contract. Decimal trials require generated
+eight-digit hexadecimal IDs. Ordinal IDs depend on position. Shortened
+comments cannot be used to verify an installed workspace. A reader copy
+needs its own provenance map for restoration.
+
 ## Compare publisher cases
 
 A standalone prayspec needs no Prayfile, lock or installation. Both modes use the ordinary workspace recovery check. If `.pray/write-state` exists, the check needs permission to acquire and release a temporary owner file. Run these examples from this checkout.

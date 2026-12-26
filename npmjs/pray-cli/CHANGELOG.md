@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Unreleased
+
+- Match Rust and Ruby manifest hashes when a `publish` destination uses the default package selection. If an older lock reports a manifest change, review `pray plan`, run `pray install` and check the lock diff before using frozen mode.
+- Create a `compose` block per target with `pray init`. For example, `--targets tool_a,tool_b` selects `INSTRUCTIONS.md` and `TOOL_B.md`. Use only ASCII letters, digits, underscores and hyphens in target names.
+- Declare `tree ".agents/skills"` explicitly if you need it. New starter files no longer include a skills folder by default.
+
 ## 2.0.0 (2026-12-26)
 
 - Send feedback to the selected package source. Choose one decision and one package or installed span. Check with the recipient before resending an unconfirmed submission.

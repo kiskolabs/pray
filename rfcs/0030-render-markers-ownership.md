@@ -142,7 +142,7 @@ render conflict: :fail
 
 Parsers MUST reject any other value.
 
-On write, with a previous lock, checksum on-disk managed marker bodies against lock `ideal_checksum`. A human edit inside markers is a render error. Unmarked text is kept by `render_patch`. Recovery is `pray verify` / `pray drift`, then `pray apply`.
+On write, with a previous lock, checksum on-disk managed marker bodies against lock `ideal_checksum`. A human edit inside markers is a render error. Unmarked text is kept by `render_patch`. In composed files, unmarked text belongs to the project. Even strict verification does not attest those bytes. Inserting text can still move a locked marker and cause position drift. Recovery is `pray verify` / `pray drift`, then `pray apply`.
 
 RFC 0121 amends the active-span check: when the on-disk body checksum differs from the previous lock `ideal_checksum` but equals the fresh render `ideal_checksum` for that span id, the conflict check MUST succeed (adopt). When the body equals neither, the check MUST still fail. Implementations MUST NOT offer a general force flag to overwrite divergent managed bodies.
 
@@ -277,7 +277,7 @@ For each `[[managed_span]]` record:
 - missing package source
 - missing local files
 - orphan pray marker pairs with no lockfile managed span record
-- manual edits outside allowed marker regions in managed root files
+- changes to wholly provisioned files (RFC 0031)
 - duplicate skill names
 - unsupported target
 - unresolved package source

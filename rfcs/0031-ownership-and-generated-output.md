@@ -70,7 +70,7 @@ Managed blocks use opaque pray markers from section 41:
 <!-- pray:p7f3k9m2 -->
 ```
 
-On render, pray replaces each managed block from locked package content and re-embeds listed `.agents` files into their spans. Anything outside allowed marker regions is a verify error.
+On render, pray replaces each managed block from locked package content and re-embeds listed `.agents` files into their spans. Project text outside the pairs is allowed in composed files. Moving a pair can still cause position drift (RFC 0030). An unrecognized pair is subject to the orphan rules.
 
 #### Target preamble
 

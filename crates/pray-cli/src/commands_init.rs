@@ -22,11 +22,14 @@ pub(crate) fn init_command(targets: Vec<String>) -> PrayResult<()> {
     } else {
         targets
     } {
-        text.push_str(&format!(
-            "target :{} do\n  output \"{}.md\"\nend\n",
-            target,
-            default_output_for_target(&target)
-        ));
+        if !target
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+        {
+            return Err(PrayError::Usage("invalid target name".into()));
+        }
+        let output = default_output_for_target(&target);
+        text.push_str(&format!("compose \"{output}.md\" do\nend\n"));
     }
     fs::write(manifest_path, text)?;
     Ok(())

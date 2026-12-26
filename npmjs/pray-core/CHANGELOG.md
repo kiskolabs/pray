@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+- Omit empty `packages` arrays from `publish_remotes` in `manifestToJson` to match Rust and Ruby manifest hashes. Treat an absent `packages` field as the default selection of path-owned packages.
+
 ## 2.0.0 (2026-12-26)
 
 - Send feedback to the selected package source. Choose one decision and one package or installed span. Check with the recipient before resending an unconfirmed submission.

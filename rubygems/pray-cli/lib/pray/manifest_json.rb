@@ -35,9 +35,10 @@ module Pray
     end
 
     def publish_remote_fields(remote)
-      fields = {"name" => remote.name, "packages" => remote.packages}
+      fields = {"name" => remote.name}
       fields["path"] = remote.path if remote.path
       fields["url"] = remote.url if remote.url
+      fields["packages"] = remote.packages unless remote.packages.empty?
       fields
     end
 
@@ -63,10 +64,11 @@ module Pray
     end
 
     def package_fields(package)
-      fields = %w[name constraint source exports targets features groups optional path git tag rev tarball oci]
+      fields = %w[name constraint source exports targets features]
         .to_h { |key| [key, package[key]] }
       fields["only"] = package.only unless package.only.empty?
       fields["except"] = package.except unless package.except.empty?
+      %w[groups optional path git tag rev tarball oci].each { |key| fields[key] = package[key] }
       fields["file"] = package.file if package.file
       fields["roles"] = package.roles unless package.roles.nil? || package.roles.empty?
       fields["bound"] = true if package.bound

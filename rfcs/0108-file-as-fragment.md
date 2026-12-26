@@ -20,7 +20,7 @@ Community-health packages export one UTF-8 document as `file` so `pray "name", f
 
 Publishers keep `type: "file"` with `default_path`. Exclusive consumers keep `file: "CONTRIBUTING.md"`. Bytes stay unmarked after `((pray:…))`.
 
-Compose consumers write `compose "CONTRIBUTING.md"` and bind the same package. Pray inlines the file body as one managed span. Local embeds stay unmarked. The same path still has one writer: `file:` or `compose`, not both.
+Compose consumers write `compose "CONTRIBUTING.md"` and bind the same package. Pray inlines the file body as one managed span. A local input listed in the compose block also receives a marker pair in the destination. Its source file stays unchanged (RFC 0031). The same path still has one writer, either `file:` or `compose`.
 
 Auto-select without `export:` uses the file when the package has no fragment and exactly one file export. Folder exports beside that file do not block auto-select. Binary file bytes fail compose. They are not copied as a span.
 

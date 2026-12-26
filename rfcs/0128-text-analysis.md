@@ -41,6 +41,16 @@ A configuration can select modules and input cases.
 
 The workspace source is the current bytes of each unique locked compose output and provisioned leaf. Include local text outside markers and edits since install. Check destination membership against the current Prayfile. Ignore unrelated files. Do not fetch, resolve or rewrite project inputs, installed files or lockfiles. The normal recovery check may acquire and release a temporary owner file. The installed environment is the one in the lock. Run install to change it. Analysis does not verify freshness.
 
+### Physical layout (experimental Rust CLI extension)
+
+`--layout` and its alias `--markers` select workspace JSON schema `pray.layout/1`. A positive decimal `--budget Nb` also selects this mode. Reject other units, configuration files, publisher inputs, frequency mode and non-JSON formats. Apply the limit independently to each file. A budget overrun is a measurement and does not change the exit status.
+
+Use the same workspace selection, input bounds and skipped paths as the summary. Limit composed inputs to 250,000 lines each. Report each path, exact SHA-256 file hash, installed bytes, marker line bytes, directive bytes, projected reader bytes and whether each view fits. Provisioned leaves have no marker overhead. Use zero-based half-open byte ranges, including original line endings. Remove only paired marker lines and the first standalone ignore directive before the first pair from the reader projection. Report the directive range or null.
+
+Return fragments in physical order with locked ID, package, export, full installed span, installed and projected body ranges, checksum change (`edited`) and line change (`moved`). Reject malformed pairs and mismatches with locked IDs before emitting JSON. Compare body ranges with the prefix ending at N. End at or before N is `complete`, start at or beyond N is `outside`, otherwise `partial`. Without a budget return null for fit fields.
+
+### Lexical analysis
+
 A project-relative `--prayspec` selects a standalone source. Scan declared files and enforce RFC 0127, including publisher folder filters, even without a manifest. Each export and relative file pair is one document. Without cases measure literal source including placeholder syntax. Each configured case instead substitutes project binds and defaults in selected exports. Apply normal type and missing-input errors. Exports default to all. Case names are unique RFC 0010 symbol keys of up to 64 bytes. A case accepts `name` and optional `binds` and `exports`. Reject duplicate exports and keys absent from a declared input contract. Project mode rejects cases. Report skipped non-UTF-8 files. Never mix cases.
 
 `--config` takes a project-relative JSON object. Reject unknown keys, invalid types, empty selections and duplicate module names. Defaults are all six modules, top 20 rows per ranking (1..100), window 100 (1..10000), long_sentence 30 (1..10000 inclusive threshold), ngram 2 (2..5), numbers false, case_sensitive false, redact false, stop_words empty. Stop words filter word and keyword rankings only. Redaction returns empty term-bearing rankings and omits the stop list from settings. Configuration never supplies executable code.

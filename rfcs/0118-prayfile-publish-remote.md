@@ -52,7 +52,7 @@ A `do ... end` block MAY list `pray "package"` names. Those names MUST already b
 
 An empty block list means the default set: every path-owned declared package. Transitive dependencies MUST NOT publish. `pray package` uses the same default set.
 
-Canonical JSON field `publish_remotes` is an array of `{name, path?, url?, packages}`. Implementations MUST omit an empty array from manifest hash input.
+Canonical JSON field `publish_remotes` is an array ordered by remote name. For the manifest hash, serialize each object in order, first `name`, then the declared `path` or `url`, then `packages` in declaration order. Implementations MUST omit both an empty `packages` field and an empty `publish_remotes` field.
 
 CLI dest selection:
 

@@ -42,7 +42,7 @@ Also useful: `remove`, `unlock`, `tree`, `list`, `outdated`, `explain`, `manifes
 
 ### 51. CLI command semantics
 
-- init: minimal Prayfile; optional `--targets tool_a,tool_b`
+- init: create a minimal Prayfile with empty `compose` blocks. Optional `--targets tool_a,tool_b` accepts ASCII letters, digits, underscores and hyphens. Default `tool_a` maps to `INSTRUCTIONS.md`. Other names map to the uppercase name followed by `.md`.
 - add / remove: edit package declaration; remove re-renders
 - install: from Prayfile and Prayfile.lock
 - update: re-resolve versions within constraints

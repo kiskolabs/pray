@@ -49,9 +49,11 @@ def input_leaves(tool)
     plan = run(tool, root, "plan")
     raise "unused default reported" if plan.include?("fallback (default)")
     run(tool, root, "install")
+    TOOLS.each_key { |reader| run(reader, root, "install", "--frozen", "--offline") }
     raise "consumer exclusion" if File.exist?(File.join(root, "out/docs/extra"))
     File.write(path, filtered.sub('only: ["used", "raw"]', 'except: ["extra"]'))
     run(tool, root, "install")
+    TOOLS.each_key { |reader| run(reader, root, "install", "--frozen", "--offline") }
     File.write(path, filtered.sub('only: ["used", "raw"]', 'only: [1]'))
     run(tool, root, "manifest", success: false, exit_code: 2)
     File.write(path, filtered.sub("user@", ""))

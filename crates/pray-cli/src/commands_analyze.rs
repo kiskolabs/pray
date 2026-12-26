@@ -6,15 +6,33 @@ use pray_core::{PrayError, PrayResult};
 
 pub(crate) fn analyze(args: Vec<String>) -> PrayResult<()> {
     let (mut format, mut spec, mut config) = (None, None, None);
+    let mut layout = false;
+    let mut budget = None;
     let mut frequency = false;
     let mut args = args.into_iter();
     let usage = || {
         PrayError::Usage(
-            "pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv]".into(),
+            "pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv] or pray analyze [--layout | --markers] [--budget Nb]".into(),
         )
     };
     while let Some(flag) = args.next() {
         let target = match flag.as_str() {
+            "--layout" | "--markers" if !layout => {
+                layout = true;
+                continue;
+            }
+            "--budget" if budget.is_none() => {
+                let value = args.next().ok_or_else(usage)?;
+                budget = Some(
+                    value
+                        .strip_suffix('b')
+                        .filter(|s| s.bytes().all(|c| c.is_ascii_digit()))
+                        .and_then(|s| s.parse::<usize>().ok())
+                        .filter(|n| *n > 0)
+                        .ok_or_else(usage)?,
+                );
+                continue;
+            }
             "--frequency" if !frequency => {
                 frequency = true;
                 continue;
@@ -36,6 +54,18 @@ pub(crate) fn analyze(args: Vec<String>) -> PrayResult<()> {
         });
     }
     let format = format.as_deref().unwrap_or("json");
+    if layout || budget.is_some() {
+        if spec.is_some() || config.is_some() || frequency || format != "json" {
+            return Err(usage());
+        }
+        let report = pray_core::analysis::layout(
+            &workspace_root(),
+            &manifest_path(),
+            &lockfile_path(),
+            budget,
+        )?;
+        return Ok(data_line(&report.to_string())?);
+    }
     if !matches!(format, "json" | "text" | "counts" | "csv" | "jsonl") {
         return Err(usage());
     }

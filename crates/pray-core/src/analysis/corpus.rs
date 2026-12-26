@@ -1,6 +1,6 @@
 use super::{limit, metrics, Budget, Document, Settings, MAX_BYTES};
 use crate::{
-    lockfile::parse_lockfile,
+    lockfile::{parse_lockfile, Lockfile},
     manifest::parse_manifest,
     paths::validate_destination_path,
     render_file::{destination_kind, read_regular_bytes, DestinationKind},
@@ -37,6 +37,30 @@ pub(super) fn workspace(
     budget: &mut Budget,
     result: &mut Value,
 ) -> PrayResult<()> {
+    let data = load(root, manifest, lock, budget)?;
+    result["environment"] = json!(data.lock.environment);
+    result["reports"] = json!([metrics::report(
+        "applied",
+        data.docs,
+        data.skipped,
+        s,
+        budget
+    )?]);
+    Ok(())
+}
+
+pub(super) struct Workspace {
+    pub lock: Lockfile,
+    pub docs: Vec<Document>,
+    pub skipped: Vec<String>,
+}
+
+pub(super) fn load(
+    root: &Path,
+    manifest: &Path,
+    lock: &Path,
+    budget: &mut Budget,
+) -> PrayResult<Workspace> {
     if !lock.exists() {
         return Err(PrayError::Verify(
             "run pray install before analyzing a workspace".into(),
@@ -77,7 +101,7 @@ pub(super) fn workspace(
         }
         paths.insert(path, true);
     }
-    for file in lock.provisioned {
+    for file in &lock.provisioned {
         let path = normalize(&file.path)?;
         let declared = manifest
             .packages
@@ -112,7 +136,9 @@ pub(super) fn workspace(
             Err(_) => skipped.push(path),
         }
     }
-    result["environment"] = json!(lock.environment);
-    result["reports"] = json!([metrics::report("applied", docs, skipped, s, budget)?]);
-    Ok(())
+    Ok(Workspace {
+        lock,
+        docs,
+        skipped,
+    })
 }

@@ -305,6 +305,8 @@ Normalization process:
 5. serialize canonical model
 6. hash serialized bytes
 
+In canonical package objects serialize nonempty `only` and `except` arrays in that order between `features` and `groups`. Omit empty filters. RFC 0118 defines the field order and omission rules for publish remotes.
+
 Whitespace-only changes should not change `manifest_hash`.
 
 Comment-only changes should not change `manifest_hash`.

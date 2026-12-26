@@ -12,22 +12,19 @@ export function runInit(argumentsList: string[]): void {
   const targetIndex = argumentsList.indexOf("--targets");
   const targetsArgument =
     targetIndex >= 0 ? argumentsList[targetIndex + 1] : undefined;
-  const targets = targetsArgument ?? "tool_a";
-  const targetNames = targets.split(",").map((name) => name.trim());
-  const targetBlocks = targetNames
-    .map(
-      (name) => `target :${name} do
-  output "INSTRUCTIONS.md"
-  folder ".agents/skills"
-end`,
-    )
-    .join("\n");
-  const content = `prayfile "1"
-${targetBlocks}
-render mode: :managed,
-  conflict: :fail,
-  churn: :minimal
-`;
+  const names = (targetsArgument ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  if (!names.length) names.push("tool_a");
+  const blocks = names.map((name) => {
+    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+      throw PrayError.usage("invalid target name");
+    }
+    const output = name === "tool_a" ? "INSTRUCTIONS" : name.toUpperCase();
+    return `compose "${output}.md" do\nend\n`;
+  });
+  const content = `prayfile "1"\n${blocks.join("")}`;
   writeFileSync(manifestPath, content, "utf8");
   process.stdout.write(`created ${manifestPath}\n`);
 }

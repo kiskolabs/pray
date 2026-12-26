@@ -17,9 +17,9 @@ module Pray
       targets = ["tool_a"] if targets.empty?
       lines = ['prayfile "1"']
       targets.each do |target|
-        output = default_output_for_target(target)
-        lines << "target :#{target} do"
-        lines << "  output \"#{output}.md\""
+        raise Error.usage("invalid target name") unless target.match?(/\A[a-zA-Z0-9_-]+\z/)
+
+        lines << %(compose "#{default_output_for_target(target)}.md" do)
         lines << "end"
       end
       File.write(path, "#{lines.join("\n")}\n")

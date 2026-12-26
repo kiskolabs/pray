@@ -17,6 +17,7 @@ require_relative "owner-check"
 require_relative "recovery-check"
 require_relative "render-transitions"
 require_relative "registry-check"
+require_relative "starter-matrix"
 require_relative "span-model"
 require_relative "update-scope"
 
@@ -243,6 +244,10 @@ def redirected_target(tool)
   end
 end
 
+if ARGV == ["fragment-recovery"]
+  TOOLS.each_key { |tool| fragment_recovery(tool) }
+  exit
+end
 if ARGV == ["pressure"]
   require_relative "registry-pressure"
   registry_pressure
@@ -255,8 +260,11 @@ if ARGV.empty? || ARGV == ["inspect"]
 end
 failures = []
 TOOLS.each_key do |tool|
-  (ARGV.empty? ? FIXTURES + %w[analysis analysis-edge frequency input-contract input-leaves input-selection input-fork input-removal registry parents search branches local selected cross compatible missing replaced all file tree prune compose adopt downloads withdrawal package-base offline spans owner recovery reconcile adoption invalid preview unchanged markers damaged redirected provision-link nested] : ARGV).each do |name|
+  (ARGV.empty? ? FIXTURES + %w[starter publisher mixed analysis analysis-edge frequency input-contract input-leaves input-selection input-fork input-removal registry parents search branches local selected cross compatible missing replaced all file tree prune compose adopt downloads withdrawal package-base offline spans owner recovery reconcile adoption invalid preview unchanged markers damaged redirected provision-link nested] : ARGV).each do |name|
     case name
+    when "starter" then starter_matrix(tool)
+    when "publisher" then publisher_matrix(tool)
+    when "mixed" then mixed_ownership(tool)
     when "analysis" then analysis_matrix(tool)
     when "analysis-edge" then analysis_edge(tool)
     when "frequency" then frequency_matrix(tool)

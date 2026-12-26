@@ -52,6 +52,8 @@ Keep `prayfile "1"` and the existing lock format. The removal announced in earli
 
 Node now omits empty package roles and false binding flags when computing the manifest hash. If a lock written by an older Node CLI reports a changed manifest, review `pray plan` and run `pray install` before using frozen mode. Check the lock diff before sharing it.
 
+When switching to a build with canonical publish remotes, review `pray plan` and refresh the lock with `pray install` if an older Ruby or Node client serialized the remote differently. Older Ruby locks with `only` or `except` filters can also require a refresh. Review the diff before using frozen mode. Keep all clients on compatible builds.
+
 Use a two-part name such as `sample/base` for publication. A bare name can still identify a local path dependency. All three CLIs validate the selected names before writing a catalog.
 
 Before publishing with the Rust, Ruby or TypeScript CLI, [check the license and attribution for each package](docs/package-licenses.md). Include the license text in the package and declare its path. Run `pray publish --strict --dry-run` with the intended destination to find omissions. Consumers can inspect installed notices with `pray license`.
@@ -500,6 +502,10 @@ Prayfile should make the following recoverable:
 
 ## Render markers
 
+Use [the fragment marker guide](docs/fragment-markers.md) to choose between
+a composed document and a whole-file export, trace a passage to its source
+and check what fits in a reader's budget.
+
 Rendered target files should not duplicate the dependency graph, package list, source URLs, source hashes, or provenance records already stored in `Prayfile.lock`.
 
 Rendered files use compact citation markers to identify managed spans and look up their provenance records in `Prayfile.lock`.
@@ -549,21 +555,12 @@ file hash      = exact target file bytes including pray markers
 
 ## Formatting rendered files
 
-`pray format` normalizes render markers in target files.
+`pray format` in the Rust CLI normalizes spacing on recognized marker lines
+in locked targets. Use `pray verify --strict` to check managed spans.
 
-It should:
-
-* place every pray marker on its own line
-* normalize marker spacing to the canonical form
-* ensure a blank line after an opening marker when the target format allows it
-* ensure a blank line before a closing marker when the target format allows it
-* reject nested managed blocks
-* reject unmatched markers
-* reject malformed marker IDs
-* reject duplicate marker IDs in the same target unless explicitly allowed by the lockfile
-* preserve non-managed content outside pray blocks
-
-The [render markers](#render-markers) section shows the canonical Markdown form and ID restrictions.
+Keep each marker on its own line. Leave blank lines where the document
+needs a paragraph break. The formatter cannot recover missing boundaries
+or determine who owns an unmarked paragraph.
 
 ## Planning, verifying, applying, and drift
 
@@ -671,6 +668,8 @@ git diff
 ### `pray analyze`
 
 Measure installed context with `pray analyze --format text`. Use `pray analyze --json` for per-file and combined word counts, sentence lengths, repeated phrases, duplicate locations, lexical diversity and distinctive terms. JSON includes text by default. Set `"redact": true` in the analysis configuration to hide term lists.
+
+Use `pray analyze --budget 32768b` in the Rust CLI to [locate partially read and omitted fragments](docs/text-analysis.md#measure-fragment-boundaries-and-reader-budgets) under a per-file byte limit.
 
 Use `pray analyze --frequency` for complete word, sentence and phrase rankings. Export directly with `pray analyze --format csv` or `pray analyze --format jsonl`. [Frequency settings](docs/text-analysis.md#export-frequency-tables) select multiple phrase lengths, occurrence bounds, original spellings and source locations. Keep these files private.
 
