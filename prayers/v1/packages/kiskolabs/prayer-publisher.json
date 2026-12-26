@@ -1,0 +1,68 @@
+{
+  "name": "kiskolabs/prayer-publisher",
+  "versions": [
+    {
+      "license": "MIT",
+      "source_code_uri": "https://github.com/kiskolabs/pray/tree/main/prayers/prayer-publisher",
+      "version": "0.1.1",
+      "artifact": "v1/artifacts/kiskolabs/prayer-publisher/0.1.1/kiskolabs-prayer-publisher-0.1.1.praypkg",
+      "artifact_hash": "sha256:b00a33261965de604b02363718293a741e035b321bb3facae3a000e5d915f46f",
+      "tree_hash": "sha256:b3b3e753565adf9882cc0b9a4ecd807815841325b8b5a9dc39ebfe0e88a6b973",
+      "yanked": false,
+      "targets": [],
+      "exports": [
+        "skill"
+      ],
+      "signer": "amkisko",
+      "published_at": 1798287779,
+      "signature": "sha256:48cb6c784af6976e5028684c51193b2c630487373328762d64bd00c046351861",
+      "derived_metadata": {
+        "summary": "Language-first packaging guidance for prayer-managed content — Prayer publisher guidance",
+        "topics": [
+          "license",
+          "spec",
+          "pray",
+          "software",
+          "files"
+        ],
+        "categories": [
+          "documentation",
+          "testing"
+        ],
+        "possible_effects": [
+          "clarifies usage",
+          "improves validation"
+        ],
+        "possible_side_effects": [
+          "may change generated output or managed files"
+        ],
+        "embeddings": [
+          {
+            "model": "pray-hash-bucket-v1",
+            "vector": [
+              18,
+              24,
+              27,
+              25,
+              32,
+              43,
+              24,
+              13,
+              12,
+              15,
+              16,
+              11,
+              44,
+              22,
+              21,
+              15
+            ]
+          }
+        ],
+        "file_count": 2,
+        "character_count": 3909,
+        "token_count": 362
+      }
+    }
+  ]
+}

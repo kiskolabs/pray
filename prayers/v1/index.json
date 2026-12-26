@@ -1,4 +1,6 @@
 {
   "spec": "prayfile-distribution-1",
-  "packages": []
+  "packages": [
+    "kiskolabs/prayer-publisher"
+  ]
 }
