@@ -27,6 +27,13 @@ RSpec.describe Pray::CLI do
       )
     end
 
+    it "preserves explicit signing options and refuses a missing path" do
+      command = described_class.parse_command(%w[publish --signing-key seed --resign])
+      expect(command.last).to include(signing_key: "seed", resign: true)
+      expect { described_class.parse_command(%w[publish --signing-key --dry-run]) }
+        .to raise_error(Pray::Error, /path after --signing-key/)
+    end
+
     it "parses distribution search selectors" do
       expect(described_class.parse_command(["search", "base", "--source", "default"])).to eq(
         [:search, {query: "base", source: "default", root: nil, url: nil}]

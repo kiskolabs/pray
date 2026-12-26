@@ -30,9 +30,11 @@ cargo +1.99.1 package --workspace --locked --allow-dirty --offline
 
 The registry publish dry-run has a separate, expected dependency-order constraint until the new core version exists on crates.io.
 
+The [2.0.0 candidate](../reviews/20261225114533_pray-2-local-release-candidate.md#rust-package-verification) reproduced the internal error with `cargo package --locked --offline --allow-dirty -p pray-core -p pray-transport -p pray-cli`. The affected version was now `pray-core v2.0.0`.
+
 ## Suggested fix
 
-Use the repository release dry-run and additionally check extracted archives together in an isolated workspace with local dependency paths. Preserve the real release dependency order and registry verification. The local check cannot certify the eventual registry packages.
+Use the repository release dry-run and the [staged registry verification](../../usr/scripts/verification/crates.rb). It uses the archives and temporary index Cargo produces during packaging, then independently builds against an isolated local registry in release order using the packaged locks. The [December 26 check](../issues/20261226064441_release-timing-and-staged-crates.md#rust-registry) supersedes the earlier local path workaround. Preserve live registry verification during an authorized release.
 
 ## Next
 

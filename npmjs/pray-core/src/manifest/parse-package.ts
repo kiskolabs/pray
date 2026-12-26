@@ -3,6 +3,7 @@ import { PrayError } from "../errors.js";
 import {
   keywordArray,
   keywordValue,
+  type ParsedCall,
   parseCall,
   requirePositionalString,
   stringFromValue,
@@ -31,8 +32,9 @@ function filterPaths(keywords: Map<string, LiteralValue>, key: string) {
     );
   return paths;
 }
-export function parsePackageDecl(rest: string): ManifestPackage {
-  const { values, keywords } = parseCall(rest);
+export function parsePackageDecl(rest: string | ParsedCall): ManifestPackage {
+  const { values, keywords } =
+    typeof rest === "string" ? parseCall(rest) : rest;
   if (values.length === 0) {
     throw PrayError.parse(PARSE_CONTEXT, "agent missing name");
   }

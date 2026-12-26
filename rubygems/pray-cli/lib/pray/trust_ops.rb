@@ -52,6 +52,12 @@ module Pray
       save_policy(policy, home)
     end
 
+    def set_require_signed_packages(match_prefix, enabled, home: trust_home)
+      policy = load_policy_or_default(home)
+      mutable_rule_for_match_prefix!(policy, match_prefix).require_signed_packages = enabled
+      save_policy(policy, home)
+    end
+
     def set_allow(match_prefix, allow, home: trust_home)
       raise Error.unsupported("match-prefix is empty") if match_prefix.to_s.strip.empty?
 

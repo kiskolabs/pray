@@ -41,6 +41,7 @@ spec/pray/lockfile_spec.rb
 spec/pray/login_spec.rb
 spec/pray/manifest_json_spec.rb
 spec/pray/optional_dependencies_spec.rb
+spec/pray/package_license_spec.rb
 spec/pray/package_spec_render_spec.rb
 spec/pray/package_tree_hash_spec.rb
 spec/pray/parser_spec.rb

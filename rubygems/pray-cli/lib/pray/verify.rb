@@ -24,7 +24,19 @@ module Pray
     end
 
     def verify_project(project, lockfile, strict: false)
-      report = inspect_project(project, lockfile)
+      report, _, fresh = collect_verification_report(project, lockfile)
+      if strict && report.clean?
+        expected = fresh.values.flat_map(&:managed_spans)
+        keys = ->(spans) { spans.map { |s| [s.target, s.id] } }
+        shared = (keys.call(expected) & keys.call(lockfile.managed_span)).to_set
+        evidence = lambda do |s|
+          id = s.id if shared.include?([s.target, s.id])
+          [s.target, id, s.package, s.export, s.source_checksum, s.ideal_checksum]
+        end
+        unless expected.map(&evidence).tally == lockfile.managed_span.map(&evidence).tally
+          raise Error.verify("managed span evidence differs from render")
+        end
+      end
       return report if report.clean?
 
       if strict || report.errors?
@@ -74,11 +86,14 @@ module Pray
       if project.manifest_hash != lockfile.manifest_hash
         report.findings << VerificationFinding.new(
           kind: "verify_error",
-          message: "Prayfile changed since `Prayfile.lock` was generated. Run `pray install` to refresh the lockfile."
+          message: "The manifest hash differs from `Prayfile.lock`. Check whether Prayfile changed or another CLI computed the hash. Run `pray plan` before `pray install`."
         )
       end
 
       locked_packages = lockfile.package.to_h { |entry| [entry.name, entry] }
+      if locked_packages.size != lockfile.package.size
+        report.findings << VerificationFinding.new("package_integrity", "duplicate package name in lockfile")
+      end
       project.packages.each do |package|
         locked = locked_packages.delete(package.declaration.name)
         if locked

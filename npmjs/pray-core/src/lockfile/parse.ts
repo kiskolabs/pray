@@ -20,8 +20,31 @@ import type {
 
 const CONTEXT = "lockfile";
 
+function checkEvidence(record: Record<string, unknown>): void {
+  for (const key of [
+    "verification_record",
+    "render_digest",
+    "annotation_provenance",
+  ]) {
+    if (Object.hasOwn(record, key))
+      throw PrayError.unsupported(`lockfile ${key}`);
+  }
+}
+
 export function parseLockfileValue(value: unknown): Lockfile {
   const record = requireRecord(value, CONTEXT);
+  checkEvidence(record);
+  for (const key of [
+    "source",
+    "package",
+    "target",
+    "managed_span",
+    "provisioned",
+  ]) {
+    const rows = record[key];
+    if (Array.isArray(rows))
+      for (const row of rows) checkEvidence(requireRecord(row, CONTEXT));
+  }
   if (record.generated_by === "")
     throw PrayError.parse(CONTEXT, "generated_by must be nonempty");
   return {
@@ -76,7 +99,10 @@ function parseLockedPackages(value: unknown): LockedPackage[] {
   if (!Array.isArray(value)) {
     throwFieldTypeError("package", "array");
   }
-  return value.map((entry, index) => parseLockedPackage(entry, index));
+  const rows = value.map((entry, index) => parseLockedPackage(entry, index));
+  if (new Set(rows.map((entry) => entry.name)).size !== rows.length)
+    throw PrayError.parse(CONTEXT, "duplicate package name");
+  return rows;
 }
 
 function parseLockedPackage(value: unknown, index: number): LockedPackage {

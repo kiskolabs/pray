@@ -2,6 +2,7 @@
 
 require "perfect_toml"
 require "fileutils"
+require_relative "ed25519"
 require_relative "trust_home"
 
 module Pray
@@ -39,11 +40,11 @@ module Pray
 
     def load_policy(home = trust_home)
       path = trust_policy_path(home)
-      return nil unless File.file?(path)
+      return nil unless TrustHome.policy_file?(path)
 
       parse_policy(PerfectTOML.parse(File.read(path, encoding: "UTF-8")))
-    rescue PerfectTOML::ParseError => error
-      raise Error.parse("trust policy", "#{path}: #{error.message}")
+    rescue PerfectTOML::ParseError
+      raise Error.parse("trust policy", "invalid TOML in trust.toml")
     end
 
     def load_policy_or_default(home = trust_home)
@@ -51,28 +52,53 @@ module Pray
     end
 
     def save_policy(policy, home = trust_home)
+      validate_policy!(policy)
       path = trust_policy_path(home)
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, "#{format_policy(policy)}\n")
     end
 
     def parse_policy(data)
-      TrustPolicy.new(
-        default_rule: parse_rule(data["default"] || {}),
-        rules: Array(data["rules"]).map { |entry| parse_rule(entry) }
+      unless (data.keys - %w[default rules]).empty? && data.fetch("rules", []).is_a?(Array)
+        raise Error.parse("trust policy", "expected [default] and [[rules]]")
+      end
+
+      policy = TrustPolicy.new(
+        default_rule: parse_rule(data.fetch("default", {})),
+        rules: data.fetch("rules", []).map { |entry| parse_rule(entry) }
       )
+      validate_policy!(policy)
+      policy
     end
 
     def parse_rule(data)
-      TrustRule.new(
-        match_prefix: data["match_prefix"],
-        allow: data.fetch("allow", true),
-        require_signed_commit: data.fetch("require_signed_commit", false),
-        require_signed_packages: data.fetch("require_signed_packages", false),
-        allowed_signing_keys: Array(data["allowed_signing_keys"]),
-        allowed_host_keys: Array(data["allowed_host_keys"]),
-        allowed_publishers: Array(data["allowed_publishers"])
-      )
+      unless data.is_a?(Hash) && (data.keys - TrustRule.members.map(&:to_s)).empty?
+        raise Error.parse("trust policy", "unknown field or invalid rule")
+      end
+
+      TrustRule.new(**data.transform_keys(&:to_sym))
+    end
+
+    def validate_policy!(policy)
+      raise Error.parse("trust policy", "match_prefix belongs in [[rules]]") unless policy.default_rule.match_prefix.nil?
+
+      prefixes = policy.rules.map(&:match_prefix)
+      unless prefixes.all? { |s| s.is_a?(String) && !s.strip.empty? } && prefixes.uniq.size == prefixes.size
+        raise Error.parse("trust policy", "each rule needs a unique nonempty match_prefix")
+      end
+
+      [policy.default_rule, *policy.rules].each { |rule| validate_rule!(rule) }
+    end
+
+    def validate_rule!(rule)
+      [rule.allow, rule.require_signed_packages, rule.require_signed_commit].each do |flag|
+        raise Error.parse("trust policy", "expected boolean") unless [true, false].include?(flag)
+      end
+      [rule.allowed_signing_keys, rule.allowed_host_keys, rule.allowed_publishers].each do |keys|
+        next if keys.is_a?(Array) && keys.all? { |key| key.is_a?(String) && !key.strip.empty? }
+
+        raise Error.parse("trust policy", "expected an array of nonempty keys")
+      end
     end
 
     def best_rule(policy, source_url)
@@ -94,7 +120,11 @@ module Pray
       existing = policy.rules.find { |rule| rule.match_prefix == match_prefix }
       return existing if existing
 
-      rule = TrustRule.new(match_prefix: match_prefix)
+      rule = best_rule(policy, match_prefix).dup
+      rule.match_prefix = match_prefix
+      rule.allowed_signing_keys = rule.allowed_signing_keys.dup
+      rule.allowed_host_keys = rule.allowed_host_keys.dup
+      rule.allowed_publishers = rule.allowed_publishers.dup
       policy.rules << rule
       rule
     end
@@ -117,6 +147,24 @@ module Pray
         fingerprint = rule.allowed_host_keys.first
         host_keys[source.name] = fingerprint if fingerprint
       end
+    end
+
+    def verified_publisher(selected)
+      Ed25519.verified_publisher(selected)
+    end
+
+    def enforce_registry_rule!(source_url, selected)
+      rule = best_rule(load_policy_or_default, source_url)
+      raise Error.integrity("registry source is blocked by trust policy") unless rule.allow == true
+
+      verified = verified_publisher(selected)
+      if rule.require_signed_packages && !verified
+        raise Error.integrity("trust policy requires an Ed25519 signature")
+      end
+      return if rule.allowed_publishers.empty?
+      return if verified && rule.allowed_publishers.any? { |key| normalize_key(key) == verified }
+
+      raise Error.integrity("publisher is not trusted by registry policy")
     end
 
     def verify_publisher_fingerprint!(source_url, selected)
@@ -170,6 +218,7 @@ module Pray
         scope,
         "  allow: #{rule.allow}",
         "  require_signed_commit: #{rule.require_signed_commit}",
+        "  require_signed_packages: #{rule.require_signed_packages}",
         format_keyed_list("allowed_signing_keys", rule.allowed_signing_keys),
         format_keyed_list("allowed_host_keys", rule.allowed_host_keys),
         format_keyed_list("allowed_publishers", rule.allowed_publishers)

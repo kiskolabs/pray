@@ -175,7 +175,7 @@ module Pray
             declaration,
             **selection
           )
-          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash]
+          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash, resolved.signer_fingerprint]
         end
 
         case source.kind
@@ -192,7 +192,7 @@ module Pray
             declaration,
             **selection
           )
-          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash]
+          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash, resolved.signer_fingerprint]
         when "pray_ssh"
           raise Error.unsupported("pray_ssh sources are not implemented yet in pray-cli Ruby")
         when "git"
@@ -218,7 +218,7 @@ module Pray
               revision: checkout.revision
             )
           end
-          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash]
+          return [resolved.root, resolved.registry_latest_version, nil, resolved.artifact_hash, resolved.signer_fingerprint]
         else
           raise Error.unsupported("source kind #{source.kind} not implemented yet")
         end

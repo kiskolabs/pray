@@ -151,53 +151,9 @@ pub fn write_lockfile(path: &Path, lockfile: &Lockfile) -> PrayResult<()> {
     Ok(())
 }
 
-pub fn parse_lockfile(text: &str) -> PrayResult<Lockfile> {
-    let lockfile: Lockfile = toml::from_str(text).map_err(|error| PrayError::Parse {
-        kind: "lockfile",
-        message: error.to_string(),
-    })?;
-    if lockfile.generated_by.is_empty() {
-        return Err(PrayError::Parse {
-            kind: "lockfile",
-            message: "generated_by must be nonempty".into(),
-        });
-    }
-    let mut ids = std::collections::BTreeSet::new();
-    for span in &lockfile.managed_span {
-        if !(8..=16).contains(&span.id.len())
-            || !span
-                .id
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
-            || !ids.insert((&span.target, &span.id))
-        {
-            return Err(PrayError::Parse {
-                kind: "lockfile",
-                message: "invalid or duplicate managed marker ID in target".into(),
-            });
-        }
-    }
-    if lockfile
-        .managed_span
-        .iter()
-        .any(|span| span.open_line == 0 || span.close_line <= span.open_line)
-    {
-        return Err(PrayError::Parse {
-            kind: "lockfile",
-            message: "marker lines must start at 1 or later and close after opening".into(),
-        });
-    }
-    if lockfile
-        .package
-        .iter()
-        .any(|entry| entry.upstream.is_some() && entry.git_upstream.is_some())
-    {
-        return Err(PrayError::Integrity(
-            "package upstream and Git upstream lock records are mutually exclusive".into(),
-        ));
-    }
-    Ok(lockfile)
-}
+#[path = "lockfile_parse.rs"]
+mod parse;
+pub use parse::parse_lockfile;
 
 pub fn serialize_lockfile(lockfile: &Lockfile) -> PrayResult<String> {
     lockfile.serialized()
@@ -257,18 +213,20 @@ fn lexical_normalize_path(path: &Path) -> PathBuf {
     normalized
 }
 
-fn normalize_lockfile_artifact(project_root: &Path, artifact: &str, package_root: &Path) -> String {
-    if let Some(path_text) = artifact.strip_prefix("path:") {
-        let path = Path::new(path_text);
-        let relative = if path.is_absolute() {
-            relative_lockfile_path(project_root, path)
-        } else {
-            relative_lockfile_path(project_root, package_root)
-        };
-        format!("path:{relative}")
-    } else {
-        artifact.to_string()
+fn normalize_lockfile_artifact(
+    project_root: &Path,
+    artifact: &str,
+    package_root: &Path,
+    relative: &str,
+) -> String {
+    let Some(path_text) = artifact.strip_prefix("path:") else {
+        return artifact.to_owned();
+    };
+    let path = Path::new(path_text);
+    if path.is_absolute() && path.as_os_str() != package_root.as_os_str() {
+        return format!("path:{}", relative_lockfile_path(project_root, path));
     }
+    format!("path:{relative}")
 }
 
 #[path = "lockfile_package.rs"]

@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, stringify } from "smol-toml";
 import { PrayError } from "../errors.js";
-import { persistentPrayHome } from "./home.js";
+import { persistentPrayHome, policyFilePresent } from "./home.js";
 import { parseTrustPolicyValue } from "./parse.js";
 import type { TrustPolicy } from "./types.js";
 
@@ -24,7 +24,7 @@ export function defaultTrustPolicy(): TrustPolicy {
 
 export function loadTrustPolicy(): TrustPolicy {
   const path = trustPolicyPath();
-  if (!existsSync(path)) {
+  if (!policyFilePresent(path)) {
     return defaultTrustPolicy();
   }
   try {
@@ -33,13 +33,13 @@ export function loadTrustPolicy(): TrustPolicy {
     if (error instanceof PrayError) {
       throw error;
     }
-    const message = error instanceof Error ? error.message : String(error);
-    throw PrayError.parse("trust policy", message);
+    throw PrayError.parse("trust policy", "cannot read or parse trust.toml");
   }
 }
 
 export function saveTrustPolicy(policy: TrustPolicy): void {
   const path = trustPolicyPath();
+  parseTrustPolicyValue(policy);
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, `${stringify(policy)}\n`, "utf8");
 }

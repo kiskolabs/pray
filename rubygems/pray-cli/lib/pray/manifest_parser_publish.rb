@@ -39,7 +39,7 @@ module Pray
             raise Error.parse("manifest", "publish blocks only support pray package names: #{statement}")
           end
 
-          package = parse_package_decl(pray_rest)
+          package = package_from_call(*parse_call(pray_rest))
           if remote.packages.include?(package.name)
             raise Error.parse("manifest", "duplicate package #{package.name} in publish \"#{remote.name}\"")
           end

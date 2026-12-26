@@ -3,6 +3,7 @@
 require "spec_helper"
 require "fileutils"
 require "json"
+require "openssl"
 
 RSpec.describe Pray::Publish do
   let(:workspace) { Dir.mktmpdir("pray-publish-") }
@@ -22,6 +23,32 @@ RSpec.describe Pray::Publish do
     expect { described_class.publish_to_root(project, destination) }.to raise_error(Pray::Error, /spec.authors/)
     expect(File).not_to exist(destination)
     expect { described_class.publish_to_server(project, "invalid:") }.to raise_error(Pray::Error, /spec.authors/)
+  end
+
+  it "uses the normalized fingerprint for legacy metadata and verifies it on reuse" do
+    project = Pray::Resolve.resolve_project(File.join(simple_project, "Prayfile"))
+    package = project.packages.first
+    row = described_class.published_registry_package_version(package, "local", " sha256:publisher ", "archive", "path")
+    expected = Digest::SHA256.hexdigest(["archive", package.tree_hash, "SHA256:PUBLISHER"].join("\0"))
+    expect(row.signature).to eq("sha256:#{expected}")
+    expect(described_class.stored_publish_matches?("archive", package, row)).to be(true)
+    row.signer_fingerprint = "SHA256:OTHER"
+    expect(described_class.stored_publish_matches?("archive", package, row)).to be(false)
+  end
+
+  it "signs the archive sent to a server with the selected key" do
+    project = Pray::Resolve.resolve_project(File.join(simple_project, "Prayfile"))
+    key = OpenSSL::PKey.generate_key("ED25519")
+    uploads = {}
+    allow(Pray::Distribution).to receive(:fetch_settings).and_return(Pray::Distribution.default_settings)
+    allow(Pray::Registry).to receive(:http_put) { |_url, type, body| uploads[type] = body }
+
+    described_class.publish_to_server(project, "https://fixture.7c3e9a1b", signing_key: key)
+    row = Pray::Registry.parse_metadata(uploads.fetch("application/json")).versions.first
+    expect(row.artifact_hash).to eq(Pray::Hashing.sha256_prefixed(uploads.fetch("application/octet-stream")))
+    signature = Base64.strict_decode64(row.signature.delete_prefix("ed25519:"))
+    expect(key.verify(nil, signature, [row.artifact_hash, row.tree_hash].join("\0"))).to be(true)
+    expect(Pray::Trust.verified_publisher(row)).to eq(row.signer_fingerprint)
   end
 
   it "publishes resolved packages to a local distribution root" do
@@ -213,6 +240,16 @@ RSpec.describe Pray::Publish do
       "v1", "artifacts", "sample", "base", "1.4.3", "sample-base-1.4.3.praypkg"
     )
     expect(File).to exist("#{artifact}.praytorrent.json")
+  end
+
+  it "keeps a relative CLI destination relative in the publication report" do
+    root = File.join(workspace, "project")
+    FileUtils.cp_r(simple_project, root)
+    Dir.chdir(root) do
+      report = capture_stdout { Pray::CLI.run(%w[publish --root dist]) }
+      expect(report.include?(root)).to be(false)
+      expect(report).to include("dist (dist)")
+    end
   end
 
   it "prints published and unchanged lines" do

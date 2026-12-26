@@ -45,6 +45,10 @@ Key words follow RFC 2119.
 
 `.pray/vendor/` holds copies written by `pray vendor`. Implementations MUST preserve package tree hashes in that tree. The person MAY commit it for offline or archival work.
 
+For a locked filesystem registry, the 2.0 clients retain the selected metadata and original archive in the package's vendor directory as `.pray-<hash>.json` and `.pray-<hash>.praypkg`. The hash is lowercase SHA-256 hex of the declared registry URL. It separates sources and confers no trust. Preserve both files. The archive is authoritative for reconstruction. The extracted files are a readable copy.
+
+When the original local directory is absent, clients use the locked selection, compare the snapshot with the lock, apply current local policy and validate the archive on cache reconstruction. The cache keeps its original source-specific location so restoring a copy leaves the approved lock unchanged. An offline snapshot cannot prove current withdrawal status. Retain the source separately for remote registries, Git and older vendor copies.
+
 `.pray/state.json` MAY hold last render hashes, manual-edit detection data, cache hints, local file hashes, and tool discovery. Implementations MUST NOT require it for reproducible install. Deleting it MUST be safe.
 
 `.pray/write-state/` holds interrupted-write recovery. On Unix, commands that open the project write lock MUST create this directory with owner-only mode `0o700`. Files in it MAY include `journal` and `owner`. The journal MAY store original destination bytes. Implementations MUST recover an interrupted journal on the next command that opens that project's write lock. A successful command MUST remove the journal. The empty directory MAY remain. Deleting write-state after a successful command MUST be safe.

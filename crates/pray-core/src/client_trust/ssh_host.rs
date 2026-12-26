@@ -48,17 +48,7 @@ pub fn gate_pray_ssh_publisher(
     let Some(policy) = load_policy(home)? else {
         return Ok(());
     };
-    let rule = best_rule(&policy, source_url);
-    if rule.allowed_publishers.is_empty() {
-        return Ok(());
-    }
-    if fingerprint_matches_allowed(publisher_fingerprint, &rule.allowed_publishers) {
-        Ok(())
-    } else {
-        Err(PrayError::Integrity(format!(
-            "publisher fingerprint {publisher_fingerprint} is not allowed for {source_url}"
-        )))
-    }
+    check_publisher(best_rule(&policy, source_url), Some(publisher_fingerprint))
 }
 
 pub fn gate_pray_ssh_publisher_optional(
@@ -69,16 +59,27 @@ pub fn gate_pray_ssh_publisher_optional(
     let Some(policy) = load_policy(&home)? else {
         return Ok(());
     };
-    let rule = best_rule(&policy, source_url);
+    check_publisher(best_rule(&policy, source_url), signer_fingerprint)
+}
+
+pub(super) fn check_publisher(
+    rule: &super::policy::ClientTrustRule,
+    signer_fingerprint: Option<&str>,
+) -> PrayResult<()> {
     if rule.allowed_publishers.is_empty() {
         return Ok(());
     }
     let Some(fingerprint) = signer_fingerprint else {
-        return Err(PrayError::Integrity(format!(
-            "package from {source_url} has no signer fingerprint; allowed_publishers is set"
-        )));
+        return Err(PrayError::Integrity(
+            "missing signer fingerprint for a restricted publisher policy".into(),
+        ));
     };
-    gate_pray_ssh_publisher(&home, source_url, fingerprint)
+    if !fingerprint_matches_allowed(fingerprint, &rule.allowed_publishers) {
+        return Err(PrayError::Integrity(
+            "publisher fingerprint is not allowed by trust policy".into(),
+        ));
+    }
+    Ok(())
 }
 
 pub fn fetch_host_key_fingerprints(host: &str, port: u16) -> PrayResult<Vec<String>> {

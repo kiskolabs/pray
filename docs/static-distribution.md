@@ -4,6 +4,8 @@ Pray v1 distribution points are a static file tree. No server API is required fo
 
 Where that tree sits in a git repository, and where package sources live beside it, is described in [repository-layouts.md](repository-layouts.md).
 
+Export only the public catalog files. Never copy a server's entire storage directory to a static host. Exclude private records such as `v1/confessions.jsonl`.
+
 ## Layout
 
 Given a distribution root (directory or HTTP origin):
@@ -36,7 +38,9 @@ This writes index, metadata, and bytes under `./distribution`. Host that tree wi
 
 New version records include the declared `license`, `homepage`, `source_code_uri` and `changelog_uri` when available. Follow the [package license checklist](package-licenses.md) before publishing. Release a new version to correct a missing file or add metadata.
 
-Publishing unchanged bytes preserves their recorded signature. To sign an existing version with a new key, run `pray publish --root ./distribution --signing-key "$PRAY_SIGNING_KEY" --resign`. This keeps its yank state and first-publish time.
+All three CLIs read a raw 32-byte Ed25519 seed file. Set `PRAY_SIGNING_KEY` to its path or pass `--signing-key PATH` to override it. Keep the file outside the package. A dry run validates the selected key without uploading or writing a release.
+
+An ordinary local publish preserves a valid signature or legacy digest on unchanged content, even with a different key. To upgrade a digest or rotate the signing key, run `pray publish --root ./distribution --signing-key "$PRAY_SIGNING_KEY" --resign`. This rebuilds from local sources and keeps the yank state and first-publish time for unchanged content. Use a local destination and omit `--dry-run` when running `--resign`.
 
 Prayfile may name the dest with `publish "prayers", path: "distribution"`. Then `pray publish` uses that remote when `--root` and `--server` are omitted. Those flags, when present, must match a declared remote.
 
@@ -79,7 +83,7 @@ Use `pray serve` when you need HTTP publish, confess, or sync. A Cloudflare Tunn
 
 ### Private origins on the public internet
 
-`pray install` GETs the v1 tree with no `Authorization` header. Package signatures prove who published; they do not hide bytes.
+`pray install` GETs the v1 tree with no `Authorization` header. Ed25519 signatures authenticate the two hashes under the signing key. The package bytes remain readable.
 
 Working today:
 
@@ -142,7 +146,13 @@ The client sends `Authorization: Bearer …` on artifact upload and sync push. L
 pray trust set-require-signed-packages --match-prefix https://prayers.a403e82c --enabled true
 ```
 
-When enabled for a source prefix, remote resolve fails if package metadata has no signature.
+Rust, Ruby and TypeScript require a verified Ed25519 signature for registry packages under this prefix. A legacy digest is insufficient. To restrict who may sign, configure `allowed_publishers` with fingerprints obtained independently of the catalog. A key trusted for the source covers all its packages. Git commit checks and local path inputs have separate policies.
+
+The longest matching prefix wins. When a CLI edit creates a more specific rule, it copies the effective settings at that time and changes the requested field. Later edits to the parent do not change that copy. Review narrower rules when revoking access. A manually written rule still replaces its parent. Inspect the result with `pray trust show`.
+
+Use one `--match-prefix PREFIX` per scoped edit. Rejecting invalid `trust.toml` files also applies to temporary homes and offline registry reuse. Check for unknown fields, wrong types, blank keys, duplicate prefixes and broken links. A missing policy uses defaults that permit unsigned packages. Keep the policy in an independently controlled home.
+
+For cross-client key removal specify the exact prefix. Without a prefix, the TypeScript client's historical revocation command removes the key from every scope. Rust and Ruby edit the default rule. An empty key list removes that list's restriction. Use `pray trust set-allow --match-prefix PREFIX --allow false` to deny a source and review any narrower rules.
 
 ## Search
 

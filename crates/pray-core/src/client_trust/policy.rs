@@ -6,6 +6,7 @@ use std::hash::{Hash, Hasher};
 use std::path::Path;
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ClientTrustPolicy {
     #[serde(default)]
     pub default: ClientTrustRule,
@@ -14,6 +15,7 @@ pub struct ClientTrustPolicy {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ClientTrustRule {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub match_prefix: Option<String>,
@@ -55,15 +57,58 @@ pub fn trust_policy_path(home: &Path) -> std::path::PathBuf {
 
 pub fn load_policy(home: &Path) -> PrayResult<Option<ClientTrustPolicy>> {
     let path = trust_policy_path(home);
-    if !path.is_file() {
+    if !super::home::policy_file_present(&path)? {
         return Ok(None);
     }
     let text = fs::read_to_string(&path)?;
-    let policy: ClientTrustPolicy = toml::from_str(&text).map_err(|error| PrayError::Parse {
-        kind: "client trust policy",
-        message: error.to_string(),
+    let policy: ClientTrustPolicy = toml::from_str(&text).map_err(|error| {
+        // TOML diagnostics can include the entire offending line.
+        let line = error.span().map(|span| {
+            text.bytes()
+                .take(span.start)
+                .filter(|b| *b == b'\n')
+                .count()
+                + 1
+        });
+        PrayError::Parse {
+            kind: "client trust policy",
+            message: match line {
+                Some(n) => format!("invalid trust.toml near line {n}"),
+                None => "invalid trust.toml".into(),
+            },
+        }
     })?;
+    validate_policy(&policy)?;
     Ok(Some(policy))
+}
+
+fn validate_policy(policy: &ClientTrustPolicy) -> PrayResult<()> {
+    let invalid = |message: &str| PrayError::Parse {
+        kind: "client trust policy",
+        message: message.into(),
+    };
+    if policy.default.match_prefix.is_some() {
+        return Err(invalid("match_prefix belongs in [[rules]], not [default]"));
+    }
+    let mut prefixes = std::collections::HashSet::new();
+    for rule in &policy.rules {
+        let prefix = rule.match_prefix.as_deref().unwrap_or_default();
+        if prefix.trim().is_empty() || !prefixes.insert(prefix) {
+            return Err(invalid("each rule needs a unique nonempty match_prefix"));
+        }
+    }
+    for rule in std::iter::once(&policy.default).chain(&policy.rules) {
+        if rule
+            .allowed_host_keys
+            .iter()
+            .chain(&rule.allowed_publishers)
+            .chain(&rule.allowed_signing_keys)
+            .any(|key| key.trim().is_empty())
+        {
+            return Err(invalid("empty key in trust policy"));
+        }
+    }
+    Ok(())
 }
 
 pub fn load_policy_or_default(home: &Path) -> PrayResult<ClientTrustPolicy> {
@@ -71,6 +116,7 @@ pub fn load_policy_or_default(home: &Path) -> PrayResult<ClientTrustPolicy> {
 }
 
 pub fn save_policy(home: &Path, policy: &ClientTrustPolicy) -> PrayResult<()> {
+    validate_policy(policy)?;
     let path = trust_policy_path(home);
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -133,7 +179,7 @@ pub fn mutable_rule_for_match_prefix<'a>(
     }
     policy.rules.push(ClientTrustRule {
         match_prefix: Some(match_prefix.to_string()),
-        ..ClientTrustRule::default()
+        ..best_rule(policy, match_prefix).clone()
     });
     policy.rules.last_mut().expect("rule just pushed")
 }

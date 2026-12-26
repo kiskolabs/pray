@@ -118,7 +118,20 @@ module PressureBench
     impl_summaries.each do |impl, summaries|
       implementations[impl] = propose_ceilings(summaries, headroom: headroom, previous: implementations[impl])
     end
-    {"version" => 2, "headroom" => headroom, "implementations" => implementations}
+    result = {"version" => 2, "headroom" => headroom, "implementations" => implementations}
+    result["workload"] = previous.fetch("workload") if previous&.key?("workload")
+    result
+  end
+
+  def verify_budget_workload!(limits, workload)
+    return unless limits&.key?("workload")
+
+    expected = limits.fetch("workload")
+    workload.each do |key, actual|
+      next if expected.fetch(key) == actual
+
+      raise ArgumentError, "pressure budget requires #{key}=#{expected.fetch(key)}, got #{actual}"
+    end
   end
 
   def write_ceilings(path, proposed, failures)

@@ -1,0 +1,29 @@
+prayfile_lock = "1"
+spec = "0.1"
+generated_by = "pray 1.27.0"
+manifest_hash = "sha256:2882dd303dfc668fcf7cbd3ffcaf247ce6278953f1d1752d72803cc4d9660c6c"
+
+[[package]]
+name = "sample/base"
+version = "1.0.0"
+path = "./packages/base"
+tree_hash = "sha256:ff06129c4b7fd894a5857b74ae11d2cdb323e8b8458efc17f98b00ad05d3304d"
+artifact_hash = "sha256:ff06129c4b7fd894a5857b74ae11d2cdb323e8b8458efc17f98b00ad05d3304d"
+artifact = "path:./packages/base"
+exports = ["note"]
+dependencies = []
+
+[[target]]
+name = "compose:INSTRUCTIONS.md"
+outputs = ["INSTRUCTIONS.md"]
+
+[[managed_span]]
+id = "b8769e2b"
+target = "INSTRUCTIONS.md"
+open_line = 1
+close_line = 3
+ideal_checksum = "sha256:aa144e7cf2a3d99062672190d62f2892e859597268181d1e8e8a1e59e33cab44"
+package = "sample/base"
+export = "note"
+source_checksum = "sha256:ff06129c4b7fd894a5857b74ae11d2cdb323e8b8458efc17f98b00ad05d3304d"
+silenced = false

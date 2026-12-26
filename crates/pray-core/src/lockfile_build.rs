@@ -30,28 +30,32 @@ pub fn build_lockfile(
             .collect(),
         package: packages
             .iter()
-            .map(|package| LockedPackage {
-                name: package.declaration.name.clone(),
-                version: package.spec.recorded_version().to_string(),
-                source: package.declaration.source.clone(),
-                path: relative_lockfile_path(project_root, &package.root),
-                tree_hash: package.tree_hash.clone(),
-                artifact_hash: package.artifact_hash.clone(),
-                artifact: normalize_lockfile_artifact(
-                    project_root,
-                    &package.artifact,
-                    &package.root,
-                ),
-                exports: package.selected_exports.clone(),
-                dependencies: package
-                    .spec
-                    .dependencies
-                    .iter()
-                    .map(|dependency| dependency.name.clone())
-                    .collect(),
-                signer_fingerprint: package.signer_fingerprint.clone(),
-                upstream: package.upstream.clone(),
-                git_upstream: package.git_upstream.clone(),
+            .map(|package| {
+                let path = relative_lockfile_path(project_root, &package.root);
+                LockedPackage {
+                    name: package.declaration.name.clone(),
+                    version: package.spec.recorded_version().to_string(),
+                    source: package.declaration.source.clone(),
+                    tree_hash: package.tree_hash.clone(),
+                    artifact_hash: package.artifact_hash.clone(),
+                    artifact: normalize_lockfile_artifact(
+                        project_root,
+                        &package.artifact,
+                        &package.root,
+                        &path,
+                    ),
+                    path,
+                    exports: package.selected_exports.clone(),
+                    dependencies: package
+                        .spec
+                        .dependencies
+                        .iter()
+                        .map(|dependency| dependency.name.clone())
+                        .collect(),
+                    signer_fingerprint: package.signer_fingerprint.clone(),
+                    upstream: package.upstream.clone(),
+                    git_upstream: package.git_upstream.clone(),
+                }
             })
             .collect(),
         target: manifest_targets

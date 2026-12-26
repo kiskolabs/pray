@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrayError } from "../errors.js";
-import { materializeGitCatalogFile } from "../git/materialize.js";
 import {
   httpGet,
   httpGetText,
@@ -11,16 +10,20 @@ import {
 import type { ManifestPackage } from "../manifest/types.js";
 import {
   rejectAbsoluteArtifactPath,
-  resolveDistributionPath,
   validatePackageName,
 } from "../sync/path-safety.js";
-import { offlinePackageError, registryCacheDirectory } from "./cache.js";
+import {
+  localSnapshot,
+  offlinePackageError,
+  registryCacheDirectory,
+} from "./cache.js";
 import { derivedMetadataFromHash } from "./derived-metadata.js";
 import {
   cacheReady,
   installArtifactToCache,
   requireIntegrityFields,
 } from "./install.js";
+import { readLocalArtifactBytes } from "./local-root.js";
 import {
   checkTimestampTokens,
   publishTimestampFromValue,
@@ -120,7 +123,17 @@ export async function resolveLocalRegistryPackageRoot(
     "packages",
     `${declaration.name}.json`,
   );
-  if (!existsSync(metadataPath)) {
+  const detached = !existsSync(sourceRoot);
+  const copy =
+    detached || options.offline
+      ? localSnapshot(
+          projectRoot,
+          sourceKey,
+          declaration.name,
+          options.preferredVersion,
+        )
+      : undefined;
+  if (!existsSync(metadataPath) && !(copy && detached)) {
     throw PrayError.resolution(
       `package ${declaration.name} not found in distribution ${sourceRoot}. ` +
         `Missing ${metadataPath}. Check the package name, version constraint \`${declaration.constraint}\`, ` +
@@ -128,7 +141,9 @@ export async function resolveLocalRegistryPackageRoot(
     );
   }
 
-  const metadata = parseMetadata(readFileSync(metadataPath, "utf8"));
+  const metadata = parseMetadata(
+    copy && detached ? copy.text : readFileSync(metadataPath, "utf8"),
+  );
   const registryLatestVersion = registryLatestVersionLabel(metadata);
   const selected = selectPackageVersion(
     metadata,
@@ -158,13 +173,14 @@ export async function resolveLocalRegistryPackageRoot(
     };
   }
 
-  if (options.offline) {
+  if (options.offline && !copy) {
     throw PrayError.resolution(
       offlinePackageError(declaration.name, selected.version),
     );
   }
 
-  const artifactBytes = readLocalArtifactBytes(sourceRoot, selected.artifact);
+  const artifactBytes =
+    copy?.archive ?? readLocalArtifactBytes(sourceRoot, selected.artifact);
   installArtifactToCache(cacheDirectory, declaration, selected, artifactBytes);
 
   return {
@@ -256,7 +272,7 @@ export function versionFromHash(
     changelogUri:
       typeof entry.changelog_uri === "string" ? entry.changelog_uri : undefined,
     publishedAt: publishTimestampFromValue(entry.published_at),
-    signature: entry.signature ? String(entry.signature) : undefined,
+    signature: entry.signature == null ? undefined : String(entry.signature),
     derivedMetadata: derivedMetadataFromHash(entry.derived_metadata),
   };
 }
@@ -270,21 +286,6 @@ async function readArtifactBytes(
   }
   rejectAbsoluteArtifactPath(artifact);
   return httpGet(joinUrl(sourceUrl, artifact));
-}
-
-function readLocalArtifactBytes(sourceRoot: string, artifact: string): Buffer {
-  if (artifact.includes("://") || artifact.startsWith("file:")) {
-    throw PrayError.integrity(
-      `local and git catalog artifacts must be relative paths under the distribution root, not URLs: ${artifact}`,
-    );
-  }
-  rejectAbsoluteArtifactPath(artifact);
-  const path = resolveDistributionPath(sourceRoot, artifact);
-  materializeGitCatalogFile(sourceRoot, artifact);
-  if (!existsSync(path)) {
-    throw PrayError.resolution(`package artifact missing at ${path}`);
-  }
-  return readFileSync(path);
 }
 
 export { joinUrl } from "../http/client.js";

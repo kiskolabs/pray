@@ -11,6 +11,9 @@ export function expandStatementSurface(statement: string): string[] {
   if (trimmed.length === 0) {
     return [];
   }
+  if (!trimmed.includes(";") && !trimmed.includes("{")) {
+    return [normalizeKeywordCall(trimmed)];
+  }
   const parts: string[] = [];
   for (const segment of splitTopLevel(trimmed, ";")) {
     parts.push(...expandOneSurface(segment));

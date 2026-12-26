@@ -218,6 +218,8 @@ export function permitsUnverifiedVendor(
     !["registry", "static index", "git", "pray_ssh"].includes(source.kind)
   )
     return true;
+  if (source.kind === "registry" || source.kind === "static index")
+    return false;
   const rule = registryTrustRule(source.url.replace(/^git\+/, ""));
   return !rule.require_signed_packages && !rule.allowed_publishers?.length;
 }

@@ -29,6 +29,7 @@ module Pray
     def check!(package, mode, publish: false)
       spec = package.spec
       spec.require_release_version!
+      PathSafety.validate_registry_cache_identity!(package.declaration.name, spec.version) if publish
       required = publish || mode == :strict
       fail_check = ->(reason) { raise Error.manifest("#{spec.name}: #{reason}") }
       check_metadata!(spec, required, mode, &fail_check)

@@ -16,6 +16,7 @@ module Pray
         RegistryInstall.replace_directory(destination) do |candidate|
           Archive.unpack_praypkg(Archive.build_package_archive_bytes(package), candidate)
           Registry.record_artifact(candidate, package.artifact_hash)
+          Registry.save_snapshot(project, package, candidate)
         end
       end
     end

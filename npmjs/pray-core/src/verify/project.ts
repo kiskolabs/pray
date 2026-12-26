@@ -49,7 +49,32 @@ export function verifyProject(
   lockfile: Lockfile,
   strict = false,
 ): VerificationReport {
-  const report = inspectProject(project, lockfile);
+  const { report, freshTargets } = collectVerificationReport(project, lockfile);
+  if (strict && !report.findings.length) {
+    const expected = [...freshTargets.values()].flatMap((t) => t.managedSpans);
+    const key = (s: ManagedSpanRecord) => JSON.stringify([s.target, s.id]);
+    const known = new Set(expected.map(key));
+    const shared = new Set(
+      lockfile.managed_span.map(key).filter((k) => known.has(k)),
+    );
+    const evidence = (spans: ManagedSpanRecord[]) =>
+      JSON.stringify(
+        spans
+          .map((s) =>
+            JSON.stringify([
+              s.target,
+              shared.has(key(s)) ? s.id : null,
+              s.package,
+              s.export,
+              s.source_checksum,
+              s.ideal_checksum,
+            ]),
+          )
+          .sort(),
+      );
+    if (evidence(expected) !== evidence(lockfile.managed_span))
+      throw PrayError.verify("managed span evidence differs from render");
+  }
   if (report.findings.length === 0) {
     return report;
   }
@@ -133,13 +158,18 @@ function collectVerificationReport(
     report.findings.push({
       kind: "verify_error",
       message:
-        "Prayfile changed since `Prayfile.lock` was generated. Run `pray install` to refresh the lockfile.",
+        "The manifest hash differs from `Prayfile.lock`. Check whether Prayfile changed or another CLI computed the hash. Run `pray plan` before `pray install`.",
     });
   }
 
   const lockedPackages = new Map(
     lockfile.package.map((packageEntry) => [packageEntry.name, packageEntry]),
   );
+  if (lockedPackages.size !== lockfile.package.length)
+    report.findings.push({
+      kind: "verify_error",
+      message: "duplicate package name in lockfile",
+    });
   for (const packageEntry of project.packages) {
     const locked = lockedPackages.get(packageEntry.declaration.name);
     if (!locked) {

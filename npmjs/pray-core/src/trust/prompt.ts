@@ -5,10 +5,10 @@ import { repositorySigningKeys } from "./import-repo.js";
 import {
   appendMissingKeys,
   effectiveRule,
+  mutableRuleForMatchPrefix,
   normalizeKey,
 } from "./policy-helpers.js";
 import { loadTrustPolicy, saveTrustPolicy } from "./store.js";
-import type { TrustPolicy, TrustRule } from "./types.js";
 
 export function promptImportSigningKeys(
   source: string,
@@ -55,25 +55,14 @@ export function promptImportSigningKeys(
   if (current.allow === false) {
     throw PrayError.integrity(`source is blocked by trust policy: ${label}`);
   }
-  const target = global ? latest.default : sourceRule(latest, source, current);
+  const target = global
+    ? latest.default
+    : mutableRuleForMatchPrefix(latest, source);
   const result = appendMissingKeys(target.allowed_signing_keys, missing);
   if (result.added > 0) {
     target.allowed_signing_keys = result.list;
     saveTrustPolicy(latest);
   }
-}
-
-function sourceRule(
-  policy: TrustPolicy,
-  source: string,
-  effective: TrustRule,
-): TrustRule {
-  if (effective.match_prefix === source) {
-    return effective;
-  }
-  const rule = { ...effective, match_prefix: source };
-  policy.rules.push(rule);
-  return rule;
 }
 
 function confirmedYes(descriptor: number): boolean {

@@ -63,6 +63,9 @@ export async function dispatchCommand(
   if (command !== "install" && rest.includes("--adopt"))
     throw PrayError.usage("--adopt is only valid for install");
   switch (command) {
+    case "completion":
+    case "token":
+      throw PrayError.unsupported(`use the Rust CLI for pray ${command}`);
     case "version":
     case "-V":
     case "--version":
@@ -125,6 +128,7 @@ export async function dispatchCommand(
         ...(command === "install" ? ["--strict", "--adopt"] : []),
       ]);
       await materializeProject({
+        repairLegacy: command === "install",
         beforeRender: command === "install" ? previewLicenses : undefined,
         adopt: rest.includes("--adopt"),
         frozen: rest.includes("--frozen"),

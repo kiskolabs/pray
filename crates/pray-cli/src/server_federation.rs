@@ -46,9 +46,8 @@ pub(crate) fn federation_index_response_since(
     let mut sync_version = 0;
 
     for package_name in index.packages {
-        let Ok(metadata) = read_registry_package_metadata(root, &package_name) else {
-            continue;
-        };
+        pray_core::paths::validate_registry_cache_identity(&package_name, "metadata")?;
+        let metadata = read_registry_package_metadata(root, &package_name)?;
         let updated_at = i64::try_from(latest_publish_timestamp(&metadata).unwrap_or(0))
             .map_err(|_| PrayError::Resolution("publish timestamp out of range".to_string()))?;
         sync_version = sync_version.max(updated_at);

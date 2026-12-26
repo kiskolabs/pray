@@ -64,6 +64,7 @@ export async function httpPostJson(
 ): Promise<Buffer> {
   const response = await fetch(url, {
     method: "POST",
+    redirect: "manual",
     headers: { "Content-Type": contentType },
     body: typeof body === "string" ? body : new Uint8Array(body),
   });

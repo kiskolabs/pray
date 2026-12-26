@@ -1,8 +1,8 @@
 import { PrayError } from "../errors.js";
 import {
-  optionalString,
   requireBoolean,
   requireRecord,
+  requireString,
   requireStringArray,
 } from "../validation.js";
 import type { TrustPolicy, TrustRule } from "./types.js";
@@ -11,69 +11,56 @@ const CONTEXT = "trust policy";
 
 export function parseTrustPolicyValue(value: unknown): TrustPolicy {
   const record = requireRecord(value, CONTEXT);
+  if (Object.keys(record).some((key) => key !== "default" && key !== "rules"))
+    throw PrayError.parse(CONTEXT, "expected [default] and [[rules]]");
+  const rules = record.rules === undefined ? [] : record.rules;
+  if (!Array.isArray(rules))
+    throw PrayError.parse(CONTEXT, "rules must be an array");
+  const prefixes = new Set<string>();
   return {
-    default: parseTrustRule(record.default ?? {}, "default"),
-    rules: parseTrustRules(record.rules),
+    default: parseTrustRule(record.default === undefined ? {} : record.default),
+    rules: rules.map((entry) => parseTrustRule(entry, prefixes)),
   };
 }
 
-function parseTrustRules(value: unknown): TrustRule[] {
-  if (value === undefined) {
-    return [];
-  }
-  if (!Array.isArray(value)) {
-    throw PrayError.parse(CONTEXT, "rules must be an array");
-  }
-  return value.map((entry, index) => parseTrustRule(entry, `rules[${index}]`));
-}
-
-function parseTrustRule(value: unknown, context: string): TrustRule {
-  const record = requireRecord(value, context);
+function parseTrustRule(value: unknown, prefixes?: Set<string>): TrustRule {
+  const record = requireRecord(value, CONTEXT);
+  if (record instanceof Date)
+    throw PrayError.parse(CONTEXT, "expected rule table");
   const rule: TrustRule = {};
-  if (record.match_prefix !== undefined) {
-    rule.match_prefix = optionalString(
-      record.match_prefix,
-      "match_prefix",
-      context,
-    );
+  for (const [field, entry] of Object.entries(record)) {
+    switch (field) {
+      case "match_prefix":
+        if (!prefixes)
+          throw PrayError.parse(CONTEXT, "match_prefix belongs in [[rules]]");
+        rule.match_prefix = requireString(entry, field, CONTEXT);
+        break;
+      case "allow":
+      case "require_signed_packages":
+      case "require_signed_commit":
+        rule[field] = requireBoolean(entry, field, CONTEXT);
+        break;
+      case "allowed_publishers":
+      case "allowed_signing_keys":
+      case "allowed_host_keys": {
+        const keys = requireStringArray(entry, field, CONTEXT);
+        if (keys.some((key) => !key.trim()))
+          throw PrayError.parse(CONTEXT, "empty key in trust policy");
+        rule[field] = keys;
+        break;
+      }
+      default:
+        throw PrayError.parse(CONTEXT, "unknown rule field");
+    }
   }
-  if (record.allow !== undefined) {
-    rule.allow = requireBoolean(record.allow, "allow", context);
-  }
-  if (record.require_signed_commit !== undefined) {
-    rule.require_signed_commit = requireBoolean(
-      record.require_signed_commit,
-      "require_signed_commit",
-      context,
-    );
-  }
-  if (record.require_signed_packages !== undefined) {
-    rule.require_signed_packages = requireBoolean(
-      record.require_signed_packages,
-      "require_signed_packages",
-      context,
-    );
-  }
-  if (record.allowed_signing_keys !== undefined) {
-    rule.allowed_signing_keys = requireStringArray(
-      record.allowed_signing_keys,
-      "allowed_signing_keys",
-      context,
-    );
-  }
-  if (record.allowed_host_keys !== undefined) {
-    rule.allowed_host_keys = requireStringArray(
-      record.allowed_host_keys,
-      "allowed_host_keys",
-      context,
-    );
-  }
-  if (record.allowed_publishers !== undefined) {
-    rule.allowed_publishers = requireStringArray(
-      record.allowed_publishers,
-      "allowed_publishers",
-      context,
-    );
+  if (prefixes) {
+    const prefix = rule.match_prefix;
+    if (!prefix?.trim() || prefixes.has(prefix))
+      throw PrayError.parse(
+        CONTEXT,
+        "each rule needs a unique nonempty match_prefix",
+      );
+    prefixes.add(prefix);
   }
   return rule;
 }

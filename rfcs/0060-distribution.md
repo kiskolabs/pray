@@ -172,7 +172,9 @@ Derived metadata may include:
 
 The distribution point may attach these annotations without requiring the package itself to carry them. Package payload rules are defined in RFC 0011 section 25.
 
-Confessions are signed usage feedback records. A confession may be produced by a publisher, a distribution point, or a client that has received a package. Confessions may be collected, mirrored, and aggregated by publishers and trusted servers.
+A client submits one decision to `POST /v1/confessions` as JSON. The nonempty strings `package` and `version` identify the edition. The `status` must be `accepted` or `rejected`. A submission from a locked span includes its `span_id`. Optional strings include `note`, `lockfile`, `distribution_point`, `signer`, `timestamp` and `signature`. A server can receive a record without authenticating it. Version 2.0 clients use an unkeyed SHA-256 digest in `signature`. The digest provides no proof of identity or protection against replay.
+
+Select the recipient from the package source or an explicit override. Refuse ambiguous subjects and decisions before submission. Never forward a submission through an HTTP redirect. A successful response acknowledges storage. Invalid JSON, absent required fields or an unknown status return HTTP 400 without appending a record. If the response is lost, delivery is uncertain. Check the recipient log before resending. Keep the log private and publish only aggregate counts by default. A static host must exclude `v1/confessions.jsonl` from its exported files.
 
 Federated servers may share known peer and server lists, along with confessions they are authorized to relay. Publishers may use confessions to collect usage feedback across direct publication and server-to-server synchronization.
 
@@ -217,6 +219,10 @@ allowed_signing_keys = ["SHA256:ABCDEF..."]
 
 Longest `match_prefix` wins; otherwise `[default]` applies.
 
+The 2.0.0 clients reject unknown policy fields and require each entry in `[[rules]]` to have a unique, nonblank prefix. Only scoped rules take `match_prefix`. Boolean fields require TOML booleans. Key lists contain nonblank strings. An existing policy entry must resolve to a regular file, including when copied for `--rm`.
+
+A CLI edit that creates a narrower rule starts with a copy of the previous effective rule. The copy is independent of later parent changes. Existing rules remain complete decisions. Repeated scope or decision options are rejected before saving. See [policy operations and revocation](../docs/static-distribution.md#require-signed-packages).
+
 When policy exists, the client may:
 
 - deny sources with `allow = false`
@@ -236,6 +242,8 @@ Global flags: `--trust` imports signer keys after interactive consent; `--global
 ---
 
 ## Implementation notes
+
+The three publishers validate the registry identity of every selected package before writing to any destination, including when previewing a publication. The two-segment restriction applies at the catalog boundary. A local path package can retain a bare name. Existing catalogs need separate review before assigning a namespace to an earlier bare entry.
 
 Changelog 1.8.0 added yank, scoped publish tokens, search, and HTML-free packaging smoke. Beta E2E covers publish, consume, sync, and verify on HTTP.
 

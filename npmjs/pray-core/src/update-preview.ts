@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256Hex } from "./hashing.js";
 
 type Digest = string | null;
 export interface PathAction {
@@ -81,5 +81,5 @@ export function planId(plan: UpdatePlan) {
 }
 
 export function canonicalPlanId(canonical: string) {
-  return createHash("sha256").update(canonical).digest("hex").slice(0, 24);
+  return sha256Hex(canonical).slice(0, 24);
 }

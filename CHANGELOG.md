@@ -2,6 +2,17 @@
 
 ## 2.0.0 (2026-12-24)
 
+- Send feedback to the selected package source. Choose one decision and one package or installed span. Check with the recipient before resending an unconfirmed submission.
+- Keep feedback notes out of public package pages. Treat feedback as unauthenticated.
+- Restore locked local registry packages from a complete new vendor copy. Preserve the hidden archive and metadata files. Recheck the receiving project's publisher policy before use.
+- Refuse denied registry sources and require verified Ed25519 signatures for publisher allowlists.
+- Preserve existing restrictions when creating a narrower trust rule. Reject malformed policies and ambiguous scope changes. Ruby and TypeScript now support `trust set-require-signed-packages`. Review existing child rules when changing a parent.
+- Record the package signing key's fingerprint when publishing with an Ed25519 key. Report the bound port when starting a server with `--port 0`.
+- Use `namespace/name` when publishing. Keep bare names for local path dependencies.
+- Restore a unique row per package name in older locks. Check span ownership and source checksums with `pray verify --strict`. Readers refuse unsupported lock evidence with exit 8.
+- Repair a Ruby 1.27.0 path-only lock missing its empty source list with `pray install --offline`. Review the destination diff before accepting the repair.
+- Read command help through global project options. Commands unavailable in a port now explain which CLI to use.
+- Request the boundary second again with `replay_from` on the experimental federation index.
 - Keep using `prayfile "1"` and existing lockfiles. The deprecated keywords scheduled for removal still work in 2.0.0.
 - Include a listed `LICENSE` or `LICENSE-<suffix>` when packaging a declared license. For publication, supply the license, authors or copyright, and a source URI for declared conversions and forks.
 - Check for omitted license and notice files with `pray package --strict` or `pray publish --strict --dry-run` in all three CLIs. Use `--metadata-only` only when redistribution permits omitting the license text.
@@ -10,6 +21,7 @@
 - Refresh the shared Git mirror on a fresh online install when no revision is pinned.
 - Withdraw a version from new selections with `pray yank` and restore it with `--undo` in Ruby and TypeScript.
 - Update Rust struct literals for the new fields on `PackageSpec`, `RegistryPackageVersion`, `RegistrySearchHit` and `PackageVersion`. Use `..` when matching a subset of fields.
+- Set `ConfessionSubmission.span_id` to `None` for package feedback or `Some(id)` for a selected passage when constructing the Rust struct.
 - Match Rust and Ruby manifest hashes in Node when package roles are empty or bindings are absent. For affected Node locks, review `pray plan` and run `pray install` before verifying again.
 
 ## 1.33.0 (2026-12-23)

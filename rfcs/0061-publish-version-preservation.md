@@ -33,7 +33,7 @@ git diff --exit-code -- ./prayers
 
 The final command exits successfully. Each version keeps its first `published_at` value. A prior `pray yank` remains in force until `pray yank --undo` clears it.
 
-The Rust reference CLI can sign an unchanged version with a new key in a local distribution root: `pray publish --root ./prayers --signing-key PATH --resign`. It republishes from the local package source while keeping the version's first-publish time and yank state.
+The Rust, Ruby and TypeScript CLIs can sign an unchanged version with a new key in a local distribution root: `pray publish --root ./prayers --signing-key PATH --resign`. It republishes from the local package source while keeping the version's first-publish time and yank state.
 
 Registry JSON represents the time as whole UTC seconds since the Unix epoch:
 
@@ -61,7 +61,7 @@ When the row is absent or not current, the publisher builds and writes the artif
 
 An ordinary publish MUST NOT rebuild a row because the current publisher differs from the one recorded in it. A verified row already attests the stored bytes under its recorded key or legacy signing identity, and a second publisher re-running publish over unchanged packages restates authorship without republishing anything. In a distribution tracked in version control, that rewrites every current row and buries a real release in identity churn. A row carrying no `signature` is not current, so publish repairs it.
 
-An implementation that offers `--resign` for a local root MUST require an ed25519 signing key supplied by `--signing-key` or `PRAY_SIGNING_KEY`. It MUST rebuild each selected version from the current local package source, write its artifact, and replace the version row with the new signing fields. The same preservation rules for `yanked` and `published_at` apply. A publisher MUST NOT sign stored artifact bytes solely because their catalog hash and legacy digest match: those values can be rewritten together without proving that the artifact matches the current package tree. The Rust reference CLI rejects `--resign` for server destinations and with `--dry-run`.
+An implementation that offers `--resign` for a local root MUST require an ed25519 signing key supplied by `--signing-key` or `PRAY_SIGNING_KEY`. It MUST rebuild each selected version from the current local package source, write its artifact, and replace the version row with the new signing fields. The same preservation rules for `yanked` and `published_at` apply. A publisher MUST NOT sign stored artifact bytes solely because their catalog hash and legacy digest match: those values can be rewritten together without proving that the artifact matches the current package tree. The Rust, Ruby and TypeScript CLIs reject `--resign` for server destinations and with `--dry-run`.
 
 Registry merge identity MUST exclude `published_at`. A merge of rows that differ only in `published_at` keeps the receiving registry's value.
 
@@ -73,7 +73,7 @@ The package signature contract in RFC 0050 remains unchanged. `published_at` is 
 
 ## Implementation notes
 
-The reference implementation covers local preservation and legacy timestamp normalization in the Rust, Ruby, and TypeScript publish tests. Rust, Ruby, and TypeScript accept legacy numeric strings, RFC 3339 strings, and JSON null as absent. The registry schema test rejects strings, numbers with non-zero fractional parts, negatives, out-of-range integers, and null. The Rust registry identity test covers timestamp-only merge input. Only Rust exposes ed25519 publish signing and `--resign` today. Its publish tests cover explicit key upgrade, rotation, and replacement of a self-consistent but false stored artifact from local package source.
+The reference implementation covers local preservation and legacy timestamp normalization in the Rust, Ruby, and TypeScript publish tests. Rust, Ruby, and TypeScript accept legacy numeric strings, RFC 3339 strings, and JSON null as absent. The registry schema test rejects strings, numbers with non-zero fractional parts, negatives, out-of-range integers, and null. The Rust registry identity test covers timestamp-only merge input. The [signing checks](../usr/scripts/verification/signing.rb) cover Ed25519 publication, preservation across all three clients, explicit upgrade and key rotation. Rust additionally tests replacement of a self-consistent but false stored artifact from local package source.
 
 ## Security considerations
 

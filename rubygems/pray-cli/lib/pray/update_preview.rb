@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "digest"
+require_relative "hashing"
 require "json"
 
 module Pray
@@ -27,11 +27,11 @@ module Pray
     end
 
     def id(plan)
-      Digest::SHA256.hexdigest(canonical_json(plan))[0, 24]
+      Hashing.sha256_hex(canonical_json(plan))[0, 24]
     end
 
     def hash_bytes(bytes)
-      Digest::SHA256.hexdigest(bytes) if bytes
+      Hashing.sha256_hex(bytes) if bytes
     end
 
     def pin(entry, constraint)

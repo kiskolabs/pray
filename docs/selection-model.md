@@ -361,7 +361,7 @@ warmup, iterations and sample count. Save the two reports separately.
 
 ```sh
 ruby scripts/pressure-bench.rb --self-test
-export PRAY_BENCH_ITERATIONS=15 PRAY_BENCH_WARMUP=5
+export PRAY_BENCH_ITERATIONS=50 PRAY_BENCH_WARMUP=5
 PRAY_PRESSURE_SAMPLES=3 make --silent pressure-bench PRESSURE_ARGS='--gate --json' > before.json
 PRAY_PRESSURE_SAMPLES=3 make --silent pressure-bench PRESSURE_ARGS='--gate --json' > after.json
 ruby usr/reports/pressure-delta.rb before.json after.json
@@ -385,9 +385,12 @@ have absolute limits. Keep performance measurements separate from the
 deterministic lookup count and correctness checks. A partial proposal
 keeps limits for unmeasured implementations, loads and series. With
 `--gate --propose --write`, a failed gate leaves the limits file unchanged.
-The 15-iteration workload matches the short historical ladder. The
-default 50 iterations cover more work, including in the elapsed and CPU
-totals. Do not compare the two as evidence of a regression.
+The [current limits](issues/20261226064441_release-timing-and-staged-crates.md)
+bind the legacy fixture to 50 measured iterations and five warmups. The
+gate checks these inputs before launching a probe. Use `--json` alone
+for observations with different workloads. A separate limits file can
+be selected with `PRAY_PRESSURE_CEILINGS`. The historical 15-iteration
+ladder and the current workload have different time totals.
 
 The [parent search benchmark](../rubygems/pray-cli/benchmarks/parent_search_bench.rb)
 uses in-memory registry metadata. The two highest releases of every parent

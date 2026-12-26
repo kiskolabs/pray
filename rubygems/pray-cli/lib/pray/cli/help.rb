@@ -24,14 +24,14 @@ module Pray
       DISTRIBUTION_COMMANDS = [
         "yank <package> <version> [--root PATH|--to NAME] [--undo]",
         "license                                inspect locked licenses and notices",
-        "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--strict|--metadata-only]",
+        "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--signing-key PATH] [--resign] [--strict|--metadata-only]",
         "login --server URL --email EMAIL",
         "serve [--root PATH | --to NAME] [--host HOST] [--port PORT] [--stdio]",
         "sync [--root PATH] [--peer URL ...]",
         "confess <package> | --from-lock SPAN_ID [--accepted|--rejected]"
       ].freeze
       TRUST_COMMANDS = [
-        "trust list|show|add-key|remove-key|set-signed|set-allow|import-repo|import-registry|check"
+        "trust list|show|add-key|remove-key|set-signed|set-require-signed-packages|set-allow|import-repo|import-registry|check"
       ].freeze
       INSPECT_COMMANDS = [
         "list                                   list declared packages",
@@ -153,12 +153,12 @@ module Pray
         "clean" => "remove local cache and vendor trees, or only unused registry entries\n\nUsage: pray clean [--unused]",
         "publish" => <<~TEXT.strip,
           upload path packages to a registry or local root
+          Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--signing-key PATH] [--resign] [--strict|--metadata-only]
 
-          Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--strict|--metadata-only]
-
-          Prayfile publish remotes supply dests when flags are omitted.
-          Live publish prints published or unchanged lines and a short count footer.
-          --dry-run prints the planned lines without writing.
+          Without destination flags, use Prayfile publish remotes.
+          --signing-key PATH or PRAY_SIGNING_KEY selects a 32-byte raw Ed25519 seed file.
+          --resign rebuilds and signs selected local releases, including unchanged versions.
+          --dry-run prints the plan. Live runs report published and unchanged counts.
           Global -q/--quiet suppresses this stdout; -v/--verbose adds artifact paths.
         TEXT
         "login" => <<~TEXT.strip,
@@ -186,7 +186,7 @@ module Pray
 
           Usage: pray trust <subcommand>
 
-          Subcommands: list, show, add-key, remove-key, set-signed, set-allow, import-repo, import-registry, check
+          Subcommands: list, show, add-key, remove-key, set-signed, set-require-signed-packages, set-allow, import-repo, import-registry, check
         TEXT
         "list" => "list declared packages\n\nUsage: pray list",
         "search" => "search a distribution index for package names\n\nUsage: pray search <query> [--source NAME | --root PATH | --url URL]\n\nMatches package names by case-insensitive substring. Summaries are unverified catalog claims.",
@@ -241,6 +241,9 @@ module Pray
           Usage: pray version
                  pray -V | --version
         TEXT
+        "token" => "Usage: pray token create|revoke [options]\nUse the Rust CLI to manage publish tokens.",
+        "completion" => "Usage: pray completion bash|zsh|fish\nUse the Rust CLI to generate shell completion scripts.",
+        "upgrade" => "Usage: pray upgrade\nUse the Rust CLI for self-upgrade. Update the Ruby gem with gem update pray-cli.",
         "help" => <<~TEXT.strip
           show help for pray or one command
 
@@ -252,8 +255,7 @@ module Pray
       module_function
 
       def print_concise_help
-        puts "Usage: pray [OPTIONS] <COMMAND>"
-        puts
+        puts "Usage: pray [OPTIONS] <COMMAND>\n\n"
         puts "Declare shared instructions in Prayfile, lock versions, and render tool-specific output."
         puts
         puts "Getting started:"

@@ -58,11 +58,23 @@ export async function runPublish(argumentsList: string[]): Promise<void> {
     ))
       checkReleaseLicense(entry, mode, true);
   }
+  const signingKey = loadPackageSigningKey(cli.signingKey);
+  if (cli.resign) {
+    if (!signingKey)
+      throw PrayError.usage("publish --resign requires a signing key");
+    if (dests.some((dest) => dest.server))
+      throw PrayError.usage(
+        "publish --resign requires a local root destination",
+      );
+    if (cli.dryRun)
+      throw PrayError.usage(
+        "publish --resign cannot be combined with --dry-run",
+      );
+  }
   if (cli.dryRun) {
     printPublishPlan(selections);
     return;
   }
-  const signingKey = loadPackageSigningKey(cli.signingKey);
   let stats = emptyPublishStats();
   for (const { dest, packages } of selections) {
     const filtered = { ...project, packages };
@@ -79,6 +91,7 @@ export async function runPublish(argumentsList: string[]): Promise<void> {
           target,
           signingKey,
           mode,
+          cli.resign,
         ),
       );
     }
@@ -126,11 +139,12 @@ export function optionalPathRemoteRoot(
 
 function parsePublishCli(
   argumentsList: string[],
-): PublishCliDest & { dryRun: boolean; signingKey?: string } {
+): PublishCliDest & { dryRun: boolean; resign: boolean; signingKey?: string } {
   const roots: string[] = [];
   const servers: string[] = [];
   const to: string[] = [];
   let dryRun = false;
+  let resign = false;
   let signingKey: string | undefined;
   for (let index = 0; index < argumentsList.length; index += 1) {
     const argument = argumentsList[index];
@@ -157,6 +171,8 @@ function parsePublishCli(
       index += 1;
     } else if (argument === "--dry-run") {
       dryRun = true;
+    } else if (argument === "--resign") {
+      resign = true;
     } else if (argument === "--signing-key") {
       signingKey = argumentsList[index + 1];
       if (!signingKey || signingKey.startsWith("--")) {
@@ -169,7 +185,7 @@ function parsePublishCli(
       throw PrayError.usage(`unexpected publish argument: ${argument}`);
     }
   }
-  return { to, roots, servers, dryRun, signingKey };
+  return { to, roots, servers, dryRun, signingKey, resign };
 }
 
 function selectedPackages(

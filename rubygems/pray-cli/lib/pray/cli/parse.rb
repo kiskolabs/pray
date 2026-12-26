@@ -29,6 +29,7 @@ module Pray
         raise Error.usage("--adopt is only valid for install")
       end
       case command
+      when "token", "completion", "upgrade" then raise Error.unsupported("use the Rust CLI for pray #{command}")
       when "manifest" then [:manifest]
       when "init"
         targets = []
@@ -190,6 +191,7 @@ module Pray
       servers = []
       to = []
       dry_run = false
+      signing = {}
       while (argument = arguments.shift)
         case argument
         when "--root", "--server", "--to"
@@ -199,13 +201,19 @@ module Pray
           {"--root" => roots, "--server" => servers, "--to" => to}.fetch(argument) << value
         when "--dry-run"
           dry_run = true
+        when "--resign"
+          signing[:resign] = true
         when "--signing-key"
-          arguments.shift
+          value = arguments.shift
+          if value.to_s.empty? || value.start_with?("--")
+            raise Error.usage("publish requires a path after --signing-key")
+          end
+          signing[:signing_key] = value
         else
           raise Error.unsupported("unexpected publish argument: #{argument}")
         end
       end
-      {roots: roots, servers: servers, to: to, dry_run: dry_run}
+      {roots: roots, servers: servers, to: to, dry_run: dry_run, **signing}
     end
 
     def parse_serve_arguments(arguments)

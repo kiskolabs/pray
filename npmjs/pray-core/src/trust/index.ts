@@ -4,6 +4,11 @@ import { gitSourceCachedRepository } from "../git/sources.js";
 import { importRegistryTrust } from "./import-registry.js";
 import { importSigningKeysFromRepository } from "./import-repo.js";
 import {
+  appendMissingKeys,
+  mutableRuleForMatchPrefix,
+  normalizeKey,
+} from "./policy-helpers.js";
+import {
   defaultTrustPolicy,
   loadTrustPolicy,
   saveTrustPolicy,
@@ -24,26 +29,55 @@ export function listTrustPolicy(): string {
   return stringify(loadTrustPolicy());
 }
 
-export function addSigningKey(fingerprint: string): void {
+function editKey(
+  fingerprint: string,
+  prefix: string | undefined,
+  remove: boolean,
+): void {
+  const key = normalizeKey(fingerprint);
+  if (!key || key.startsWith("-"))
+    throw PrayError.usage("expected a signing key");
   const policy = loadTrustPolicy();
-  const keys = new Set(policy.default.allowed_signing_keys ?? []);
-  keys.add(fingerprint);
-  policy.default.allowed_signing_keys = [...keys].sort();
+  const rule =
+    prefix === undefined
+      ? policy.default
+      : mutableRuleForMatchPrefix(policy, prefix);
+  if (remove) {
+    // Unscoped TypeScript revocation historically includes all local rules.
+    const targets = prefix === undefined ? [rule, ...policy.rules] : [rule];
+    for (const target of targets) {
+      const keys = target.allowed_signing_keys ?? [];
+      const kept = keys.filter((entry) => normalizeKey(entry) !== key);
+      if (prefix !== undefined && kept.length === keys.length)
+        throw PrayError.usage("signing key not found in this scope");
+      if (kept.length !== keys.length) target.allowed_signing_keys = kept;
+    }
+  } else {
+    rule.allowed_signing_keys = appendMissingKeys(rule.allowed_signing_keys, [
+      key,
+    ]).list;
+  }
   saveTrustPolicy(policy);
 }
 
-export function removeSigningKey(fingerprint: string): void {
-  const policy = loadTrustPolicy();
-  policy.default.allowed_signing_keys = (
-    policy.default.allowed_signing_keys ?? []
-  ).filter((key) => key !== fingerprint);
-  policy.rules = policy.rules.map((rule) => ({
-    ...rule,
-    allowed_signing_keys: rule.allowed_signing_keys?.filter(
-      (key) => key !== fingerprint,
-    ),
-  }));
-  saveTrustPolicy(policy);
+export function addSigningKey(fingerprint: string, prefix?: string): void {
+  editKey(fingerprint, prefix, false);
+}
+
+export function removeSigningKey(fingerprint: string, prefix?: string): void {
+  editKey(fingerprint, prefix, true);
+}
+
+function parsePrefix(args: string[]): string | undefined {
+  if (!args.length) return undefined;
+  if (
+    args.length !== 2 ||
+    args[0] !== "--match-prefix" ||
+    !args[1]?.trim() ||
+    args[1].startsWith("-")
+  )
+    throw PrayError.usage("expected one --match-prefix PREFIX");
+  return args[1];
 }
 
 export function setRequireSignedCommit(required: boolean): void {
@@ -55,6 +89,54 @@ export function setRequireSignedCommit(required: boolean): void {
 export function setDefaultAllow(allow: boolean): void {
   const policy = loadTrustPolicy();
   policy.default.allow = allow;
+  saveTrustPolicy(policy);
+}
+
+function parseSwitch(value: string | undefined): boolean {
+  switch (value?.toLowerCase()) {
+    case "true":
+    case "yes":
+    case "1":
+    case "on":
+      return true;
+    case "false":
+    case "no":
+    case "0":
+    case "off":
+      return false;
+    default:
+      throw PrayError.usage("expected true or false");
+  }
+}
+
+function setPolicySwitch(command: string, args: string[]): void {
+  // Retain explicit positional global switches from earlier TypeScript clients.
+  if (args.length === 1 && command !== "set-require-signed-packages") {
+    const value = parseSwitch(args[0]);
+    if (command === "set-allow") setDefaultAllow(value);
+    else setRequireSignedCommit(value);
+    return;
+  }
+  const flag = command === "set-allow" ? "--allow" : "--enabled";
+  let prefix: string | undefined;
+  let enabled: boolean | undefined;
+  for (let i = 0; i < args.length; i += 2) {
+    if (args[i] === "--match-prefix" && prefix === undefined)
+      prefix = parsePrefix(args.slice(i, i + 2));
+    else if (args[i] === flag && enabled === undefined)
+      enabled = parseSwitch(args[i + 1]);
+    else
+      throw PrayError.usage(
+        `expected one --match-prefix PREFIX and optional ${flag} true|false`,
+      );
+  }
+  if (!prefix) throw PrayError.usage("expected --match-prefix PREFIX");
+  const policy = loadTrustPolicy();
+  const rule = mutableRuleForMatchPrefix(policy, prefix);
+  if (command === "set-allow") rule.allow = enabled ?? true;
+  else if (command === "set-signed")
+    rule.require_signed_commit = enabled ?? true;
+  else rule.require_signed_packages = enabled ?? true;
   saveTrustPolicy(policy);
 }
 
@@ -80,7 +162,7 @@ export async function runTrustCommand(
       if (!fingerprint) {
         throw PrayError.usage("trust add-key requires a fingerprint");
       }
-      addSigningKey(fingerprint);
+      addSigningKey(fingerprint, parsePrefix(rest.slice(1)));
       return;
     }
     case "remove-key":
@@ -89,19 +171,14 @@ export async function runTrustCommand(
       if (!fingerprint) {
         throw PrayError.usage("trust remove-key requires a fingerprint");
       }
-      removeSigningKey(fingerprint);
+      removeSigningKey(fingerprint, parsePrefix(rest.slice(1)));
       return;
     }
-    case "set-signed": {
-      const value = rest[0];
-      setRequireSignedCommit(value === "true" || value === "1");
+    case "set-signed":
+    case "set-require-signed-packages":
+    case "set-allow":
+      setPolicySwitch(subcommand, rest);
       return;
-    }
-    case "set-allow": {
-      const value = rest[0];
-      setDefaultAllow(value !== "false" && value !== "0");
-      return;
-    }
     case "check":
       process.stdout.write(`${checkTrustPolicy()}\n`);
       return;
@@ -145,21 +222,7 @@ function parseImportRepoArguments(argumentsList: string[]): {
   if (!sourceUrl) {
     throw PrayError.usage("trust import-repo requires SOURCE_URL");
   }
-  let matchPrefix: string | undefined;
-  for (let index = 1; index < argumentsList.length; index += 1) {
-    const argument = argumentsList[index]!;
-    if (argument === "--match-prefix") {
-      const value = argumentsList[index + 1];
-      if (!value) {
-        throw PrayError.usage("--match-prefix requires VALUE");
-      }
-      matchPrefix = value;
-      index += 1;
-      continue;
-    }
-    throw PrayError.usage(`unknown trust import-repo argument: ${argument}`);
-  }
-  return { sourceUrl, matchPrefix };
+  return { sourceUrl, matchPrefix: parsePrefix(argumentsList.slice(1)) };
 }
 
 function parseImportRegistryArguments(argumentsList: string[]): {
@@ -178,11 +241,9 @@ function parseImportRegistryArguments(argumentsList: string[]): {
     const argument = argumentsList[index]!;
     switch (argument) {
       case "--match-prefix": {
-        const value = argumentsList[index + 1];
-        if (!value) {
-          throw PrayError.usage("--match-prefix requires VALUE");
-        }
-        matchPrefix = value;
+        if (matchPrefix !== undefined)
+          throw PrayError.usage("duplicate --match-prefix");
+        matchPrefix = parsePrefix(argumentsList.slice(index, index + 2));
         index += 1;
         break;
       }

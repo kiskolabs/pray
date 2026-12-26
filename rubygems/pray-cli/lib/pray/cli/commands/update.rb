@@ -89,7 +89,7 @@ module Pray
       end
       plan = UpdatePreview.project_plan(project, updated, package, before, options.update_manifest, lock)
       canonical = UpdatePreview.canonical_json(plan)
-      id = Digest::SHA256.hexdigest(canonical)[0, 24]
+      id = Hashing.sha256_hex(canonical)[0, 24]
       if flags[:expect] && flags[:expect] != id
         raise Error.integrity("update plan mismatch: expected #{flags[:expect]}, computed #{id}")
       end

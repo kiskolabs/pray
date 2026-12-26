@@ -63,6 +63,7 @@ mod registry_ssh;
 pub mod registry_timestamp;
 mod registry_torrent;
 mod registry_upload;
+pub mod registry_vendor;
 pub mod render;
 mod render_compose;
 mod render_conflict;

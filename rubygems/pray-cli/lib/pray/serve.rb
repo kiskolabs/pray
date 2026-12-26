@@ -99,7 +99,7 @@ module Pray
     end
 
     def dispatch_request(root, method, path, body = "", headers = {})
-      path = path.split("?", 2).first
+      path, query = path.split("?", 2)
 
       case [method, path]
       when ["GET", "/health"]
@@ -107,7 +107,7 @@ module Pray
       when ["GET", "/.well-known/pray-federation.json"]
         return ServeFederation.discovery_response(root)
       when ["GET", "/v1/sync/index"]
-        return ServeFederation.index_response(root)
+        return ServeFederation.index_response(root, query)
       when ["POST", "/v1/confessions"]
         return ServeFederation.append_confession(root, body)
       end

@@ -27,13 +27,9 @@ export function mutableRuleForMatchPrefix(
   if (existing) {
     return existing;
   }
-  const rule: TrustRule = {
+  const rule = {
+    ...effectiveRule(policy, matchPrefix),
     match_prefix: matchPrefix,
-    allow: true,
-    require_signed_commit: false,
-    allowed_signing_keys: [],
-    allowed_host_keys: [],
-    allowed_publishers: [],
   };
   policy.rules.push(rule);
   return rule;

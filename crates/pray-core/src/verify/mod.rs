@@ -67,8 +67,11 @@ pub fn verify_project(
     lockfile: &Lockfile,
     strict: bool,
 ) -> PrayResult<VerificationReport> {
-    let report = inspect_project(project, lockfile)?;
+    let (report, _, fresh) = collect_verification_report(project, lockfile)?;
     if report.is_clean() {
+        if strict {
+            check_evidence(lockfile, fresh)?;
+        }
         return Ok(report);
     }
 
@@ -77,6 +80,42 @@ pub fn verify_project(
     } else {
         Ok(report)
     }
+}
+
+fn check_evidence(lock: &Lockfile, fresh: BTreeMap<String, RenderedTarget>) -> PrayResult<()> {
+    let expected: Vec<_> = fresh.into_values().flat_map(|t| t.managed_spans).collect();
+    // Existing opaque IDs may differ from generated ones. Preserve every known binding.
+    let known: BTreeSet<_> = expected.iter().map(|s| (&s.target, &s.id)).collect();
+    let shared: BTreeSet<_> = lock
+        .managed_span
+        .iter()
+        .map(|s| (&s.target, &s.id))
+        .filter(|key| known.contains(key))
+        .collect();
+    let evidence = |spans: &[ManagedSpanRecord]| {
+        let mut rows: Vec<_> = spans
+            .iter()
+            .map(|s| {
+                let id = shared.contains(&(&s.target, &s.id)).then(|| s.id.clone());
+                (
+                    s.target.clone(),
+                    id,
+                    s.package.clone(),
+                    s.export.clone(),
+                    s.source_checksum.clone(),
+                    s.ideal_checksum.clone(),
+                )
+            })
+            .collect();
+        rows.sort_unstable();
+        rows
+    };
+    if evidence(&expected) != evidence(&lock.managed_span) {
+        return Err(PrayError::Verify(
+            "managed span evidence differs from render".into(),
+        ));
+    }
+    Ok(())
 }
 
 type CollectedVerification = (
@@ -99,7 +138,7 @@ fn collect_verification_report(
         report.findings.push(VerificationFinding {
             kind: "verify_error".to_string(),
             message:
-                "Prayfile changed since `Prayfile.lock` was generated. Run `pray install` to refresh the lockfile."
+                "The manifest hash differs from `Prayfile.lock`. Check whether Prayfile changed or another CLI computed the hash. Run `pray plan` before `pray install`."
                     .to_string(),
         });
     }

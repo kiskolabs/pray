@@ -13,6 +13,8 @@ module Pray
     end
 
     def validate_records(data, complete)
+      check_evidence(data)
+
       validate_header(data) if complete
       optional_string(data, "environment")
       %w[source package target managed_span provisioned].each do |field|
@@ -23,14 +25,28 @@ module Pray
           raise Error.parse("lockfile", "#{field} must be an array of tables")
         end
         rows.each { |row| validate_fields(field, row) } if complete
-        if field == "managed_span" && rows.uniq { |row| [row["target"], row["id"]] }.size != rows.size
-          raise Error.parse("lockfile", "duplicate managed marker ID in target")
-        end
+        validate_identities(field, rows)
       end
       %w[upstream git_upstream].each do |field|
         if data["package"]&.any? { |package| package.key?(field) && !package[field].is_a?(Hash) }
           raise Error.parse("lockfile", "package.#{field} must be a table")
         end
+      end
+    end
+
+    def check_evidence(record)
+      %w[verification_record render_digest annotation_provenance].each do |key|
+        raise Error.unsupported("lockfile #{key}") if record.key?(key)
+      end
+    end
+
+    def validate_identities(field, rows)
+      rows.each { |row| check_evidence(row) }
+      if field == "package" && rows.uniq { |row| row["name"] }.size != rows.size
+        raise Error.parse("lockfile", "duplicate package name")
+      end
+      if field == "managed_span" && rows.uniq { |row| [row["target"], row["id"]] }.size != rows.size
+        raise Error.parse("lockfile", "duplicate managed marker ID in target")
       end
     end
 

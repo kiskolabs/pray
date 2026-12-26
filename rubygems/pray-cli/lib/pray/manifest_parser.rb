@@ -63,10 +63,8 @@ module Pray
           apply_tree_or_folder(manifest, statement, Regexp.last_match(1))
         when /\Afile (.+)\z/
           parse_file_block(manifest, Regexp.last_match(1))
-        when /\Aagent (.+)\z/
-          apply_agent_package(manifest, Regexp.last_match(1))
-        when /\Apackage (.+)\z/
-          upsert_package(manifest, parse_package_with_groups(Regexp.last_match(1)))
+        when /\A(agent|package) (.+)\z/
+          apply_package(manifest, Regexp.last_match(1), Regexp.last_match(2))
         when /\A(?:pray|use|include) (.+)\z/
           apply_pray_statement(manifest, Regexp.last_match(1), nil)
         when /\Alocal (.+)\z/
@@ -127,9 +125,9 @@ module Pray
         parse_destination_block(manifest, rest, "tree")
       end
 
-      def apply_agent_package(manifest, rest)
-        manifest.note_deprecated_keyword("agent")
-        upsert_package(manifest, parse_package_with_groups(rest))
+      def apply_package(manifest, keyword, rest)
+        manifest.note_deprecated_keyword("agent") if keyword == "agent"
+        upsert_package(manifest, package_with_groups(*parse_call(rest)))
       end
 
       def apply_unbound_local(manifest, rest)
@@ -138,8 +136,8 @@ module Pray
         upsert_local(manifest, local)
       end
 
-      def parse_package_with_groups(rest)
-        package = parse_package_decl(rest)
+      def package_with_groups(values, keywords)
+        package = package_from_call(values, keywords)
         package.groups = @group_stack.last&.dup || []
         package
       end

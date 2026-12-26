@@ -1,5 +1,5 @@
 Package::Specification.new do |spec|
-  spec.name = "prayer-publisher"
+  spec.name = "kiskolabs/prayer-publisher"
   spec.version = "0.1.1"
   spec.license = "MIT"
   spec.authors = ["pray contributors"]

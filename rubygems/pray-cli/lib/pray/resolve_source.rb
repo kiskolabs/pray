@@ -4,6 +4,13 @@ module Pray
   module ResolveSource
     module_function
 
+    def package_source(project, declaration)
+      return if declaration.path || declaration.tarball
+
+      sources = project.manifest.sources.to_h { |source| [source.name, source] }
+      sources[implied_source_name(declaration, sources)]
+    end
+
     def implied_source_name(declaration, sources)
       return declaration.source if declaration.source
 

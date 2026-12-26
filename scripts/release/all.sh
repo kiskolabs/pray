@@ -113,6 +113,7 @@ if [[ -n "${ONLY_STEP}" ]]; then
 fi
 
 print_resume_hint() {
+  if [[ "${CURRENT_STEP}" == "preflight" ]]; then return 0; fi
   local hint
   hint="$(release_steps_resume_hint "${CURRENT_STEP}")"
   if [[ -n "${hint}" ]]; then
@@ -190,6 +191,14 @@ if [[ -n "${FROM_STEP}" ]]; then
 fi
 if [[ -n "${ONLY_STEP}" ]]; then
   echo "running only ${ONLY_STEP}"
+fi
+
+# Validate the selected distribution before any earlier irreversible step.
+if [[ ${#DISTRIBUTION_ARGS[@]} -gt 0 ]] && step_enabled distribution "${SKIP_DISTRIBUTION}"; then
+  CURRENT_STEP="preflight"
+  "${SCRIPT_DIR}/distribution.sh" --dry-run "${DISTRIBUTION_ARGS[@]}"
+  CURRENT_STEP=""
+  if [[ "${MODE}" == "dry-run" ]]; then SKIP_DISTRIBUTION=1; fi
 fi
 
 run_step crates "${SKIP_CRATES}" "${SCRIPT_DIR}/crates.sh" "${REGISTRY_FLAG}"

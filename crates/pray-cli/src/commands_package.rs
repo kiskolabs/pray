@@ -1,5 +1,5 @@
 use crate::auth_client::{login_with_passkey, login_with_ssh_agent};
-use crate::materialize::{materialize_package_directory, write_package_archive};
+use crate::materialize::{materialize_vendor, write_package_archive};
 use crate::project_paths::{
     lockfile_path, manifest_path, resolve_project, resolve_project_with_options, workspace_root,
 };
@@ -126,7 +126,9 @@ pub(crate) fn vendor_command() -> PrayResult<()> {
             }
         }
         if package.root != output_directory {
-            materialize_package_directory(package, &output_directory)?;
+            materialize_vendor(package, &output_directory, |staging| {
+                pray_core::registry_vendor::write_local_snapshot(&project, package, staging)
+            })?;
         }
     }
     Ok(())

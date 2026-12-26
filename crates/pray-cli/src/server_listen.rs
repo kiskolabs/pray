@@ -29,7 +29,7 @@ pub fn run_server(root: PathBuf, host: String, port: u16, allow_open_push: bool)
         "Serving {} on http://{}:{}",
         root.display(),
         host,
-        port
+        listener.local_addr()?.port()
     ));
     let auth = ServeAuth::http(host, allow_open_push);
     let timeout = Duration::from_secs(SERVE_SOCKET_TIMEOUT_SECS);

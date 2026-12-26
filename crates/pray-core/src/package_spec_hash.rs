@@ -1,7 +1,7 @@
 use super::PackageSpec;
-use crate::hashing::prefixed_hex_digest;
+use crate::hashing::{sha256_prefixed, sha256_stream};
 use crate::PrayResult;
-use sha2::{Digest, Sha256};
+use sha2::Digest;
 use std::collections::BTreeMap;
 
 impl PackageSpec {
@@ -55,23 +55,15 @@ impl PackageSpec {
     pub fn tree_hash_from_file_bytes(file_bytes: &BTreeMap<String, Vec<u8>>) -> PrayResult<String> {
         // BTreeMap keys are already sorted; stream the same bytes the prior
         // string builder emitted so the digest stays identical.
-        let mut hasher = Sha256::new();
-        for (path, bytes) in file_bytes {
-            hasher.update(b"file\0regular\0");
-            hasher.update(path.as_bytes());
-            hasher.update(b"\0");
-            hasher.update(b"sha256:");
-            update_hex(&mut hasher, Sha256::digest(bytes));
-            hasher.update(b"\n");
-        }
-        Ok(prefixed_hex_digest(hasher.finalize()))
-    }
-}
-
-fn update_hex(hasher: &mut Sha256, digest: impl AsRef<[u8]>) {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    for byte in digest.as_ref() {
-        hasher.update([HEX[(byte >> 4) as usize], HEX[(byte & 0xf) as usize]]);
+        Ok(sha256_stream(|hasher| {
+            for (path, bytes) in file_bytes {
+                hasher.update(b"file\0regular\0");
+                hasher.update(path.as_bytes());
+                hasher.update(b"\0");
+                hasher.update(sha256_prefixed(bytes));
+                hasher.update(b"\n");
+            }
+        }))
     }
 }
 

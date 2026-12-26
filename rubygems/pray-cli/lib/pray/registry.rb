@@ -17,7 +17,7 @@ require_relative "git_materialize"
 module Pray
   RegistryPackageVersion = Struct.new(
     :version, :artifact, :artifact_hash, :tree_hash, :yanked, :targets, :exports,
-    :signer, :signer_fingerprint, :published_at, :signature, :derived_metadata,
+    :signer, :signer_fingerprint, :signer_public_key, :published_at, :signature, :derived_metadata,
     :license, :homepage, :source_code_uri, :changelog_uri
   ) do
     def initialize(yanked: false, targets: [], exports: [], **fields)
@@ -54,14 +54,17 @@ module Pray
       end
 
       metadata = fetch_package_metadata(source_url, declaration.name, offline: offline)
-      resolve_selected(project_root, source_url, source_url, declaration, metadata, preferred_version, strict, offline) do |artifact|
+      resolve_selected(project_root, source_url, declaration, metadata, preferred_version, strict, offline) do |artifact|
         read_artifact_bytes(source_url, artifact)
       end
     end
 
     def resolve_local_registry_package_root(project_root, source_key, source_root, declaration, preferred_version: nil, offline: false, strict: false)
       metadata_path = registry_metadata_path(source_root, declaration.name)
-      unless File.exist?(metadata_path)
+      detached = !File.exist?(source_root)
+      saved, archive = snapshot(project_root, source_key, declaration.name, preferred_version) if offline || detached
+      saved = nil unless detached
+      unless File.exist?(metadata_path) || saved
         raise Error.resolution(
           "package #{declaration.name} not found in distribution #{source_root.inspect}. " \
           "Missing #{metadata_path}. Check the package name, version constraint `#{declaration.constraint}`, " \
@@ -69,22 +72,23 @@ module Pray
         )
       end
 
-      metadata = parse_metadata(File.read(metadata_path, encoding: "UTF-8"))
-      resolve_selected(project_root, source_key, source_root, declaration, metadata, preferred_version, strict, offline) do |artifact|
+      metadata = saved || parse_metadata(File.read(metadata_path, encoding: "UTF-8"))
+      resolve_selected(project_root, source_key, declaration, metadata, preferred_version, strict, offline, archive) do |artifact|
         read_local_artifact_bytes(source_root, artifact, offline: offline)
       end
     end
 
-    def resolve_selected(project_root, source_key, origin, declaration, metadata, preferred_version, strict, offline)
+    def resolve_selected(project_root, source_key, declaration, metadata, preferred_version, strict, offline, archive = nil)
       selected = select_package_version(metadata, declaration.constraint, preferred_version, strict: strict)
       require_integrity_fields!(declaration.name, selected)
-      cache_directory = local_package_directory(project_root, source_key, declaration, selected, offline)
+      Trust.enforce_registry_rule!(source_key, selected)
+      cache_directory = local_package_directory(project_root, source_key, declaration, selected, offline && !archive)
 
       unless cache_ready?(cache_directory, selected)
-        raise Error.resolution(offline_package_error(declaration.name, selected.version)) if offline
+        raise Error.resolution(offline_package_error(declaration.name, selected.version)) if offline && !archive
 
         RegistryInstall.install_artifact_to_cache(
-          cache_directory, declaration, selected, yield(selected.artifact), source_url: origin
+          cache_directory, declaration, selected, archive || yield(selected.artifact), source_url: source_key
         )
       end
 
@@ -175,14 +179,15 @@ module Pray
 
     def verify_registry_signature!(declaration, selected, artifact_bytes)
       return unless selected.signature
+      return Trust.verified_publisher(selected) if selected.signature.start_with?("ed25519:")
 
-      unless selected.signer && selected.tree_hash
+      unless selected.tree_hash
         raise Error.integrity(
           "package signature metadata incomplete for #{declaration.name} #{selected.version}"
         )
       end
 
-      expected = registry_artifact_signature(artifact_bytes, selected.tree_hash, selected.signer)
+      expected = registry_artifact_signature(artifact_bytes, selected.tree_hash, selected.signer, selected.signer_fingerprint)
       return if expected == selected.signature
 
       raise Error.integrity(
@@ -257,9 +262,12 @@ module Pray
       end
     end
 
-    def registry_artifact_signature(artifact_bytes, tree_hash, signer)
-      payload = artifact_bytes + "\0".b + tree_hash.b + "\0".b + signer.b
-      Hashing.sha256_prefixed(payload)
+    def registry_artifact_signature(artifact_bytes, tree_hash, signer, fingerprint = nil)
+      normalized = fingerprint.to_s.strip.upcase(:ascii)
+      signer = normalized.start_with?("SHA256:", "SHA512:", "MD5:") ? normalized : signer.to_s.strip
+      raise Error.integrity("package signature missing signer") if signer.empty?
+
+      Hashing.sha256_stream { |digest| digest << artifact_bytes << "\0" << tree_hash << "\0" << signer }
     end
   end
 end

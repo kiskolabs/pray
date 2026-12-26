@@ -18,7 +18,7 @@ module Pray
       end
 
       verify_registry_signature!(declaration, selected, artifact_bytes)
-      Trust.verify_publisher_fingerprint!(source_url, selected) if source_url
+      Trust.enforce_registry_rule!(source_url, selected) if source_url
       Archive.unpack_praypkg(artifact_bytes, cache_directory)
       spec_path = Resolve.find_prayspec_file(cache_directory)
       spec = Pray.parse_package_spec(File.read(spec_path))
@@ -45,6 +45,51 @@ module Pray
       File.join(project_root, relative)
     end
 
+    def save_snapshot(project, package, candidate)
+      source = ResolveSource.package_source(project, package.declaration)
+      return unless source && ["registry", "static index"].include?(source.kind) && local_source?(source.url)
+
+      root = RegistryPaths.local_registry_root(project.project_root, source.url)
+      name = package.spec.name
+      selected = snapshot_version(root, package)
+      bytes = read_local_artifact_bytes(root, selected.artifact)
+      raise Error.integrity("registry archive changed for #{name}") unless Hashing.sha256_prefixed(bytes) == package.artifact_hash
+
+      base = File.join(candidate, ".pray-#{Hashing.sha256_hex(source.url)}")
+      File.write("#{base}.praypkg", bytes, mode: "wbx")
+      File.write("#{base}.json", JSON.generate({name: name, versions: [selected.to_h.compact]}), mode: "wx")
+    end
+
+    def snapshot_version(root, package)
+      name = package.spec.name
+      metadata = parse_metadata(SourcePath.read(root, "v1/packages/#{name}.json", "metadata"))
+      rows = metadata.versions.select { |entry| entry.version == package.spec.version }
+      unless metadata.name == name && rows.one? && rows.first.artifact_hash == package.artifact_hash &&
+          rows.first.tree_hash == package.tree_hash
+        raise Error.integrity("registry metadata changed for #{name}")
+      end
+      rows.first
+    end
+
+    def snapshot(root, source, name, version)
+      return unless version
+
+      vendor = vendor_directory(root, name, version)
+      base = ".pray-#{Hashing.sha256_hex(source)}"
+      return unless File.file?(File.join(vendor, "#{base}.json"))
+
+      metadata = parse_metadata(SourcePath.read(vendor, "#{base}.json", "registry metadata"))
+      bytes = SourcePath.read(vendor, "#{base}.praypkg", "registry archive")
+      row = Pray.read_lockfile(File.join(root, "Prayfile.lock")).package.find { |item| item.name == name }
+      entry = metadata.versions.first
+      unless row && row.version == version && metadata.name == name && metadata.versions.one? &&
+          entry.version == version && row.tree_hash == entry.tree_hash && row.artifact_hash == entry.artifact_hash &&
+          Hashing.sha256_prefixed(bytes) == row.artifact_hash
+        raise Error.integrity("invalid registry snapshot for #{name}")
+      end
+      [metadata, bytes]
+    end
+
     def local_package_directory(root, source, declaration, selected, offline)
       cache = registry_cache_directory(root, source, declaration.name, selected.version)
       return cache unless offline
@@ -57,7 +102,7 @@ module Pray
       unless spec.tree_hash_for_root(vendor) == selected.tree_hash
         raise Error.integrity("vendored package tree hash mismatch for #{declaration.name} #{selected.version}")
       end
-      Trust.verify_publisher_fingerprint!(source, selected)
+      Trust.enforce_registry_rule!(source, selected)
       vendor
     end
 

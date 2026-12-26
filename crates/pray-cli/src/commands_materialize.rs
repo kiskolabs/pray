@@ -28,7 +28,7 @@ pub(crate) fn install_command(
     } else {
         Some(MaterializationMode::Install)
     };
-    materialize_command(locked, frozen, report_mode, resolve_options, import)
+    materialize_command(locked, frozen, report_mode, resolve_options, import, true)
 }
 
 pub(crate) fn apply_command() -> PrayResult<()> {
@@ -38,6 +38,7 @@ pub(crate) fn apply_command() -> PrayResult<()> {
         Some(MaterializationMode::Apply),
         ResolveOptions::default(),
         GitImport::Standard,
+        false,
     )?;
     Ok(())
 }
@@ -48,9 +49,15 @@ pub(crate) fn materialize_command(
     report_mode: Option<MaterializationMode>,
     resolve_options: ResolveOptions,
     import: GitImport,
+    repair_legacy: bool,
 ) -> PrayResult<Option<MaterializationPreview>> {
     let manifest = read_manifest_text(&manifest_path())?;
-    let lock = read_lock()?;
+    let mut lock = read_lock()?;
+    let repairing = repair_legacy
+        && !locked
+        && !frozen
+        && import == GitImport::Standard
+        && restore_source(&manifest, &mut lock)?;
     let lockfile_path = lockfile_path();
     let previous_lockfile = lock
         .as_deref()
@@ -117,7 +124,16 @@ pub(crate) fn materialize_command(
     }
 
     let lockfile = build_lockfile(&project, &laid_out, previous_lockfile.as_ref())?;
-    let preview = if report_mode.is_some() {
+    if repairing
+        && previous_lockfile
+            .as_ref()
+            .is_none_or(|old| old.canonicalized().package != lockfile.package)
+    {
+        return Err(PrayError::Verify(
+            "legacy repair would change package pins".into(),
+        ));
+    }
+    let mut preview = if report_mode.is_some() {
         Some(build_materialization_preview(
             &project,
             &laid_out,
@@ -128,10 +144,14 @@ pub(crate) fn materialize_command(
     } else {
         None
     };
+    if let Some(report) = preview.as_mut().filter(|_| repairing) {
+        report.lockfile = crate::apply_report::LockfileChange::Updated;
+    }
     write_outputs()?;
-    if !previous_lockfile
-        .as_ref()
-        .is_some_and(|previous| lockfile.equivalent_to(previous))
+    if repairing
+        || !previous_lockfile
+            .as_ref()
+            .is_some_and(|previous| lockfile.equivalent_to(previous))
     {
         pray_core::transaction::replace_checked(
             &lockfile_path,
@@ -143,6 +163,49 @@ pub(crate) fn materialize_command(
         print_materialization_report(preview, mode);
     }
     Ok(preview)
+}
+
+// The resolver reads the lock again. Journal the complete candidate so any
+// later failure, including changed pins, restores the exact original bytes.
+fn restore_source(manifest: &str, lock: &mut Option<String>) -> PrayResult<bool> {
+    use pray_core::lockfile::parse_lockfile;
+    let Some(text) = lock.as_ref().filter(|s| s.contains("pray 1.27.0")) else {
+        return Ok(false);
+    };
+    if parse_lockfile(text).is_ok() {
+        return Ok(false);
+    }
+    let candidate = format!("source = []\n{text}");
+    let Ok(old) = parse_lockfile(&candidate) else {
+        return Ok(false);
+    };
+    let recipe = pray_core::manifest::parse_manifest(manifest)?;
+    if old.generated_by != "pray 1.27.0"
+        || old.prayfile_lock != "1"
+        || old.spec != "0.1"
+        || !recipe.sources.is_empty()
+        || recipe.packages.is_empty()
+        || recipe
+            .packages
+            .iter()
+            .any(|p| p.path.is_none() || p.git.is_some() || p.source.is_some())
+        || old.package.is_empty()
+        || old.package.iter().any(|p| {
+            p.source.is_some()
+                || p.upstream.is_some()
+                || p.git_upstream.is_some()
+                || p.artifact != format!("path:{}", p.path)
+        })
+    {
+        return Ok(false);
+    }
+    pray_core::transaction::replace_checked(
+        &lockfile_path(),
+        Some(text.as_bytes()),
+        candidate.as_bytes(),
+    )?;
+    *lock = Some(candidate);
+    Ok(true)
 }
 
 #[cfg(test)]

@@ -21,7 +21,7 @@ const PACKAGE_COMMANDS = [
 const DISTRIBUTION_COMMANDS = [
   "yank <package> <version> [--root PATH|--to NAME] [--undo]",
   "license                                inspect locked licenses and notices",
-  "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--signing-key PATH] [--strict|--metadata-only]",
+  "publish [--root PATH|--server URL|--to NAME] [--dry-run] [--signing-key PATH] [--resign] [--strict|--metadata-only]",
   "login --server URL --email EMAIL",
   "serve [--root PATH | --to NAME] [--host HOST] [--port PORT] [--stdio]",
   "sync [--root PATH] [--peer URL ...]",
@@ -29,7 +29,7 @@ const DISTRIBUTION_COMMANDS = [
 ];
 
 const TRUST_COMMANDS = [
-  "trust list|show|add-key|remove-key|set-signed|set-allow|import-repo|import-registry|check",
+  "trust list|show|add-key|remove-key|set-signed|set-require-signed-packages|set-allow|import-repo|import-registry|check",
 ];
 
 const INSPECT_COMMANDS = [
@@ -148,15 +148,15 @@ const COMMAND_HELP: Record<string, string> = {
   trust:
     "manage client trust policy for remote sources\n\n" +
     "Usage: pray trust <subcommand>\n\n" +
-    "Subcommands: list, show, add-key, remove-key, set-signed, set-allow, import-repo, import-registry, check",
+    "Subcommands: list, show, add-key, remove-key, set-signed, set-require-signed-packages, set-allow, import-repo, import-registry, check",
   init: "create a starter Prayfile\n\nUsage: pray init [--targets tool_a,tool_b]",
   publish:
     "upload path packages to a registry or local root\n\n" +
-    "Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--signing-key PATH] [--strict|--metadata-only]\n\n" +
+    "Usage: pray publish [--root PATH] [--server URL ...] [--to NAME] [--dry-run] [--signing-key PATH] [--resign] [--strict|--metadata-only]\n\n" +
     "Prayfile publish remotes supply dests when flags are omitted.\n" +
-    "Live publish prints published or unchanged lines and a short count footer.\n" +
-    "--dry-run prints the planned lines without writing.\n" +
-    "--signing-key PATH signs package releases with an Ed25519 key.\n" +
+    "--dry-run prints the plan. Live runs report published and unchanged counts.\n" +
+    "--signing-key PATH or PRAY_SIGNING_KEY selects a 32-byte raw Ed25519 seed file.\n" +
+    "--resign rebuilds and signs selected local releases, including unchanged versions.\n" +
     "Global -q/--quiet suppresses this stdout; -v/--verbose adds artifact paths.",
   serve:
     "run a local registry server\n\n" +
@@ -197,8 +197,9 @@ const COMMAND_HELP: Record<string, string> = {
   package:
     "Usage: pray package [--strict|--metadata-only]\nList LICENSE or LICENSE-* for a declared license.\n--strict applies publish checks and detects omitted notices.\n--metadata-only permits an identifier without packaged text.",
   version:
-    "print the pray CLI version\n\n" +
-    "Usage: pray version\n       pray -V | --version",
+    "print the pray CLI version\n\nUsage: pray version\n       pray -V | --version",
+  token: "Usage: pray token create|revoke [options]\nUse the Rust CLI.",
+  completion: "Usage: pray completion bash|zsh|fish\nUse the Rust CLI.",
   help:
     "show help for pray or one command\n\n" +
     "Usage: pray help [command]\n       pray [command] --help",

@@ -34,6 +34,8 @@ export function normalizeLockfileArtifact(
 }
 
 function lexicalNormalizePath(path: string): string {
+  // resolve() already normalized absolute POSIX paths without backslashes.
+  if (path.startsWith("/") && !path.includes("\\")) return path;
   const segments = path.split(/[/\\]/);
   const normalized: string[] = [];
   for (const segment of segments) {

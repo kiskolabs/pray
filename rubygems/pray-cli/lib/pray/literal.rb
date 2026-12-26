@@ -51,17 +51,18 @@ module Pray
     end
 
     def each_top_level(input, token)
-      return unless input.include?(token)
+      return if token.empty? || !input.include?(token)
 
       depth = 0
       quote = nil
       escaped = false
-      first = token[0]
-      input.each_char.with_index do |character, index|
+      first = token.ord
+      # Callers slice by character offset, including after non-ASCII text.
+      input.each_codepoint.with_index do |character, index|
         if quote
           if escaped
             escaped = false
-          elsif character == "\\"
+          elsif character == 92 # backslash
             escaped = true
           elsif character == quote
             quote = nil
@@ -71,9 +72,9 @@ module Pray
 
         yield index if depth.zero? && character == first && input[index, token.length] == token
         case character
-        when '"', "'" then quote = character
-        when "[", "{", "(" then depth += 1
-        when "]", "}", ")" then depth -= 1
+        when 34, 39 then quote = character # double or single quote
+        when 91, 123, 40 then depth += 1
+        when 93, 125, 41 then depth -= 1
         end
       end
     end

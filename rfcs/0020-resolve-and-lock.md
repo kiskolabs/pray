@@ -410,6 +410,12 @@ Expected behavior:
 
 ## Implementation notes
 
+The three readers use a single package name as the resolution key. Duplicate names fail parsing before indexing, even if both rows are identical. The install exception for a historical path-only producer restores only an omitted empty source collection. The recipe must declare only path packages and no sources. The previous package records must be local and survive resolution unchanged. The write journal covers repair and materialization together. A frozen or locked install cannot repair a lock.
+
+For §31.1 and §32.2, these readers refuse `verification_record`, `render_digest` and `annotation_provenance` at the root or on a source, package, target, managed span or provisioned row (exit 8). The example in §32 illustrates the extended format. Support for validating those claims remains open. Do not infer authentication of other unknown fields.
+
+Strict verification compares the multiset of target, package, export, source checksum and ideal checksum against a fresh render. A marker ID shared with the fresh render must retain its binding. Other opaque IDs still pair lock rows with file markers. For those rows the comparison cannot distinguish permutations with identical evidence. Unlisted prayspec declarations fall outside the RFC 0011 file hash.
+
 Modules: `resolve`, `resolve_deps`, `resolve_exports`, `resolve_git*`, `resolve_queue`, `constraint`, `dependency_graph`. Cycle rejection shipped in changelog 1.6.0.
 
 Fetch and registry HTTP/SSH/torrent live in `crates/pray-core` (`fetch.rs`, `registry_*.rs`) and in `crates/pray-transport`.

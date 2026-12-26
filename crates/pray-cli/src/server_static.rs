@@ -8,12 +8,28 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
 pub(crate) fn confession_response(root: &Path, body: &[u8]) -> PrayResult<Response> {
-    let confession: ConfessionSubmission =
-        serde_json::from_slice(body).map_err(|error| PrayError::Parse {
-            kind: "confession",
-            message: error.to_string(),
-        })?;
+    let invalid = || response_with_status(400, "text/plain", b"invalid confession".to_vec());
+    let Ok(confession) = serde_json::from_slice::<ConfessionSubmission>(body) else {
+        return Ok(invalid());
+    };
+    if confession.package.trim().is_empty()
+        || confession.version.trim().is_empty()
+        || !matches!(confession.status.as_str(), "accepted" | "rejected")
+        || confession
+            .span_id
+            .as_ref()
+            .is_some_and(|id| id.trim().is_empty())
+    {
+        return Ok(invalid());
+    }
     let confession_path = root.join("v1/confessions.jsonl");
+    if root.join("v1").is_symlink() || confession_path.is_symlink() {
+        return Ok(response_with_status(
+            403,
+            "text/plain",
+            b"forbidden".to_vec(),
+        ));
+    }
     if let Some(parent) = confession_path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -23,7 +39,7 @@ pub(crate) fn confession_response(root: &Path, body: &[u8]) -> PrayResult<Respon
         .open(&confession_path)?;
     let line = serde_json::to_string(&confession)
         .map_err(|error| PrayError::Manifest(error.to_string()))?;
-    writeln!(file, "{line}")?;
+    file.write_all(format!("{line}\n").as_bytes())?;
     let response_body = serde_json::json!({
         "status": "ok",
         "package": confession.package,

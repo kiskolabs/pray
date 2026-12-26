@@ -154,8 +154,7 @@ module Pray
         paths
       end
 
-      def parse_package_decl(rest)
-        values, keywords = parse_call(rest)
+      def package_from_call(values, keywords)
         raise Error.parse("manifest", "agent missing name") if values.empty?
 
         file = keywords["file"]&.as_string

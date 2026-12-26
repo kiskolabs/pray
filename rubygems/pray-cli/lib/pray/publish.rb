@@ -16,8 +16,10 @@ module Pray
   module Publish
     module_function
 
-    def publish_to_root(project, root, signer: "local", signer_fingerprint: nil, dest_name: nil, target: nil, mode: :standard)
+    def publish_to_root(project, root, signer: "local", signer_fingerprint: nil, signing_key: nil, resign: false, dest_name: nil, target: nil, mode: :standard)
       project.packages.each { |package| PackageLicense.check!(package, mode, publish: true) }
+      raise Error.usage("publish --resign requires a signing key") if resign && !signing_key
+
       root = File.expand_path(root)
       dest_name ||= root
       target ||= root
@@ -32,7 +34,7 @@ module Pray
         metadata = load_registry_package_metadata(metadata_path, package.declaration.name)
         existing = metadata.versions.find { |entry| entry.version == package.spec.version }
         stored_artifact = stored_package_artifact(root, artifact_path, package, existing)
-        if stored_artifact && TorrentManifest.descriptor_present?(root, artifact_path, distribution) &&
+        if !resign && stored_artifact && TorrentManifest.descriptor_present?(root, artifact_path, distribution) &&
             stored_publish_matches?(stored_artifact, package, existing)
           package_names << package.declaration.name
           # Intent: unchanged packages keep on-disk catalog bytes (newline, key order).
@@ -42,6 +44,9 @@ module Pray
         end
 
         archive_bytes = Archive.build_package_archive_bytes(package)
+        version_entry = published_registry_package_version(
+          package, signer, signer_fingerprint, archive_bytes, artifact_path, signing_key: signing_key
+        )
         write_output_bytes(File.join(root, artifact_path), archive_bytes)
         TorrentManifest.write(
           root,
@@ -50,13 +55,6 @@ module Pray
           artifact_path: artifact_path,
           archive_bytes: archive_bytes,
           settings: distribution
-        )
-        version_entry = published_registry_package_version(
-          package,
-          signer,
-          signer_fingerprint,
-          archive_bytes,
-          artifact_path
         )
         preserve_existing_publish_metadata(metadata, version_entry, stored_artifact)
         metadata.versions.reject! { |entry| entry.version == version_entry.version }
@@ -72,7 +70,7 @@ module Pray
       stats
     end
 
-    def publish_to_server(project, server_url, signer: "local", signer_fingerprint: nil, dest_name: nil, target: nil, mode: :standard)
+    def publish_to_server(project, server_url, signer: "local", signer_fingerprint: nil, signing_key: nil, dest_name: nil, target: nil, mode: :standard)
       project.packages.each { |package| PackageLicense.check!(package, mode, publish: true) }
       dest_name ||= server_url
       target ||= server_url
@@ -81,10 +79,13 @@ module Pray
       project.packages.each do |package|
         archive_bytes = Archive.build_package_archive_bytes(package)
         artifact_path = registry_artifact_path(package.declaration.name, package.spec.version)
-        Registry.http_put(join_url(server_url, artifact_path), "application/octet-stream", archive_bytes)
+        version_entry = published_registry_package_version(
+          package, signer, signer_fingerprint, archive_bytes, artifact_path, signing_key: signing_key
+        )
+        Registry.http_put(Registry.join_url(server_url, artifact_path), "application/octet-stream", archive_bytes)
         if distribution.allows_torrent?
           Registry.http_put(
-            join_url(server_url, TorrentManifest.path_for(artifact_path)),
+            Registry.join_url(server_url, TorrentManifest.path_for(artifact_path)),
             "application/json",
             TorrentManifest.bytes(
               name: package.declaration.name,
@@ -96,20 +97,9 @@ module Pray
           )
         end
 
-        metadata = RegistryPackageMetadata.new(
-          name: package.declaration.name,
-          versions: [
-            published_registry_package_version(
-              package,
-              signer,
-              signer_fingerprint,
-              archive_bytes,
-              artifact_path
-            )
-          ]
-        )
+        metadata = RegistryPackageMetadata.new(name: package.declaration.name, versions: [version_entry])
         Registry.http_put(
-          join_url(server_url, "v1/packages/#{package.declaration.name}.json"),
+          Registry.join_url(server_url, "v1/packages/#{package.declaration.name}.json"),
           "application/json",
           JSON.pretty_generate(metadata_to_hash(metadata))
         )
@@ -145,8 +135,8 @@ module Pray
     end
     private_class_method :report_published, :report_unchanged
 
-    def published_registry_package_version(package, signer, signer_fingerprint, archive_bytes, artifact_path)
-      RegistryPackageVersion.new(
+    def published_registry_package_version(package, signer, signer_fingerprint, archive_bytes, artifact_path, signing_key: nil)
+      row = RegistryPackageVersion.new(
         version: package.spec.version,
         artifact: artifact_path,
         artifact_hash: Hashing.sha256_prefixed(archive_bytes),
@@ -161,9 +151,14 @@ module Pray
         source_code_uri: package.spec.source_code_uri,
         changelog_uri: package.spec.changelog_uri,
         published_at: Time.now.to_i,
-        signature: Registry.registry_artifact_signature(archive_bytes, package.tree_hash, signer),
         derived_metadata: DerivedMetadata.from_package_root(package.root, package.spec)
       )
+      if signing_key
+        Ed25519.sign_package!(row, signing_key)
+      else
+        row.signature = Registry.registry_artifact_signature(archive_bytes, package.tree_hash, signer, signer_fingerprint)
+      end
+      row
     end
 
     def stored_package_artifact(root, artifact_path, package, existing)
@@ -179,17 +174,14 @@ module Pray
       artifact_bytes
     end
 
-    # A stored row is current when its own recorded signature still authenticates the
-    # stored artifact. The check deliberately ignores who is publishing now: a row signed
-    # by another publisher is still a valid attestation of identical bytes, and rewriting
-    # it would restate authorship without republishing anything. A row carrying no
-    # signature is not current, so publish repairs it.
+    # Verify the stored identity. Only --resign replaces a valid signature.
     def stored_publish_matches?(artifact_bytes, package, existing)
-      return false if existing.signer.nil? || existing.signature.nil?
+      return false unless existing.signature
 
-      existing.signature == Registry.registry_artifact_signature(
-        artifact_bytes, package.tree_hash, existing.signer
-      )
+      Registry.verify_registry_signature!(package.declaration, existing, artifact_bytes)
+      true
+    rescue Error
+      false
     end
 
     def stored_prayspec_matches?(artifact_bytes, package_root)
@@ -223,25 +215,17 @@ module Pray
 
     def write_registry_index(root, index)
       path = File.join(root, "v1", "index.json")
-      FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, JSON.pretty_generate({"spec" => index.spec, "packages" => index.packages}))
+      write_output_bytes(path, JSON.pretty_generate(index.to_h))
     end
 
     def load_registry_package_metadata(path, package_name)
-      if File.exist?(path)
-        data = JSON.parse(File.read(path, encoding: "UTF-8"))
-        RegistryPackageMetadata.new(
-          name: data["name"],
-          versions: Array(data["versions"]).map { |entry| Registry.version_from_hash(entry) }
-        )
-      else
-        RegistryPackageMetadata.new(name: package_name, versions: [])
-      end
+      return Registry.parse_metadata(File.read(path, encoding: "UTF-8")) if File.exist?(path)
+
+      RegistryPackageMetadata.new(name: package_name)
     end
 
     def write_registry_package_metadata(path, metadata)
-      FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, JSON.pretty_generate(metadata_to_hash(metadata)), encoding: "UTF-8")
+      write_output_bytes(path, JSON.pretty_generate(metadata_to_hash(metadata)))
     end
 
     def metadata_to_hash(metadata)
@@ -267,10 +251,6 @@ module Pray
     def write_output_bytes(path, bytes)
       FileUtils.mkdir_p(File.dirname(path))
       File.binwrite(path, bytes)
-    end
-
-    def join_url(base, path)
-      Registry.join_url(base, path)
     end
   end
 end

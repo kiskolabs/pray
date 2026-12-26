@@ -112,7 +112,7 @@ module Pray
       in [:init, targets] then init_command(targets)
       in [:prayer_init, name, directory] then prayer_init_command(name, directory)
       in [:repo_init] then repo_init_command
-      in [:install, flags] then install_command(flags)
+      in [:install, flags] then install_command(flags, repair_legacy: true)
       in [:add, add_args] then add_command(**add_args)
       in [:remove, name] then remove_command(name)
       in [:update, arguments] then update_command(arguments)
@@ -142,12 +142,13 @@ module Pray
       in [:tree] then tree_command
       in [:trust_list, options] then trust_list_command(**options)
       in [:trust_show] then trust_show_command
-      in [:trust_add_key, options] then trust_add_key_command(**options)
-      in [:trust_remove_key, options] then trust_remove_key_command(**options)
+      in [:trust_add_key, {key:, **options}] then trust_add_key_command(key, **options)
+      in [:trust_remove_key, {key:, **options}] then trust_remove_key_command(key, **options)
       in [:trust_set_signed, options] then trust_set_signed_command(**options)
+      in [:trust_set_packages, {match_prefix:, enabled:}] then Trust.set_require_signed_packages(match_prefix, enabled)
       in [:trust_set_allow, options] then trust_set_allow_command(**options)
-      in [:trust_import_repo, options] then trust_import_repo_command(**options)
-      in [:trust_import_registry, options] then trust_import_registry_command(**options)
+      in [:trust_import_repo, {source_url:, **options}] then trust_import_repo_command(source_url, **options)
+      in [:trust_import_registry, {source_url:, **options}] then trust_import_registry_command(source_url, **options)
       in [:trust_check, source] then trust_check_command(source)
       in [:version] then version_command
       end

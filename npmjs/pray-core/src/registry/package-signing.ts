@@ -5,7 +5,7 @@ import {
   sign,
   verify,
 } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readSync } from "node:fs";
 import { PrayError } from "../errors.js";
 import { sha256Prefixed } from "../hashing.js";
 import { normalizeKey } from "../trust/policy-helpers.js";
@@ -24,11 +24,27 @@ export function loadPackageSigningKey(
 ): KeyObject | undefined {
   const configured = path ?? process.env.PRAY_SIGNING_KEY?.trim();
   if (!configured) return undefined;
-  const seed = readFileSync(configured);
-  if (seed.length !== 32)
+  // Detect trailing data without reading an unbounded file.
+  const seed = Buffer.alloc(33);
+  let length = 0;
+  try {
+    const fd = openSync(configured, "r");
+    try {
+      while (length < seed.length) {
+        const n = readSync(fd, seed, length, seed.length - length, null);
+        if (!n) break;
+        length += n;
+      }
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    throw PrayError.usage("cannot read signing key");
+  }
+  if (length !== 32)
     throw PrayError.usage("signing key must contain 32 raw Ed25519 seed bytes");
   return createPrivateKey({
-    key: Buffer.concat([privateKeyPrefix, seed]),
+    key: Buffer.concat([privateKeyPrefix, seed.subarray(0, length)]),
     format: "der",
     type: "pkcs8",
   });

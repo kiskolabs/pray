@@ -215,6 +215,7 @@ RSpec.describe Pray::Registry do
       )
       signed = selected.dup
       signed.signer_fingerprint = "SHA256:publisher"
+      signed.signature = described_class.registry_artifact_signature(artifact_bytes, tree_hash, "SHA256:PUBLISHER")
 
       expect do
         described_class.validate_and_unpack(

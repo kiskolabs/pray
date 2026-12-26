@@ -27,12 +27,14 @@ fn sync_parameters(path: &str) -> serde_json::Value {
     let query = path.split_once('?').map_or("", |(_, query)| query);
     let mut values = query.split('&').filter_map(|pair| {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        (key == "since").then_some(value)
+        matches!(key, "since" | "replay_from").then_some((key, value))
     });
     // Preserve malformed and repeated cursors for validation by the RPC handler.
     match (values.next(), values.next()) {
         (None, _) => json!({}),
-        (Some(value), None) => json!({"since": value.parse::<i64>().ok()}),
+        (Some((key, value)), None) if value.bytes().all(|b| b.is_ascii_digit()) => {
+            json!({(key): value.parse::<i64>().ok()})
+        }
         _ => json!({"since": null}),
     }
 }
@@ -84,9 +86,11 @@ pub(crate) fn http_to_rpc_request(
                 "body": STANDARD.encode(body),
             }),
         ),
-        ("POST", "/v1/confessions") => {
-            rpc_request_with_json_field(request_id, "confession.submit", "confession", body)?
-        }
+        ("POST", "/v1/confessions") => RpcRequest::new(
+            request_id,
+            "confession.submit",
+            json!({"confession": serde_json::from_slice::<serde_json::Value>(body).ok()}),
+        ),
         ("POST", "/v1/auth/register") => {
             rpc_request_with_json_field(request_id, "auth.register", "request", body)?
         }

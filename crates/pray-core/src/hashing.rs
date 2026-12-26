@@ -3,26 +3,30 @@ use sha2::{Digest, Sha256};
 pub const LOCAL_EMBED_PACKAGE: &str = "local";
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let mut output = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        use std::fmt::Write as _;
-        let _ = write!(output, "{byte:02x}");
-    }
-    output
+    hex_digest("", &Sha256::digest(bytes))
 }
 
 pub fn sha256_prefixed(bytes: &[u8]) -> String {
     prefixed_hex_digest(Sha256::digest(bytes))
 }
 
+pub(crate) fn sha256_stream(write: impl FnOnce(&mut Sha256)) -> String {
+    let mut hasher = Sha256::new();
+    write(&mut hasher);
+    prefixed_hex_digest(hasher.finalize())
+}
+
 pub(crate) fn prefixed_hex_digest(digest: impl AsRef<[u8]>) -> String {
-    let digest = digest.as_ref();
-    let mut output = String::with_capacity(7 + digest.len() * 2);
-    output.push_str("sha256:");
+    hex_digest("sha256:", digest.as_ref())
+}
+
+fn hex_digest(prefix: &str, digest: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(prefix.len() + digest.len() * 2);
+    output.push_str(prefix);
     for byte in digest {
-        use std::fmt::Write as _;
-        let _ = write!(output, "{byte:02x}");
+        output.push(HEX[(byte >> 4) as usize] as char);
+        output.push(HEX[(byte & 0xf) as usize] as char);
     }
     output
 }

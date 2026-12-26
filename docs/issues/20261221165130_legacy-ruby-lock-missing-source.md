@@ -22,16 +22,14 @@ Ruby 1.27.0 reads the current lock and reports a clean plan, verify and drift. R
 
 Rust 1.31.0 resolve now returns that parse error. Older Rust resolve ignored the parse error, then treated the existing `AGENTS.md` as unmanaged. Deleting the lock and running 1.31.0 `install --offline` still exits 5 with `Refusing to replace existing AGENTS.md`.
 
-README already tells the operator to restore `source = []` by hand. After that edit, 1.31.0 can parse the lock. `verify` still exits 6 until install rewrites the manifest hash. The rewrite also updates `AGENTS.md`.
+The earlier README told the operator to restore `source = []` by hand. After that edit, 1.31.0 can parse the lock. `verify` still exits 6 until install rewrites the manifest hash. The rewrite also updates `AGENTS.md`.
 
-The reliability work on 2026-12-17 required restoring missing collections only from known project state. The current CLI does not perform that repair, because parse fails first.
+The reliability work on 2026-12-17 required restoring missing collections only from known project state. In 1.31.0 parsing failed before repair.
+
+The [2.0.0 follow-up](20261225095057_pray-2-refinement-and-replay.md) adds a captured Ruby 1.27.0 fixture and separate checks for ordinary repair and frozen refusal in all three clients. A hash mismatch retains exit 6 and asks the operator to check the recipe and the producing CLI. The lock alone cannot establish which input changed.
 
 ## Next
 
-- Add a regression fixture for a Ruby 1.27.0 path-only lock that omits `source`. Reproduce the current parse failure on Rust 1.31.0 and Ruby 1.31.0 before changing the reader.
-- Implement install-time repair that writes only collections known to be empty from the accepted project. Keep package pins. Keep the existing compose target owned. Refuse repair when a missing collection is not known to be empty.
-- After repair, run `plan`, `verify`, `drift` and frozen install on all three clients. Require the destination diff to be reviewable. Preserve equivalent lock bytes on a later no-op install.
-- Decide the operator report when two CLIs compute different manifest hashes for an unchanged `Prayfile`. Keep the current exit 6 until that decision.
 - After a compatible release, rewrite the prayers lock with that CLI and review the `AGENTS.md` diff before commit.
 
 ## Source

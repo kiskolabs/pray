@@ -4,7 +4,7 @@ require "tempfile"
 
 module Pray
   module CLI
-    def publish_command(mode:, roots:, servers:, to: [], dry_run: false)
+    def publish_command(mode:, roots:, servers:, to: [], dry_run: false, signing_key: nil, resign: false)
       project = resolve_current_project
       dests = PublishSelect.resolve_publish_destinations(
         project.manifest.publish_remotes || [],
@@ -16,6 +16,9 @@ module Pray
       if dry_run || selections.size > 1
         selections.flat_map(&:last).uniq(&:object_id).each { |package| PackageLicense.check!(package, mode, publish: true) }
       end
+      signing_key ||= ENV["PRAY_SIGNING_KEY"]&.strip
+      key = Ed25519.load_key(signing_key) unless signing_key.to_s.empty?
+      validate_resign!(key, dests, dry_run) if resign
       if dry_run
         print_publish_plan(selections)
         return
@@ -24,31 +27,22 @@ module Pray
       selections.each do |dest, packages|
         filtered = project.dup
         filtered.packages = packages
-        target = dest.root || dest.server || dest.name
-        if dest.root
-          result = Publish.publish_to_root(
-            filtered,
-            dest.root,
-            dest_name: dest.name,
-            target: target,
-            mode: mode
-          )
-          stats[:published] += result[:published]
-          stats[:unchanged] += result[:unchanged]
+        options = {dest_name: dest.name, target: dest.root || dest.server, signing_key: key, mode: mode}
+        result = if dest.root
+          Publish.publish_to_root(filtered, dest.root, resign: resign, **options)
+        else
+          Publish.publish_to_server(filtered, dest.server, **options)
         end
-        if dest.server
-          result = Publish.publish_to_server(
-            filtered,
-            dest.server,
-            dest_name: dest.name,
-            target: target,
-            mode: mode
-          )
-          stats[:published] += result[:published]
-          stats[:unchanged] += result[:unchanged]
-        end
+        stats[:published] += result[:published]
+        stats[:unchanged] += result[:unchanged]
       end
       print_publish_footer(stats)
+    end
+
+    def validate_resign!(key, dests, dry_run)
+      raise Error.usage("publish --resign requires a signing key") unless key
+      raise Error.usage("publish --resign requires a local root destination") if dests.any?(&:server)
+      raise Error.usage("publish --resign cannot be combined with --dry-run") if dry_run
     end
 
     def selected_publish_packages(project, listed)

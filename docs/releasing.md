@@ -49,12 +49,12 @@ already-published versions are skipped.
 
 ## Commands
 
-Dry-run language registries:
+Build and check the workspace publisher, rehearse a disposable distribution, then run the language registry checks. The rehearsal leaves the selected destination untouched.
 
 ```sh
 make release-dry-run
 # or
-./scripts/release/all.sh
+./scripts/release/all.sh --dry-run --root ./prayers
 ```
 
 Publish crates.io (order is handled by the script). A crate whose version is already on crates.io is skipped so `make release-all` can resume:

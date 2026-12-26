@@ -1,6 +1,4 @@
 {
   "spec": "prayfile-distribution-1",
-  "packages": [
-    "prayer-publisher"
-  ]
+  "packages": []
 }

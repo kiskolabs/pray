@@ -26,20 +26,31 @@ pub fn handle_rpc(root: &Path, auth: &ServeAuth, request: &RpcRequest) -> PrayRe
     let response = match request.method.as_str() {
         "federation.discovery" => federation_discovery_response(root)?,
         "sync.index" => {
-            let since = match request.params.get("since") {
-                None => None,
-                Some(value) => {
-                    let Some(cursor) = value.as_i64().filter(|value| *value >= 0) else {
-                        return Ok(RpcResponse::error(
-                            &request.id,
-                            400,
-                            "since must be a non-negative integer",
-                        ));
-                    };
-                    Some(cursor)
+            let since = request.params.get("since");
+            let replay = request.params.get("replay_from");
+            let lower = match (since, replay) {
+                (None, None) => None,
+                (Some(value), None) | (None, Some(value))
+                    if value.as_i64().is_some_and(|n| n >= 0) =>
+                {
+                    value.as_i64().and_then(|n| {
+                        // Convert an inclusive second to the existing exclusive filter.
+                        if replay.is_some() {
+                            n.checked_sub(1).filter(|n| *n >= 0)
+                        } else {
+                            Some(n)
+                        }
+                    })
+                }
+                _ => {
+                    return Ok(RpcResponse::error(
+                        &request.id,
+                        400,
+                        "provide one non-negative integer for since or replay_from",
+                    ))
                 }
             };
-            federation_index_response_since(root, since)?
+            federation_index_response_since(root, lower)?
         }
         "sync.package" => {
             let package_name = request

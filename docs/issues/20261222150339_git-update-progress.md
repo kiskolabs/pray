@@ -108,6 +108,8 @@ A temporary Git config required signing and used a signer that always exits with
 
 One workspace run returned status 0 instead of 1 for `trust show` with a closed stdout pipe. `cargo test -p pray-cli --test cli_exit_codes` passed all eleven. `ruby tmp/update-audit/pipe.rb` repeated the original test executable twenty times with its concurrent cases and twenty times with the single case. All passed. Cause unconfirmed. Keep the failing assertion and investigate if reproduced.
 
+The [26 December follow-up](20261226071106_client-trust-policy.md#closed-output) reproduced the status during a workspace run, isolated the tests and kept the assertions.
+
 The first `cargo test --no-fail-fast` still ran the two installation suites compiled before their signing fix. The final `cargo test --no-fail-fast` passed with 795 tests and 12 ignored, counting the last summary of each Cargo test target to exclude child-process reruns.
 
 ### Separate compatibility workload

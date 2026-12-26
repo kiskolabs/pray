@@ -1,5 +1,5 @@
 import { PrayError } from "../errors.js";
-import { sha256Prefixed } from "../hashing.js";
+import { sha256Parts } from "../hashing.js";
 import { effectiveRule, normalizeKey } from "../trust/policy-helpers.js";
 import { loadTrustPolicy } from "../trust/store.js";
 import type { TrustRule } from "../trust/types.js";
@@ -9,16 +9,16 @@ import type { RegistryPackageVersion } from "./types.js";
 export function registryArtifactSignature(
   artifactBytes: Buffer,
   treeHash: string,
-  signer: string,
+  signer: string | undefined,
+  fingerprint?: string,
 ): string {
-  const payload = Buffer.concat([
-    artifactBytes,
-    Buffer.from("\0"),
-    Buffer.from(treeHash, "utf8"),
-    Buffer.from("\0"),
-    Buffer.from(signer, "utf8"),
-  ]);
-  return sha256Prefixed(payload);
+  const normalized = fingerprint?.trim().toUpperCase();
+  const identity =
+    normalized && /^(SHA256|SHA512|MD5):/.test(normalized)
+      ? normalized
+      : signer?.trim();
+  if (!identity) throw PrayError.integrity("package signature missing signer");
+  return sha256Parts([artifactBytes, "\0", treeHash, "\0", identity]);
 }
 
 export function verifyRegistrySignature(
@@ -26,11 +26,11 @@ export function verifyRegistrySignature(
   selected: RegistryPackageVersion,
   artifactBytes: Buffer,
 ): void {
-  if (!selected.signature) {
+  if (selected.signature === undefined) {
     return;
   }
   if (verifiedRegistrySigner(packageName, selected)) return;
-  if (!selected.signer || !selected.treeHash) {
+  if (!selected.treeHash) {
     throw PrayError.integrity(
       `package signature metadata incomplete for ${packageName} ${selected.version}`,
     );
@@ -39,6 +39,7 @@ export function verifyRegistrySignature(
     artifactBytes,
     selected.treeHash,
     selected.signer,
+    selected.signerFingerprint,
   );
   if (expected !== selected.signature) {
     throw PrayError.integrity(

@@ -54,7 +54,7 @@ Also useful: `remove`, `unlock`, `tree`, `list`, `outdated`, `explain`, `manifes
 - `analyze` measures installed text or local exports under named input cases (RFC 0128)
 - drift: custom implementation, removed prayers, position/renderer drift, orphan markers
 - package / publish: build `.praypkg`; sign and upload. `publish` uses Prayfile remotes when dest flags are omitted (RFC 0118). `--to NAME` selects a remote. `--dry-run` prints dests and writes nothing. Path-owned packages only.
-- confess: signed acceptance/rejection feedback
+- `confess` submits acceptance or rejection under the [feedback contract](0060-distribution.md#293-derived-metadata-and-confessions)
 - serve: local or self-hosted distribution point
 - yank: mark a version yanked in a distribution root; `--undo` clears the flag
 - vendor: copy resolved packages into `.pray/vendor`
@@ -214,6 +214,8 @@ Errors print to stderr. Successful primary output prints to stdout. Operator sum
 ---
 
 ## Implementation notes
+
+The Rust, Ruby and TypeScript CLIs recognize the §50 inventory in command help, including after a global project path. Ruby and TypeScript describe `token` and `completion` and return exit 8 on execution. Ruby applies the same rule to `upgrade`. Unknown verbs still return exit 2. This documents the current ports while the broader parity question remains open.
 
 Rust binary: `crates/pray-cli`. Ports: `rubygems/pray-cli`, `npmjs/pray-cli`. Each language implements the DSL. Shared parse contracts live in `testdata/shared`.
 

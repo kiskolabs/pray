@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "digest"
+require_relative "hashing"
 
 module Pray
   class PackageSpec
@@ -11,18 +11,11 @@ module Pray
     end
 
     def self.tree_hash_from_file_bytes(file_bytes)
-      # Stream the same bytes the prior string builder emitted so the digest stays identical.
-      digest = Digest::SHA256.new
-      file_bytes.keys.sort.each do |path|
-        bytes = file_bytes.fetch(path)
-        digest << "file\0regular\0"
-        digest << path
-        digest << "\0"
-        digest << "sha256:"
-        digest << Digest::SHA256.hexdigest(bytes)
-        digest << "\n"
+      Hashing.sha256_stream do |digest|
+        file_bytes.keys.sort.each do |path|
+          digest << "file\0regular\0" << path << "\0" << Hashing.sha256_prefixed(file_bytes.fetch(path)) << "\n"
+        end
       end
-      Hashing.prefixed_hex_digest(digest.digest)
     end
   end
 end

@@ -174,6 +174,24 @@ mod local;
 pub use local::missing_local_embed_guidance;
 pub(crate) use local::resolve_local_file;
 
+impl ResolvedProject {
+    /// Follow the resolver's explicit and implied sources, excluding direct inputs.
+    pub fn package_source(
+        &self,
+        declaration: &ManifestPackage,
+    ) -> PrayResult<Option<&ManifestSource>> {
+        if declaration.path.is_some() || declaration.tarball.is_some() {
+            return Ok(None);
+        }
+        let name = implied_source_name(declaration, &source_map(&self.manifest.sources))?;
+        Ok(self
+            .manifest
+            .sources
+            .iter()
+            .find(|source| Some(&source.name) == name.as_ref()))
+    }
+}
+
 fn source_map(sources: &[ManifestSource]) -> BTreeMap<String, ManifestSource> {
     sources
         .iter()

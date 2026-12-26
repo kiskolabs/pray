@@ -27,7 +27,7 @@ module Pray
       effective = Trust.best_rule(policy, source)
       raise Error.integrity("source is blocked by trust policy: #{display_source}") unless effective.allow
 
-      rule = global ? policy.default_rule : source_rule(policy, source, effective)
+      rule = global ? policy.default_rule : Trust.mutable_rule_for_match_prefix!(policy, source)
       added = Trust.append_missing!(rule.allowed_signing_keys, missing)
       Trust.save_policy(policy) if added.positive?
     end
@@ -46,16 +46,5 @@ module Pray
       %w[y yes].include?($stdin.gets.to_s.strip.downcase)
     end
     private_class_method :confirm_import
-
-    def source_rule(policy, source, effective)
-      return effective if effective.match_prefix == source
-
-      rule = Pray::TrustRule.new(**effective.to_h.merge(
-        match_prefix: source, allowed_signing_keys: effective.allowed_signing_keys.dup
-      ))
-      policy.rules << rule
-      rule
-    end
-    private_class_method :source_rule
   end
 end

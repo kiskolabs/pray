@@ -32,11 +32,22 @@ Key words follow RFC 2119.
 
 Transport independence: discovery, index, metadata, artifact fetch as capabilities; adapters declare pull/push/streaming.
 
-Experimental HTTP wire served by `server_federation.rs` and fetched by `HttpTransport`: GET `{peer}/.well-known/pray-federation.json` (`spec` `pray-federation-v1`); GET `{peer}/v1/sync/index` with optional `since`; GET `{peer}/v1/sync/package/{name}`; POST `{peer}/v1/sync/push` gated by `authorize_distribution_push` (`--allow-open-push`, bearer token, SSH publishers, or loopback). Artifact paths must be relative to the peer base URL; absolute `http://`, `https://`, and other scheme URLs are refused.
+Experimental HTTP wire served by `server_federation.rs` and fetched by `HttpTransport`: GET `{peer}/.well-known/pray-federation.json` (`spec` `pray-federation-v1`); GET `{peer}/v1/sync/index` with optional `since` or `replay_from`; GET `{peer}/v1/sync/package/{name}`; POST `{peer}/v1/sync/push` gated by `authorize_distribution_push` (`--allow-open-push`, bearer token, SSH publishers, or loopback). Artifact paths must be relative to the peer base URL; absolute `http://`, `https://`, and other scheme URLs are refused.
 
 Experimental SSH wire (`pray+ssh://`, `SshTransport`): JSON-RPC `federation.discovery`, `sync.index`, `sync.package`, `sync.push`; bytes `artifact.get`.
 
 `FederationTransport` and `TorrentTransport` wrap `HttpTransport`. `P2PTransport` is `FederationTransport` named `p2p`; it is not a distinct wire.
+
+### Index replay
+
+The HTTP index and Rust `sync.index` accept a single optional nonnegative integer through 2⁶³ − 1. Use decimal digits on HTTP. Repeated, malformed or conflicting cursor fields return 400. Each package's time is the maximum publication second among its versions, or zero when absent. `sync_version` is the maximum before filtering, or zero for an empty index.
+
+- `since=T` returns times strictly greater than T. A later publication at T is invisible.
+- `replay_from=T` returns times greater than or equal to T. Zero requests the whole index.
+
+On a complete snapshot, save the maximum only after applying every returned row. On the next poll request that second again. Reconcile package versions by identity and compare the stored metadata and hashes. Repeated rows need no duplicate writes. Reusing the last package name as a tiebreaker can lose a later publication whose name sorts earlier. After an interrupted pass reuse the previous checkpoint.
+
+This protocol covers nondecreasing publication seconds on a stable catalog. A publication timestamp cannot order backdated additions, removals, yanks or metadata corrections. A client that needs those changes must reconcile full snapshots. The CLIs still request full indexes. There is no durable per-change sequence or exactly-once event stream. TypeScript serves the HTTP index with static metadata URLs and does not advertise a complete federation server.
 
 Former snapshot transport notes (still Experimental with this RFC):
 
@@ -176,7 +187,7 @@ RPC methods mirror the reference HTTP distribution API. Params replace path segm
 Required methods:
 
 - `federation.discovery`: `GET /.well-known/pray-federation.json`; none
-- `sync.index`: `GET /v1/sync/index`; `since` optional, integer
+- `sync.index`: `GET /v1/sync/index` with optional `since` or `replay_from` as defined in [Index replay](#index-replay)
 - `sync.package`: `GET /v1/sync/package/{name}`; `name` string
 - `sync.push`: `POST /v1/sync/push`; `metadata` package metadata object
 - `artifact.get`: `GET` static artifact path; `path` relative path under server root

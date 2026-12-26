@@ -23,7 +23,7 @@ module Pray
 
     def resolve_package(project_root, sources, git_sources, host_sources, user_config, declaration, lockfile, offline: false, options: nil)
       options ||= ResolveOptions.new(offline: offline)
-      root, registry_latest_version, artifact, artifact_hash = resolve_package_root_with_metadata(
+      root, registry_latest_version, artifact, artifact_hash, publisher = resolve_package_root_with_metadata(
         project_root, sources, git_sources, host_sources, user_config, declaration, lockfile, options
       )
       spec_path = find_prayspec_file(root)
@@ -57,7 +57,7 @@ module Pray
         source_checksum: tree_hash,
         export_bodies: export_bodies,
         skill_files: skill_files,
-        signer_fingerprint: nil,
+        signer_fingerprint: publisher,
         registry_latest_version: registry_latest_version,
         git_upstream: fork&.lock,
         git_fork_changes: fork&.changes,

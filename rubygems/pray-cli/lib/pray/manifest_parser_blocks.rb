@@ -153,7 +153,9 @@ module Pray
       def apply_file_body_statement(manifest, statement, file_path)
         if (match = statement.match(/\Aagent (.+)\z/))
           manifest.note_deprecated_keyword("agent")
-          bind_file_package(manifest, match[1], file_path)
+          rest = match[1]
+          package = package_with_groups(*parse_call(rest.delete_suffix(" do")))
+          bind_file_package(manifest, package, file_path, rest.end_with?(" do"))
           return true
         end
         if (match = statement.match(/\A(?:pray|use|include|package) (.+)\z/))
@@ -165,15 +167,14 @@ module Pray
               raise Error.parse("manifest", "file: requires a package")
             end
           end
-          bind_file_package(manifest, rest, file_path)
+          bind_file_package(manifest, package_with_groups(values, keywords), file_path, rest.end_with?(" do"))
           return true
         end
         raise Error.parse("manifest", "unsupported statement inside file block: #{statement}")
       end
 
-      def bind_file_package(manifest, rest, file_path)
-        package = parse_package_with_groups(rest.delete_suffix(" do"))
-        read_prayer_binds(manifest, package.name) if rest.end_with?(" do")
+      def bind_file_package(manifest, package, file_path, block)
+        read_prayer_binds(manifest, package.name) if block
         if package.file
           raise Error.parse("manifest", "file: keyword is invalid inside a file block")
         end
@@ -202,7 +203,7 @@ module Pray
         end
         read_prayer_binds(manifest, first) if block
 
-        package = parse_package_with_groups(rest)
+        package = package_with_groups(values, keywords)
         bind_pray_package(manifest, package, destination_index)
       end
 

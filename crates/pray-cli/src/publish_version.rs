@@ -32,7 +32,10 @@ pub(crate) fn published_registry_package_version(
         targets: package.spec.targets.clone(),
         exports: package.spec.exports.keys().cloned().collect(),
         signer: Some(signer.to_string()),
-        signer_fingerprint: signer_fingerprint.map(str::to_string),
+        signer_fingerprint: match signature_material.signer_public_key.as_deref() {
+            Some(key) => Some(pray_core::ssh_identity::ssh_public_key_fingerprint(key)?),
+            None => signer_fingerprint.map(str::to_string),
+        },
         signer_public_key: signature_material.signer_public_key,
         published_at: Some(published_at),
         signature: Some(signature_material.signature),

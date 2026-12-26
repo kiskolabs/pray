@@ -66,8 +66,20 @@ if self_test
   abort("self-test propose failed") unless proposed.dig("loads", "1", "wall_ms") == 6
   limits = {"loads" => {"1" => {"wall_ms" => 1}, "10" => {"wall_ms" => 8}}}
   previous = {"version" => 2, "implementations" => {"rust" => limits, "ruby" => limits}}
+  workload = {"benchmark_iterations" => 50, "benchmark_warmup" => 5, "fixture" => "legacy"}
+  previous["workload"] = workload
   subset = {"ruby" => {"1" => summary}}
   partial = PressureBench.propose_multi(subset, headroom: 1.15, previous: previous)
+  abort("self-test lost workload binding") unless partial["workload"] == workload
+  PressureBench.verify_budget_workload!(partial, workload)
+  {"benchmark_iterations" => 15, "benchmark_warmup" => 0, "fixture" => "inputs"}.each do |key, value|
+    begin
+      PressureBench.verify_budget_workload!(partial, workload.merge(key => value))
+      abort("self-test accepted unlike #{key}")
+    rescue ArgumentError => error
+      raise unless error.message.include?(key)
+    end
+  end
   kept = partial.fetch("implementations")
   abort("self-test lost an unmeasured implementation") unless kept["rust"] == limits
   abort("self-test lost an unmeasured load") unless kept.dig("ruby", "loads", "10", "wall_ms") == 8
@@ -109,6 +121,20 @@ abort("samples and iterations must be positive, and warmup must not be negative"
 abort("select one or more distinct implementations: #{PressureBench::DEFAULT_IMPLS.join(', ')}") if
   IMPLS.empty? || IMPLS.uniq != IMPLS || (IMPLS - PressureBench::DEFAULT_IMPLS).any?
 abort("select one or more distinct positive package counts") if LOADS.empty? || LOADS.uniq != LOADS || !LOADS.all?(&:positive?)
+
+workload = {
+  "benchmark_iterations" => ITERATIONS,
+  "benchmark_warmup" => WARMUP,
+  "fixture" => ENV["PRAY_BENCH_INPUTS"] == "1" ? "inputs" : "legacy"
+}
+previous = File.file?(CEILINGS_PATH) ? JSON.parse(File.read(CEILINGS_PATH)) : nil
+if gate || propose || write
+  begin
+    PressureBench.verify_budget_workload!(previous, workload)
+  rescue ArgumentError => error
+    abort(error.message)
+  end
+end
 
 def compat_command(implementation)
   case implementation
@@ -189,8 +215,9 @@ impl_summaries = IMPLS.to_h do |implementation|
 end
 
 ship = include_ship ? run_size_check! : nil
-previous = File.file?(CEILINGS_PATH) ? JSON.parse(File.read(CEILINGS_PATH)) : nil
 proposed = propose ? PressureBench.propose_multi(impl_summaries, headroom: HEADROOM, previous: previous) : nil
+
+proposed["workload"] = workload if proposed && !previous
 
 failures = []
 if gate
@@ -217,15 +244,13 @@ if write
 end
 
 report = {
-  "fixture" => ENV["PRAY_BENCH_INPUTS"] == "1" ? "inputs" : "legacy",
+  **workload,
   "samples" => samples_by_load,
   "started_at" => started_at,
   "finished_at" => Time.now.utc.iso8601,
   "implementations" => IMPLS,
   "loads" => LOADS,
   "samples_per_load" => SAMPLES,
-  "benchmark_iterations" => ITERATIONS,
-  "benchmark_warmup" => WARMUP,
   "output_sha256_by_load" => samples_by_load.transform_values { |by_impl| by_impl.values.first.first.fetch("output_sha256") },
   "headroom" => HEADROOM,
   "network" => "not_in_scope",

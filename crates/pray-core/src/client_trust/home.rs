@@ -70,18 +70,36 @@ pub fn prepare_ephemeral_home() -> PrayResult<PathBuf> {
     Ok(temp_root)
 }
 
+// Only an absent entry enables defaults. A configured link must resolve to a file.
+pub(super) fn policy_file_present(path: &Path) -> PrayResult<bool> {
+    let invalid = || PrayError::Integrity("trust.toml must resolve to a regular file".into());
+    let entry = match fs::symlink_metadata(path) {
+        Ok(entry) => entry,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(_) => return Err(invalid()),
+    };
+    if entry.is_file()
+        || (entry.is_symlink() && fs::metadata(path).is_ok_and(|target| target.is_file()))
+    {
+        return Ok(true);
+    }
+    Err(invalid())
+}
+
 pub fn copy_trust_state(from_home: &Path, to_home: &Path) -> PrayResult<()> {
-    for (name, directory) in [("trust.toml", false), ("trust", true)] {
-        let source = from_home.join(name);
-        let metadata = match fs::metadata(&source) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(error.into()),
-        };
-        if (directory && metadata.is_dir()) || (!directory && metadata.is_file()) {
+    let policy = super::policy::trust_policy_path(from_home);
+    if policy_file_present(&policy)? {
+        fs::create_dir_all(to_home)?;
+        fs::copy(policy, super::policy::trust_policy_path(to_home))?;
+    }
+    let source = from_home.join("trust");
+    match fs::metadata(&source) {
+        Ok(entry) if entry.is_dir() => {
             fs::create_dir_all(to_home)?;
-            copy_entry(&source, &to_home.join(name), metadata.file_type())?;
+            copy_entry(&source, &to_home.join("trust"), entry.file_type())?;
         }
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
+        _ => {}
     }
     Ok(())
 }

@@ -1,5 +1,5 @@
 import { PrayError } from "../errors.js";
-import { parseCall, stringFromValue } from "../literal/call-parser.js";
+import { type ParsedCall, stringFromValue } from "../literal/call-parser.js";
 import {
   bindLocalEntry,
   isLocalPathForm,
@@ -73,20 +73,11 @@ export function localIsComposeEmbed(
   );
 }
 
-export function tryApplyFileBlockPray(
-  _manifest: Manifest,
-  rest: string,
-  _filePath: string,
-): boolean {
-  const { values, keywords } = parseCall(rest);
-  if (values.length !== 1 || keywords.size !== 0) {
-    return false;
+export function validateFilePackage({ values, keywords }: ParsedCall): void {
+  if (values.length !== 1 || keywords.size !== 0) return;
+  if (isLocalPathForm(stringFromValue(values[0]!, PARSE_CONTEXT))) {
+    throw PrayError.parse(PARSE_CONTEXT, "file: requires a package");
   }
-  const first = stringFromValue(values[0]!, PARSE_CONTEXT);
-  if (!isLocalPathForm(first)) {
-    return false;
-  }
-  throw PrayError.parse(PARSE_CONTEXT, "file: requires a package");
 }
 
 export function tryApplyLocalPray(

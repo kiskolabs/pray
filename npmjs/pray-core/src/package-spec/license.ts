@@ -2,6 +2,7 @@ import { isUtf8 } from "node:buffer";
 import { readdirSync } from "node:fs";
 import { PrayError } from "../errors.js";
 import type { ResolvedPackage } from "../resolve/types.js";
+import { validateRegistryCacheIdentity } from "../sync/path-safety.js";
 import { uriHasUserInfo } from "./related.js";
 import { requireReleaseVersion } from "./version.js";
 
@@ -55,6 +56,8 @@ export function checkReleaseLicense(
 ): void {
   const { spec } = entry;
   requireReleaseVersion(spec);
+  if (publish)
+    validateRegistryCacheIdentity(entry.declaration.name, spec.version);
   const required = publish || mode === "strict";
   const fail = (reason: string) => {
     throw PrayError.manifest(spec.name + ": " + reason);

@@ -6,9 +6,18 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub(crate) fn materialize_package_directory(
+#[cfg(test)]
+fn materialize_package_directory(
     package: &ResolvedPackage,
     output_directory: &Path,
+) -> PrayResult<()> {
+    materialize_vendor(package, output_directory, |_| Ok(()))
+}
+
+pub(crate) fn materialize_vendor(
+    package: &ResolvedPackage,
+    output_directory: &Path,
+    snapshot: impl FnOnce(&Path) -> PrayResult<()>,
 ) -> PrayResult<()> {
     let (spec_path, spec) = package.verified_prayspec()?;
     let name = spec_path
@@ -29,7 +38,7 @@ pub(crate) fn materialize_package_directory(
         use std::io::Write;
         fs::File::create_new(staging.join(".pray-artifact-hash"))?
             .write_all(package.artifact_hash.as_bytes())?;
-        Ok(())
+        snapshot(staging)
     })
 }
 

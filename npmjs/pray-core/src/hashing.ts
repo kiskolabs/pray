@@ -8,6 +8,12 @@ export function sha256Prefixed(bytes: Uint8Array | string): string {
   return `sha256:${sha256Hex(bytes)}`;
 }
 
+export function sha256Parts(parts: (Uint8Array | string)[]): string {
+  const hash = createHash("sha256");
+  for (const part of parts) hash.update(part);
+  return `sha256:${hash.digest("hex")}`;
+}
+
 export function markerId(seed: string): string {
   return sha256Hex(seed).slice(0, 8);
 }

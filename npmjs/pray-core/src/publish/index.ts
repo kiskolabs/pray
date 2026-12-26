@@ -2,6 +2,7 @@ import type { KeyObject } from "node:crypto";
 import { join } from "node:path";
 import { buildPackageArchiveBytes } from "../archive/praypkg.js";
 import { allowsTorrent, readDistributionSettings } from "../distribution.js";
+import { PrayError } from "../errors.js";
 import { sha256Prefixed } from "../hashing.js";
 import { httpPut, joinUrl } from "../http/client.js";
 import {
@@ -56,8 +57,11 @@ export async function publishToRoot(
   target = root,
   signingKey?: KeyObject,
   mode: ReleaseMode = "standard",
+  resign = false,
 ): Promise<PublishStats> {
   for (const entry of project.packages) checkReleaseLicense(entry, mode, true);
+  if (resign && !signingKey)
+    throw PrayError.usage("publish --resign requires a signing key");
   const distributionRoot = root;
   const index = loadRegistryIndex(distributionRoot);
   const distribution = readDistributionSettings(distributionRoot);
@@ -87,6 +91,7 @@ export async function publishToRoot(
       existing,
     );
     if (
+      !resign &&
       existing !== undefined &&
       storedArtifact !== undefined &&
       torrentDescriptorPresent(distributionRoot, artifactPath, distribution) &&
@@ -100,6 +105,14 @@ export async function publishToRoot(
     }
 
     const archiveBytes = buildPackageArchiveBytes(packageEntry);
+    const versionEntry = publishedRegistryPackageVersion(
+      packageEntry,
+      signer,
+      signerFingerprint,
+      archiveBytes,
+      artifactPath,
+      signingKey,
+    );
     writeOutputBytes(join(distributionRoot, artifactPath), archiveBytes);
     writeTorrentManifest(
       distributionRoot,
@@ -108,14 +121,6 @@ export async function publishToRoot(
       artifactPath,
       archiveBytes,
       distribution,
-    );
-    const versionEntry = publishedRegistryPackageVersion(
-      packageEntry,
-      signer,
-      signerFingerprint,
-      archiveBytes,
-      artifactPath,
-      signingKey,
     );
     preserveExistingPublishMetadata(metadata, versionEntry, storedArtifact);
     metadata.versions = metadata.versions.filter(
@@ -153,6 +158,14 @@ export async function publishToServer(
       packageEntry.declaration.name,
       packageEntry.spec.version,
     );
+    const versionEntry = publishedRegistryPackageVersion(
+      packageEntry,
+      signer,
+      signerFingerprint,
+      archiveBytes,
+      artifactPath,
+      signingKey,
+    );
     await httpPut(
       joinUrl(serverUrl, artifactPath),
       "application/octet-stream",
@@ -173,16 +186,7 @@ export async function publishToServer(
     }
     const metadata: RegistryPackageMetadata = {
       name: packageEntry.declaration.name,
-      versions: [
-        publishedRegistryPackageVersion(
-          packageEntry,
-          signer,
-          signerFingerprint,
-          archiveBytes,
-          artifactPath,
-          signingKey,
-        ),
-      ],
+      versions: [versionEntry],
     };
     await httpPut(
       joinUrl(serverUrl, `v1/packages/${packageEntry.declaration.name}.json`),
@@ -227,6 +231,7 @@ function publishedRegistryPackageVersion(
         archiveBytes,
         packageEntry.treeHash,
         signer,
+        signerFingerprint,
       ),
     }),
     derivedMetadata: deriveRegistryDerivedMetadataFromRoot(

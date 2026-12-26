@@ -22,6 +22,8 @@ import {
   SERVE_SOCKET_TIMEOUT_MILLISECONDS,
 } from "../resource-limits.js";
 import { rejectSourceSymlinks } from "../source-path.js";
+import { federationIndex } from "./federation.js";
+import { appendFeedback } from "./feedback.js";
 import { applyByteRange } from "./range.js";
 
 /** Serve a local distribution root over HTTP until the process exits. */
@@ -86,6 +88,19 @@ async function handleRequest(
   const method = request.method ?? "GET";
   const path = url.pathname;
 
+  if (method === "POST" && path === "/v1/confessions") {
+    const status = allowWrites
+      ? await appendFeedback(root, request, readRequestBody)
+      : 403;
+    writeResponse(
+      response,
+      status,
+      "application/json",
+      JSON.stringify({ status: status === 201 ? "ok" : "error" }),
+      requestId,
+    );
+    return;
+  }
   if (method === "PUT") {
     await handlePut(root, path, allowWrites, requestId, request, response);
     return;
@@ -109,6 +124,22 @@ async function handleRequest(
 
   if (path === "/health") {
     writeResponse(response, 200, "text/plain", "ok", requestId);
+    return;
+  }
+
+  if (path === "/v1/sync/index") {
+    const result = await federationIndex(root, url.search);
+    if (!result)
+      writeResponse(response, 400, "text/plain", "invalid cursor", requestId);
+    else if (Buffer.byteLength(result) > MAX_HTTP_RESPONSE_BYTES)
+      writeResponse(
+        response,
+        413,
+        "text/plain",
+        "index exceeds server limit",
+        requestId,
+      );
+    else writeResponse(response, 200, "application/json", result, requestId);
     return;
   }
 

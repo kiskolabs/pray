@@ -39,7 +39,7 @@ publish "prayers", path: "prayers"
 pray "local/notes"
 ```
 
-A declaration may still use `path:` when the package token is not under a path source, for example `pray "prayer-publisher", path: "prayers/prayer-publisher"`.
+A declaration may still use `path:` when the package token is not under a path source, for example `pray "kiskolabs/prayer-publisher", path: "prayers/prayer-publisher"`.
 
 Use `namespace/name` for registry packages. Put [licenses and notices](package-licenses.md) in each package directory and list them in `spec.files`. A repository-level license outside the directory stays outside the archive.
 

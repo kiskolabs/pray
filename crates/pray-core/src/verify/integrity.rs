@@ -13,6 +13,12 @@ pub(super) fn push_package_lock_findings(
         .iter()
         .map(|package| (package.name.clone(), package))
         .collect();
+    if locked_packages.len() != lockfile.package.len() {
+        report_findings.push(VerificationFinding {
+            kind: "package_integrity".into(),
+            message: "duplicate package name in lockfile".into(),
+        });
+    }
     for package in &project.packages {
         match locked_packages.remove(&package.declaration.name) {
             Some(locked) => {

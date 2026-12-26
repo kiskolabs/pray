@@ -49,6 +49,28 @@ fn require_signed_packages_fails_when_signature_missing() {
     enforce_require_signed_packages("https://example.test", "sample/base", &signed)
         .expect("signed accepted");
 
+    let mut restricted = ClientTrustPolicy::default();
+    restricted
+        .default
+        .allowed_publishers
+        .push("SHA256:ABCD".into());
+    save_policy(&home, &restricted).expect("tighten publisher policy");
+    let check = |selected: &RegistryPackageVersion| {
+        enforce_require_signed_packages("distribution", "sample/base", selected)
+    };
+    assert!(check(&signed)
+        .expect_err("missing publisher")
+        .to_string()
+        .contains("fingerprint"));
+    let mut claimed = signed;
+    claimed.signer_fingerprint = Some("SHA256:FFFF".into());
+    assert!(check(&claimed)
+        .expect_err("unlisted publisher")
+        .to_string()
+        .contains("fingerprint"));
+    claimed.signer_fingerprint = Some("SHA256:ABCD".into());
+    check(&claimed).expect("metadata passes preflight before signature verification");
+
     std::env::remove_var("PRAY_HOME");
     let _ = fs::remove_dir_all(&home);
 }

@@ -14,6 +14,7 @@ module Pray
     def materialize_in_transaction(
       manifest_path: nil,
       before_render: nil,
+      repair_legacy: false,
       adopt: false,
       frozen: false,
       strict: false,
@@ -39,6 +40,13 @@ module Pray
       manifest = Pray.read_manifest_text(manifest_path)
       lockfile_path = default_lockfile_path(project_root)
       lock = TransactionJournal.snapshot(lockfile_path)
+      if repair_legacy && !locked && !adopt && lock&.include?("pray 1.27.0")
+        candidate = restore_source(manifest, lock)
+        if candidate
+          Transaction.replace(lockfile_path, lock, candidate)
+          lock = candidate
+        end
+      end
       options = ResolveOptions.new(
         offline: offline,
         strict: strict,
@@ -66,6 +74,9 @@ module Pray
       before_render&.call(project)
       rendered = Render.render_project(project)
       next_lockfile = build_lockfile(project, rendered)
+      if candidate && previous_lockfile.canonicalized.package != next_lockfile.canonicalized.package
+        raise Error.verify("legacy repair would change package pins")
+      end
 
       if locked
         unless File.exist?(lockfile_path)
@@ -103,9 +114,25 @@ module Pray
       return if locked
 
       yield project if block_given?
-      return if previous_lockfile && Pray.lockfiles_equivalent?(previous_lockfile, next_lockfile)
+      return if !candidate && previous_lockfile && Pray.lockfiles_equivalent?(previous_lockfile, next_lockfile)
 
       Transaction.replace(lockfile_path, lock, LockfileIO.serialize_lockfile(next_lockfile).b)
+    end
+
+    def restore_source(manifest, lock)
+      candidate = "source = []\n".b + lock
+      old = LockfileIO.parse_lockfile(candidate.dup.force_encoding("UTF-8"), complete: true)
+      return unless old.generated_by == "pray 1.27.0" && old.prayfile_lock == "1" && old.spec == "0.1"
+
+      recipe = Pray.parse_manifest(manifest)
+      return unless recipe.sources.empty? && !recipe.packages.empty?
+      return unless recipe.packages.all? { |p| p.path && !p.source && !p.git }
+      return if old.package.empty? || old.package.any? { |p| p.source || p.upstream || p.git_upstream || p.artifact != "path:#{p.path}" }
+
+      candidate
+    rescue Error
+      # A complete lock already has source. Leave ordinary parse errors to the reader.
+      nil
     end
 
     def build_lockfile(project, rendered)

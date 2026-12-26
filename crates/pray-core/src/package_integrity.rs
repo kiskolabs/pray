@@ -1,10 +1,11 @@
-use crate::hashing::sha256_prefixed;
+use crate::hashing::sha256_stream;
 pub use crate::package_archive::archive_matches_prayspec;
 use crate::registry::RegistryPackageVersion;
 use crate::{PrayError, PrayResult};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use std::fs;
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 
 pub const ED25519_SIGNATURE_PREFIX: &str = "ed25519:";
@@ -49,13 +50,14 @@ pub fn require_remote_integrity_fields(
 }
 
 pub fn artifact_content_digest(artifact_bytes: &[u8], tree_hash: &str, signer: &str) -> String {
-    let mut payload = Vec::with_capacity(artifact_bytes.len() + tree_hash.len() + signer.len() + 2);
-    payload.extend_from_slice(artifact_bytes);
-    payload.push(0);
-    payload.extend_from_slice(tree_hash.as_bytes());
-    payload.push(0);
-    payload.extend_from_slice(signer.as_bytes());
-    sha256_prefixed(&payload)
+    use sha2::Digest;
+    sha256_stream(|digest| {
+        digest.update(artifact_bytes);
+        digest.update([0]);
+        digest.update(tree_hash.as_bytes());
+        digest.update([0]);
+        digest.update(signer.as_bytes());
+    })
 }
 
 pub fn package_hash_signing_payload(artifact_hash: &str, tree_hash: &str) -> Vec<u8> {
@@ -80,17 +82,13 @@ pub fn sign_package_hashes(
 }
 
 pub fn load_ed25519_signing_key(path: &Path) -> PrayResult<SigningKey> {
-    let private_key_bytes = fs::read(path).map_err(|error| {
-        PrayError::Unsupported(format!(
-            "failed to read signing key {}: {error}",
-            path.display()
-        ))
-    })?;
-    let seed: [u8; 32] = private_key_bytes.as_slice().try_into().map_err(|_| {
-        PrayError::Unsupported(format!(
-            "signing key {} must be 32 raw ed25519 seed bytes",
-            path.display()
-        ))
+    // One extra byte detects oversized input without buffering an arbitrary file.
+    let mut bytes = Vec::with_capacity(33);
+    File::open(path)
+        .and_then(|file| file.take(33).read_to_end(&mut bytes))
+        .map_err(|_| PrayError::Unsupported("cannot read signing key".to_string()))?;
+    let seed: [u8; 32] = bytes.try_into().map_err(|_| {
+        PrayError::Unsupported("signing key must contain 32 raw Ed25519 seed bytes".to_string())
     })?;
     Ok(SigningKey::from_bytes(&seed))
 }

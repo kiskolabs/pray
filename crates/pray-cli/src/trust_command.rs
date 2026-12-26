@@ -21,9 +21,9 @@ pub fn run_trust_command(arguments: Vec<String>) -> PrayResult<()> {
         "show" => trust_show_command(),
         "add-key" => trust_add_key_command(iter),
         "remove-key" | "revoke" => trust_remove_key_command(iter),
-        "set-signed" => trust_set_signed_command(iter),
-        "set-require-signed-packages" => trust_set_require_signed_packages_command(iter),
-        "set-allow" => trust_set_allow_command(iter),
+        "set-signed" | "set-require-signed-packages" | "set-allow" => {
+            trust_switch(&subcommand, iter)
+        }
         "import-repo" => trust_import_repo_command(iter),
         "import-registry" => trust_import_registry_command(iter),
         "check" => trust_check_command(iter),
@@ -69,10 +69,7 @@ fn trust_add_key_command(mut arguments: std::vec::IntoIter<String>) -> PrayResul
     let mut match_prefix = None;
     while let Some(argument) = arguments.next() {
         if argument == "--match-prefix" {
-            match_prefix =
-                Some(arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--match-prefix requires VALUE".into())
-                })?);
+            match_prefix = read_prefix(match_prefix, arguments.next())?;
         } else {
             return Err(PrayError::Unsupported(format!(
                 "unknown trust add-key argument: {argument}"
@@ -90,10 +87,7 @@ fn trust_remove_key_command(mut arguments: std::vec::IntoIter<String>) -> PrayRe
     let mut match_prefix = None;
     while let Some(argument) = arguments.next() {
         if argument == "--match-prefix" {
-            match_prefix =
-                Some(arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--match-prefix requires VALUE".into())
-                })?);
+            match_prefix = read_prefix(match_prefix, arguments.next())?;
         } else {
             return Err(PrayError::Unsupported(format!(
                 "unknown trust remove-key argument: {argument}"
@@ -104,98 +98,51 @@ fn trust_remove_key_command(mut arguments: std::vec::IntoIter<String>) -> PrayRe
     Ok(())
 }
 
-fn trust_set_signed_command(mut arguments: std::vec::IntoIter<String>) -> PrayResult<()> {
-    let mut match_prefix = None;
-    let mut enabled = true;
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--match-prefix" => {
-                match_prefix = Some(arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--match-prefix requires VALUE".into())
-                })?);
-            }
-            "--enabled" => {
-                let value = arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--enabled requires true|false".into())
-                })?;
-                enabled = parse_bool_flag(&value)?;
-            }
-            other => {
-                return Err(PrayError::Unsupported(format!(
-                    "unknown trust set-signed argument: {other}"
-                )))
-            }
-        }
+fn read_prefix(previous: Option<String>, value: Option<String>) -> PrayResult<Option<String>> {
+    if previous.is_some() {
+        return Err(PrayError::Usage("duplicate --match-prefix".into()));
     }
-    let prefix = match_prefix.ok_or_else(|| {
-        PrayError::Unsupported("trust set-signed requires --match-prefix PREFIX".into())
-    })?;
-    set_require_signed_commit(&trust_home()?, &prefix, enabled)?;
-    Ok(())
+    value
+        .filter(|v| !v.trim().is_empty() && !v.starts_with('-'))
+        .map(Some)
+        .ok_or_else(|| PrayError::Usage("--match-prefix requires VALUE".into()))
 }
 
-fn trust_set_require_signed_packages_command(
-    mut arguments: std::vec::IntoIter<String>,
-) -> PrayResult<()> {
-    let mut match_prefix = None;
-    let mut enabled = true;
+fn trust_switch(command: &str, mut arguments: std::vec::IntoIter<String>) -> PrayResult<()> {
+    let flag = if command == "set-allow" {
+        "--allow"
+    } else {
+        "--enabled"
+    };
+    let mut prefix = None;
+    let mut value = None;
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
-            "--match-prefix" => {
-                match_prefix = Some(arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--match-prefix requires VALUE".into())
-                })?);
-            }
-            "--enabled" => {
-                let value = arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--enabled requires true|false".into())
-                })?;
-                enabled = parse_bool_flag(&value)?;
-            }
-            other => {
-                return Err(PrayError::Unsupported(format!(
-                    "unknown trust set-require-signed-packages argument: {other}"
-                )))
-            }
-        }
-    }
-    let prefix = match_prefix.ok_or_else(|| {
-        PrayError::Unsupported(
-            "trust set-require-signed-packages requires --match-prefix PREFIX".into(),
-        )
-    })?;
-    set_require_signed_packages(&trust_home()?, &prefix, enabled)?;
-    Ok(())
-}
-
-fn trust_set_allow_command(mut arguments: std::vec::IntoIter<String>) -> PrayResult<()> {
-    let mut match_prefix = None;
-    let mut allow = true;
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--match-prefix" => {
-                match_prefix = Some(arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--match-prefix requires VALUE".into())
-                })?);
-            }
-            "--allow" => {
-                let value = arguments
+            "--match-prefix" => prefix = read_prefix(prefix, arguments.next())?,
+            option if option == flag && value.is_none() => {
+                let text = arguments
                     .next()
-                    .ok_or_else(|| PrayError::Unsupported("--allow requires true|false".into()))?;
-                allow = parse_bool_flag(&value)?;
+                    .ok_or_else(|| PrayError::Usage(format!("{flag} requires true|false")))?;
+                value = Some(parse_bool_flag(&text)?);
             }
-            other => {
-                return Err(PrayError::Unsupported(format!(
-                    "unknown trust set-allow argument: {other}"
-                )))
+            _ => {
+                return Err(PrayError::Usage(format!(
+                    "expected one --match-prefix PREFIX and optional {flag} true|false"
+                )));
             }
         }
     }
-    let prefix = match_prefix.ok_or_else(|| {
-        PrayError::Unsupported("trust set-allow requires --match-prefix PREFIX".into())
+    let prefix = prefix.ok_or_else(|| {
+        PrayError::Unsupported(format!("trust {command} requires --match-prefix PREFIX"))
     })?;
-    set_allow(&trust_home()?, &prefix, allow)?;
-    Ok(())
+    let home = trust_home()?;
+    let enabled = value.unwrap_or(true);
+    match command {
+        "set-allow" => set_allow(&home, &prefix, enabled),
+        "set-signed" => set_require_signed_commit(&home, &prefix, enabled),
+        "set-require-signed-packages" => set_require_signed_packages(&home, &prefix, enabled),
+        _ => unreachable!(),
+    }
 }
 
 fn trust_import_repo_command(mut arguments: std::vec::IntoIter<String>) -> PrayResult<()> {
@@ -206,10 +153,7 @@ fn trust_import_repo_command(mut arguments: std::vec::IntoIter<String>) -> PrayR
     let mut match_prefix = None;
     while let Some(argument) = arguments.next() {
         if argument == "--match-prefix" {
-            match_prefix =
-                Some(arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--match-prefix requires VALUE".into())
-                })?);
+            match_prefix = read_prefix(match_prefix, arguments.next())?;
         } else {
             return Err(PrayError::Unsupported(format!(
                 "unknown trust import-repo argument: {argument}"
@@ -242,9 +186,7 @@ fn trust_import_registry_command(mut arguments: std::vec::IntoIter<String>) -> P
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--match-prefix" => {
-                match_prefix = Some(arguments.next().ok_or_else(|| {
-                    PrayError::Unsupported("--match-prefix requires VALUE".into())
-                })?);
+                match_prefix = read_prefix(match_prefix, arguments.next())?;
             }
             "--host-key" => {
                 include_host_key = true;

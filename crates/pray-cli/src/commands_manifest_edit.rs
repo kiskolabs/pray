@@ -1,4 +1,5 @@
-use crate::commands_materialize::install_command;
+use crate::apply_report::MaterializationMode;
+use crate::commands_materialize::materialize_command;
 use crate::project_paths::manifest_path;
 use pray_core::manifest::{
     format_package_declaration, parse_manifest, read_manifest_text, ManifestPackage,
@@ -56,11 +57,13 @@ pub(crate) fn remove_command(name: String) -> PrayResult<()> {
         ));
     }
     pray_core::transaction::write_file(&manifest_path, updated)?;
-    install_command(
+    materialize_command(
         false,
         false,
+        Some(MaterializationMode::Install),
         ResolveOptions::default(),
         pray_core::resolve::GitImport::Standard,
+        false,
     )?;
     Ok(())
 }

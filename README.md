@@ -52,6 +52,8 @@ Keep `prayfile "1"` and the existing lock format. The removal announced in earli
 
 Node now omits empty package roles and false binding flags when computing the manifest hash. If a lock written by an older Node CLI reports a changed manifest, review `pray plan` and run `pray install` before using frozen mode. Check the lock diff before sharing it.
 
+Use a two-part name such as `sample/base` for publication. A bare name can still identify a local path dependency. All three CLIs validate the selected names before writing a catalog.
+
 Before publishing with the Rust, Ruby or TypeScript CLI, [check the license and attribution for each package](docs/package-licenses.md). Include the license text in the package and declare its path. Run `pray publish --strict --dry-run` with the intended destination to find omissions. Consumers can inspect installed notices with `pray license`.
 
 Rust library users who construct or destructure records must account for the new fields.
@@ -102,7 +104,7 @@ Prayfile:
 * supports plan/apply-style review before modifying rendered files
 * detects drift in generated blocks
 * publishes signed packages to distribution points
-* sends signed usage feedback through `pray confess`
+* submits an explicit acceptance or rejection through `pray confess`
 * can serve a local or self-hosted distribution point through `pray serve`
 * can install packages directly from git repositories when they are used as distribution roots
 * can record `publish` and `sync` updates through Git, Mercurial, or configured command backends, with optional remote push when enabled
@@ -151,7 +153,7 @@ Rendered target files are usually committed so consuming tools can read the sele
 
 `examples/` contains small, self-contained project trees that show different Prayfile layouts and rendering styles.
 
-The local `.pray/` directory is ignored by default. Vendor copies under `.pray/vendor/` may be committed in hermetic, regulated, air-gapped, or long-term preservation modes.
+The local `.pray/` directory is ignored by default. For a locked local registry, run `pray vendor` while the source is available. Keep the approved `Prayfile`, `Prayfile.lock`, project files and the entire `.pray/vendor/` directory, including hidden files. Transfer only materials you can redistribute. On the receiving machine, configure trust independently, then run `pray install --offline --frozen`, `pray verify --strict` and `pray license`. Keep a separate backup before `pray clean`, which removes vendor copies. Keep independent source archives for Git and remote registries. See [RFC 0071](rfcs/0071-project-local-pray-directory.md).
 
 Expanded packages remain in the local dependency cache by default.
 
@@ -270,7 +272,7 @@ A distribution point should expose a minimal API for:
 * publisher identity lookup
 * package publishing
 * package yanking or deprecation metadata
-* signed usage feedback submission
+* explicit usage feedback submission
 * package acceptance and rejection statistics
 * optional human-readable package pages
 
@@ -314,7 +316,7 @@ Ed25519 signatures verify that a key signed the package hashes. Identifying a pu
 
 ## Confession feedback
 
-A confession is signed acceptance or rejection feedback about a specific prayer package, version, fragment, rendered span, or resolved lockfile entry. `pray confess` submits that feedback with an optional free-form note:
+A confession records acceptance or rejection of a package version or a managed span. `pray confess` submits that feedback with an optional free-form note:
 
 ```sh
 pray confess amkisko/engineering-audit --version 2.11.0 --accepted
@@ -322,11 +324,13 @@ pray confess amkisko/engineering-audit --version 2.11.0 --rejected --note "Too b
 pray confess --from-lock p7f3k9m2 --accepted --note "Useful authorization checklist."
 ```
 
-The record attests to acceptance or rejection in a specific usage context. Inference results, benchmark results, review scores, and package ratings need their own evidence.
+Choose one package or one installed span and exactly one decision. The client uses the selected package's source unless you give an explicit `--url`. Check the destination before invoking the command. The recipient can retain or share your note. The bundled servers keep notes out of the public package view. Protect the server directory and exclude the log from static hosting. If delivery is unconfirmed, check with the recipient before resending.
+
+The current `signature` field is an unkeyed digest. Anyone can calculate it. It cannot authenticate the sender. Inference results, benchmark results, review scores, and package ratings need their own evidence.
 
 Distribution points may aggregate confessions to show package usefulness, rejection patterns, compatibility issues, version regressions, or fragment-level feedback.
 
-Recommended confession requirements:
+The following are design goals for authenticated submissions. Current clients do not provide this full set of checks.
 
 * authenticated account or configured project identity
 * explicit passkey verification before submission
@@ -583,7 +587,7 @@ For an existing `AGENTS.md`, save the original outside the project. Move the tex
 
 A different, nonempty file requires an existing lock listing that output. A marker alone cannot authorize replacement. A previously owned output whose markers have all been erased can be regenerated. Keep edits in the local input. Restore a damaged lock from version control before regenerating outputs.
 
-If an older Ruby lock omitted empty collections, review the recipe and accepted lock first. Restore only collections known to be empty, for example `source = []` above the first TOML table. Do not invent missing package records. Run `pray install --frozen` and review any mismatch before changing pins. Equivalent installs retain the original producer label and lock bytes.
+For a path-only lock from Ruby Pray 1.27.0 missing only the empty `source` collection, run `pray install --offline` with the original lock in place. The command keeps ownership of existing targets and refuses a change to the locked packages. Review the lock and destination diff, then run `pray plan`, `pray verify --strict`, `pray drift` and `pray install --frozen --offline`. Locked and frozen installs refuse an incomplete lock. For other missing data, recover the accepted lock from version control.
 
 ### `pray plan`
 
@@ -618,6 +622,10 @@ For every managed span record, `pray verify` locates the marker pair in the targ
 * the marker line positions match the lockfile positions; moved markers report position drift even when the content checksum matches
 
 `pray verify` reports mismatches without modifying `Prayfile.lock` or target files.
+
+`pray verify --strict` also compares each target's package, export, source checksum and ideal body checksum with a fresh render. An unlisted path prayspec can change independently of the files covered by the tree hash. Check declarations against a trusted copy before relying on them.
+
+Repeated package names make the lock ambiguous. Restore a lock with one row per name. The current readers return exit 8 for unsupported verification records, render digests and annotation provenance in the lock. Preserve the file and use a reader that understands that evidence.
 
 ### `pray drift`
 
@@ -778,11 +786,11 @@ Prayfile.lock
 AGENTS.md
 
 feedback:
-  pray confess --accepted
-  pray confess --rejected --note "..."
+  pray confess sample/base --accepted
+  pray confess sample/base --rejected --note "..."
 ```
 
-Use this when package consumers want to send signed acceptance or rejection feedback to a distribution point.
+Use this when package consumers want to send acceptance or rejection feedback to a distribution point.
 
 ## Scope and responsibility
 
@@ -802,7 +810,7 @@ Packaging and verification establish input integrity; they do not guarantee bett
 | `*.praypkg`            | Package archive                                                                                       |
 | distribution point     | Registry-like source for packages, metadata, checksums, signatures, feedback, and docs                |
 | package signature      | Proof that a signing key approved package hashes; publisher identity needs a separate trust binding   |
-| confession             | Signed acceptance or rejection feedback for a resolved prayer                                         |
+| confession             | Explicit acceptance or rejection feedback for a resolved prayer                                         |
 | network fingerprint    | Additional verification signal attached to a signed confession                                        |
 | local cache            | Compressed storage for original resolved source fragments                                             |
 | local vendor directory | Optional committed package cache                                                                      |
@@ -823,7 +831,7 @@ Lock exactly.
 Verify by checksum.
 Sign packages.
 Harden publishing.
-Collect signed feedback.
+Collect explicit feedback.
 Cache original fragments.
 Render reproducibly.
 Cite compactly.

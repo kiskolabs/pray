@@ -2,9 +2,9 @@ import { existsSync } from "node:fs";
 import { PrayError } from "../errors.js";
 import { sha256Prefixed } from "../hashing.js";
 import { httpPost, joinUrl } from "../http/client.js";
-import { readLockfile } from "../lockfile/index.js";
+import { lockfileHash, readLockfile } from "../lockfile/index.js";
 import { defaultLockfilePath } from "../lockfile/paths.js";
-import type { Lockfile } from "../lockfile/types.js";
+import { packageSource } from "../resolve/implied-source.js";
 import { resolveProject } from "../resolve/project.js";
 
 export interface ConfessionOptions {
@@ -22,65 +22,78 @@ export async function submitConfession(
   manifestPath: string,
   options: ConfessionOptions,
 ): Promise<void> {
-  const project = await resolveProject(manifestPath);
-  const lockfilePath = defaultLockfilePath(project.projectRoot);
-  if (!existsSync(lockfilePath)) {
-    throw PrayError.manifest("Prayfile.lock is required for confess");
-  }
-  const lockfile = readLockfile(lockfilePath);
-  const submission = buildConfessionSubmission(
-    project.manifestHash,
-    lockfile,
-    options,
-  );
-  const serverUrl = options.url ?? defaultDistributionUrl(project);
-  await httpPost(
-    joinUrl(serverUrl, "v1/confessions"),
-    "application/json",
-    JSON.stringify(submission),
-  );
-  process.stdout.write(`confession submitted to ${serverUrl}\n`);
-}
-
-function buildConfessionSubmission(
-  manifestHash: string,
-  lockfile: Lockfile,
-  options: ConfessionOptions,
-): Record<string, unknown> {
-  const span = options.fromLock
-    ? lockfile.managed_span.find((entry) => entry.id === options.fromLock)
-    : undefined;
-  const packageName = options.packageName ?? span?.package;
-  if (!packageName) {
-    throw PrayError.manifest(
-      "confess requires a package name or --from-lock span id",
+  if (Boolean(options.accepted) === Boolean(options.rejected))
+    throw PrayError.usage(
+      "confess requires exactly one of --accepted or --rejected",
     );
-  }
-  const locked = lockfile.package.find((entry) => entry.name === packageName);
-  const accepted = options.accepted ?? !options.rejected;
+  if ((options.packageName === undefined) === (options.fromLock === undefined))
+    throw PrayError.usage("confess requires one package or --from-lock");
+
+  const project = await resolveProject(manifestPath);
+  const path = defaultLockfilePath(project.projectRoot);
+  const lock = existsSync(path) ? readLockfile(path) : undefined;
+  const span = lock?.managed_span.find((row) => row.id === options.fromLock);
+  const name = options.packageName ?? span?.package;
+  const resolved = project.packages.find((p) => p.declaration.name === name);
+  if (!resolved || !name)
+    throw PrayError.resolution("unknown package or lockfile span");
+  const version = resolved.spec.version;
+  const locked = lock?.package.find((p) => p.name === name);
+  if (
+    span &&
+    (lock?.manifest_hash !== project.manifestHash ||
+      locked?.version !== version ||
+      locked.source !== resolved.declaration.source)
+  )
+    throw PrayError.resolution("confession target has changed since install");
+  if (options.version !== undefined && options.version !== version)
+    throw PrayError.resolution("confession version does not match package");
+
+  const source = packageSource(resolved.declaration, project.manifest.sources);
+  const url =
+    options.url ?? (source?.kind === "registry" ? source.url : undefined);
+  if (!url || !/^https?:\/\//i.test(url))
+    throw PrayError.unsupported(
+      "confess requires --url or an HTTP registry source",
+    );
+  const endpoint = new URL(url);
+  if (
+    endpoint.username ||
+    endpoint.password ||
+    endpoint.search ||
+    endpoint.hash
+  )
+    throw PrayError.usage(
+      "confess requires a recipient without credentials, query or fragment",
+    );
   const payload = {
-    package: packageName,
-    version: options.version ?? locked?.version ?? "unknown",
-    accepted,
-    note: options.note ?? "",
-    manifest_hash: manifestHash,
-    lockfile_hash: lockfile.manifest_hash,
-    submitted_at: new Date().toISOString(),
+    package: name,
+    version,
+    status: options.accepted ? "accepted" : "rejected",
+    span_id: options.fromLock,
+    note: options.note,
+    lockfile: lock && lockfileHash(lock),
+    distribution_point: url,
+    timestamp: String(Math.floor(Date.now() / 1000)),
   };
-  return {
+  const submission = {
     ...payload,
     signature: sha256Prefixed(JSON.stringify(payload)),
   };
-}
-
-function defaultDistributionUrl(
-  project: Awaited<ReturnType<typeof resolveProject>>,
-): string {
-  const source = project.manifest.sources[0];
-  if (!source || source.kind !== "registry") {
-    throw PrayError.unsupported(
-      "confess requires --url or a registry source in Prayfile",
+  process.stderr.write(
+    `Sending feedback to ${url}. The recipient may share your note.\n`,
+  );
+  try {
+    await httpPost(
+      joinUrl(url, "v1/confessions"),
+      "application/json",
+      JSON.stringify(submission),
     );
+  } catch (error) {
+    process.stderr.write(
+      "Delivery unconfirmed. Check with the recipient before resending.\n",
+    );
+    throw error;
   }
-  return source.url;
+  process.stdout.write(`confession submitted to ${url}\n`);
 }

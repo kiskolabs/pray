@@ -77,8 +77,11 @@ assert_includes_text(package_page, 'Accepted: 1')
 assert_includes_text(package_page, 'Rejected: 1')
 assert_includes_text(package_page, 'Publisher label: sample-agent-packages@pray-fixture.7c3e9a1b')
 assert_includes_text(package_page, 'Content digest: sha256:')
-assert_includes_text(package_page, 'client A found the package useful')
-assert_includes_text(package_page, 'client B needs a narrower checklist')
+log = File.join(File.dirname(client_a), 'registry/v1/confessions.jsonl')
+notes = File.readlines(log).map { |line| JSON.parse(line).fetch('note') }
+expected = ['client A found the package useful', 'client B needs a narrower checklist']
+raise 'missing or duplicated private notes' unless notes == expected
+expected.each { |note| raise 'public note' if package_page.include?(note) }
 assert_includes_link(
   package_page,
   '1.4.3',

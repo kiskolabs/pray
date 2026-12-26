@@ -6,6 +6,12 @@ module Pray
   module Hashing
     module_function
 
+    def sha256_stream
+      digest = Digest::SHA256.new
+      yield digest
+      prefixed_hex_digest(digest.digest)
+    end
+
     def sha256_hex(bytes)
       Digest::SHA256.hexdigest(bytes)
     end
@@ -29,18 +35,18 @@ module Pray
     end
 
     def checksum_managed_span_content(body)
-      normalized = normalize_line_endings(body).sub(/\n+\z/, "")
+      normalized = normalize_line_endings(body).chomp("")
       sha256_prefixed(normalized)
     end
 
     def checksum_managed_body_line_refs(body_lines)
       lines = trim_trailing_empty_lines(body_lines)
-      digest = Digest::SHA256.new
-      lines.each_with_index do |line, index|
-        digest << "\n" if index.positive?
-        update_line_endings_normalized(digest, line)
+      sha256_stream do |digest|
+        lines.each_with_index do |line, index|
+          digest << "\n" if index.positive?
+          update_line_endings_normalized(digest, line)
+        end
       end
-      prefixed_hex_digest(digest.digest)
     end
 
     def trim_trailing_empty_lines(lines)

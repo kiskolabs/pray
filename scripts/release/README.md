@@ -25,6 +25,8 @@ Publishing is intentional and operator-driven. Scripts default to dry-run / buil
 | `github.sh` | GitHub Release for `vX.Y.Z` | print title and one CHANGELOG section | `--publish` (create or edit); `--all` rewrites existing releases |
 | `aur_bump.sh` | `packaging/aur/pray-cli/PKGBUILD` | rewrite version and sha256 | n/a (no upload) |
 
+Before release, run `ruby usr/scripts/verification/crates.rb` from the repository root with the pinned Cargo and a populated crates.io sparse cache. Optionally pass a new directory to retain the three checked archives. This offline rehearsal packages the working tree and validates each packaged lock in dependency order against an isolated local registry. It checks refusal when the preceding package is missing and installs the CLI from that registry. Cargo's initial `--no-verify` avoids the [temporary registry defect](../../docs/dependencies/20261220212732_cargo-offline-workspace-verification.md). Separate locked builds verify the staged packages. The rehearsal cannot confirm crates.io availability, permissions or index propagation.
+
 The CLI executable remains `pray`. The crates.io package name is `pray-cli` because `pray` is already taken by an unrelated crate.
 
 First crates.io publish must go in order: `pray-core`, then `pray-transport`, then `pray-cli`. Until `pray-core` exists on crates.io, `cargo publish --dry-run` for the later crates falls back to `cargo check`. A later `--publish` skips a crate whose version is already on crates.io. The same skip applies to npm (`pray-core`, then `pray-cli`), jsr.io (`@kiskolabs/pray-core`, then `@kiskolabs/pray-cli`), and RubyGems (`pray-cli`) when that version is already published.
@@ -38,7 +40,7 @@ First crates.io publish must go in order: `pray-core`, then `pray-transport`, th
 - `gem push` credentials (MFA) for RubyGems
 - Install `libdeflate-gzip` for the release gem and `make size-check` (`libdeflate-tools` on Ubuntu or `libdeflate` on Homebrew). Both use the same RubyGems builder. A standalone `gem build` uses RubyGems' default compression and can produce a larger file.
 - RubyGems release dependencies are installed under `rubygems/pray-cli/tmp/release-gems/` in a cache keyed by the complete Ruby build and platform. The release helper ignores user-installed gems so native extensions from another Ruby patch release cannot enter the build.
-- A working `pray` binary for distribution-point publish (`PRAY` selects it; after `gem push`, PATH `pray` may be the RubyGems CLI)
+- A locked Cargo build of `target/release/pray` for distribution publishing. The helper builds it, checks the workspace version and refuses a different `PRAY` override.
 - `gh` authenticated for `kiskolabs/pray` when creating or editing GitHub Releases
 - Optional: `PRAY_RELEASE_YES=1` to skip confirmation prompts
 - Optional: `PRAY_SIGNING_KEY` or `--signing-key` for ed25519 package signatures
@@ -72,6 +74,10 @@ scripts/release/aur_bump.sh
 # or
 make bump-aur
 ```
+
+Run `make release-dry-run` with the same local root as `make release-all`. The orchestrator checks the selected distribution before any registry push. It runs strict publish validation for every destination, packages the local source and installs a disposable catalog in a temporary project. A dry run cannot establish server authorization or availability. Reconcile accepted versions before resuming a partial release.
+
+The 2.0 candidate uses `kiskolabs/prayer-publisher` 0.1.1. Update consumers to that name and review a fresh lock. The old bare 0.1.0 entry is absent from discovery. Its original metadata, artifact and torrent remain at their historical paths. Confirm control of the namespace at the destination before publishing.
 
 Publish local prayers under `prayers/` to a distribution root:
 

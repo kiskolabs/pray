@@ -1,6 +1,7 @@
 import {
   copyFileSync,
   type Dirent,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -17,21 +18,29 @@ export function persistentPrayHome(): string {
   return configured?.trim() ? configured : join(homedir(), ".pray");
 }
 
+export function policyFilePresent(path: string): boolean {
+  try {
+    const entry = lstatSync(path, { throwIfNoEntry: false });
+    if (!entry) return false;
+    if (entry.isFile() || (entry.isSymbolicLink() && statSync(path).isFile()))
+      return true;
+  } catch {
+    throw PrayError.integrity("cannot inspect trust.toml");
+  }
+  throw PrayError.integrity("trust.toml must resolve to a regular file");
+}
+
 export function prepareEphemeralHome(): string {
   const persistent = persistentPrayHome();
   const home = mkdtempSync(join(tmpdir(), "pray-ephemeral-"));
   try {
-    for (const name of ["trust.toml", "trust"]) {
-      const entry = statSync(join(persistent, name), {
-        throwIfNoEntry: false,
-      });
-      if (
-        entry &&
-        (name === "trust.toml" ? entry.isFile() : entry.isDirectory())
-      ) {
-        copyTrustEntry(persistent, home, name, entry);
-      }
-    }
+    const policy = join(persistent, "trust.toml");
+    if (policyFilePresent(policy))
+      copyFileSync(policy, join(home, "trust.toml"));
+    const entry = statSync(join(persistent, "trust"), {
+      throwIfNoEntry: false,
+    });
+    if (entry?.isDirectory()) copyTrustEntry(persistent, home, "trust", entry);
     return home;
   } catch (error) {
     rmSync(home, { recursive: true, force: true });

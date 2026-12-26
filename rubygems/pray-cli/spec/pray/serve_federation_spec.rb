@@ -50,7 +50,7 @@ RSpec.describe Pray::ServeFederation do
     expect(package_body.dig("versions", 0, "published_at")).to eq(1_767_225_600)
 
     confession = described_class.append_confession(
-      workspace, JSON.generate({"package" => "sample/base", "status" => "accepted"})
+      workspace, JSON.generate({"package" => "sample/base", "version" => "1.0.0", "status" => "accepted"})
     )
     expect(confession).to include("200 OK")
     expect(File.read(File.join(workspace, "v1", "confessions.jsonl"))).to include("accepted")
@@ -68,7 +68,7 @@ RSpec.describe Pray::ServeFederation do
     expect(
       Pray::Serve.dispatch_request(
         workspace, "POST", "/v1/confessions",
-        JSON.generate({"package" => "sample/base", "status" => "rejected"})
+        JSON.generate({"package" => "sample/base", "version" => "1.0.0", "status" => "rejected"})
       )
     ).to include("200 OK")
   end

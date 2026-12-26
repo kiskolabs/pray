@@ -17,19 +17,24 @@ pub fn join_url(base: &str, path: &str) -> String {
     )
 }
 
-fn http_client() -> PrayResult<&'static reqwest::blocking::Client> {
-    static CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
-    if let Some(client) = CLIENT.get() {
+fn http_client(method: &str) -> PrayResult<&'static reqwest::blocking::Client> {
+    static READ: OnceLock<reqwest::blocking::Client> = OnceLock::new();
+    static POST: OnceLock<reqwest::blocking::Client> = OnceLock::new();
+    let (slot, policy) = if method == "POST" {
+        (&POST, reqwest::redirect::Policy::none())
+    } else {
+        (&READ, reqwest::redirect::Policy::limited(5))
+    };
+    if let Some(client) = slot.get() {
         return Ok(client);
     }
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(60))
-        .redirect(reqwest::redirect::Policy::limited(5))
+        .redirect(policy)
         .build()
         .map_err(|error| PrayError::Network(error.to_string()))?;
-    let _ = CLIENT.set(client);
-    CLIENT
-        .get()
+    let _ = slot.set(client);
+    slot.get()
         .ok_or_else(|| PrayError::Network("HTTP client unavailable".to_string()))
 }
 
@@ -104,7 +109,7 @@ fn http_request(
     headers: &[(&str, &str)],
 ) -> PrayResult<HttpResponse> {
     ensure_http_url(url)?;
-    let client = http_client()?;
+    let client = http_client(method)?;
     let mut request = match method {
         "GET" => client.get(url),
         "POST" => client.post(url),

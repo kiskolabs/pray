@@ -15,8 +15,9 @@ module Pray
       when "add-key" then [:trust_add_key, parse_trust_key_arguments(arguments, "add-key")]
       when "remove-key", "revoke"
         [:trust_remove_key, parse_trust_key_arguments(arguments, "remove-key")]
-      when "set-signed" then [:trust_set_signed, parse_trust_set_signed_arguments(arguments)]
-      when "set-allow" then [:trust_set_allow, parse_trust_set_allow_arguments(arguments)]
+      when "set-signed" then [:trust_set_signed, parse_trust_switch(arguments, "--enabled")]
+      when "set-require-signed-packages" then [:trust_set_packages, parse_trust_switch(arguments, "--enabled")]
+      when "set-allow" then [:trust_set_allow, parse_trust_switch(arguments, "--allow")]
       when "import-repo" then [:trust_import_repo, parse_trust_import_repo_arguments(arguments)]
       when "import-registry"
         [:trust_import_registry, parse_trust_import_registry_arguments(arguments)]
@@ -51,8 +52,7 @@ module Pray
       match_prefix = nil
       while (argument = arguments.shift)
         if argument == "--match-prefix"
-          match_prefix = arguments.shift
-          raise Error.unsupported("--match-prefix requires VALUE") unless match_prefix
+          match_prefix = trust_prefix(match_prefix, arguments.shift)
         else
           raise Error.unsupported("unknown trust #{label} argument: #{argument}")
         end
@@ -60,48 +60,31 @@ module Pray
       {key: key, match_prefix: match_prefix}
     end
 
-    def parse_trust_set_signed_arguments(arguments)
-      match_prefix = nil
-      enabled = true
-      while (argument = arguments.shift)
-        case argument
-        when "--match-prefix"
-          match_prefix = arguments.shift
-          raise Error.unsupported("--match-prefix requires VALUE") unless match_prefix
-        when "--enabled"
-          value = arguments.shift
-          raise Error.unsupported("--enabled requires true|false") unless value
+    def trust_prefix(previous, value)
+      raise Error.usage("duplicate --match-prefix") if previous
+      raise Error.usage("--match-prefix requires VALUE") if value.to_s.strip.empty? || value.start_with?("-")
 
-          enabled = parse_bool_flag(value)
-        else
-          raise Error.unsupported("unknown trust set-signed argument: #{argument}")
-        end
-      end
-      raise Error.unsupported("trust set-signed requires --match-prefix PREFIX") unless match_prefix
-
-      {match_prefix: match_prefix, enabled: enabled}
+      value
     end
 
-    def parse_trust_set_allow_arguments(arguments)
+    def parse_trust_switch(arguments, flag)
       match_prefix = nil
-      allow = true
+      value = nil
       while (argument = arguments.shift)
-        case argument
-        when "--match-prefix"
-          match_prefix = arguments.shift
-          raise Error.unsupported("--match-prefix requires VALUE") unless match_prefix
-        when "--allow"
-          value = arguments.shift
-          raise Error.unsupported("--allow requires true|false") unless value
+        if argument == "--match-prefix"
+          match_prefix = trust_prefix(match_prefix, arguments.shift)
+        elsif argument == flag && value.nil?
+          raise Error.usage("#{flag} requires true|false") if arguments.empty?
 
-          allow = parse_bool_flag(value)
+          value = parse_bool_flag(arguments.shift)
         else
-          raise Error.unsupported("unknown trust set-allow argument: #{argument}")
+          raise Error.usage("expected one --match-prefix PREFIX and optional #{flag} true|false")
         end
       end
-      raise Error.unsupported("trust set-allow requires --match-prefix PREFIX") unless match_prefix
+      raise Error.unsupported("trust command requires --match-prefix PREFIX") unless match_prefix
 
-      {match_prefix: match_prefix, allow: allow}
+      enabled = value.nil? || value
+      (flag == "--allow") ? {match_prefix: match_prefix, allow: enabled} : {match_prefix: match_prefix, enabled: enabled}
     end
 
     def parse_trust_import_repo_arguments(arguments)
@@ -111,8 +94,7 @@ module Pray
       match_prefix = nil
       while (argument = arguments.shift)
         if argument == "--match-prefix"
-          match_prefix = arguments.shift
-          raise Error.unsupported("--match-prefix requires VALUE") unless match_prefix
+          match_prefix = trust_prefix(match_prefix, arguments.shift)
         else
           raise Error.unsupported("unknown trust import-repo argument: #{argument}")
         end
@@ -129,8 +111,7 @@ module Pray
       while (argument = arguments.shift)
         case argument
         when "--match-prefix"
-          match_prefix = arguments.shift
-          raise Error.unsupported("--match-prefix requires VALUE") unless match_prefix
+          match_prefix = trust_prefix(match_prefix, arguments.shift)
         when "--host-key" then include_host_key = true
         when "--no-host-key" then include_host_key = false
         else

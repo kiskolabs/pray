@@ -49,3 +49,28 @@ generators.check(:caret_ranges, input: generators.tuple(triple, triple),
   actual = pray_value(check, :caret) { Pray::Constraint.version_satisfies(version, "^#{major}.#{minor}.#{patch}") }
   check.assert(:caret, actual == expected) if pray_ok?(actual)
 end
+
+generators.check(:partial_comparisons, input: generators.tuple(triple, triple),
+  examples: [[[1, 2, 0], [1, 2, 3]], [[1, 2, 0], [1, 3, 0]], [[1, 2, 0], [0, 9, 0]]]) do |pair, check|
+  bound, candidate = pair
+  [1, 2].each do |width|
+    prefix = bound.take(width).join(".")
+    later = (candidate.take(width) <=> bound.take(width)).positive?
+    {">" => later, "<=" => !later}.each do |operator, expected|
+      actual = pray_value(check, :compare) { Pray::Constraint.version_satisfies(candidate.join("."), "#{operator} #{prefix}") }
+      check.assert(:compare, actual == expected) if pray_ok?(actual)
+    end
+  end
+end
+
+generators.check(:beta_line, input: generators.tuple(triple, triple),
+  examples: [[[2, 0, 0], [2, 0, 0]], [[2, 1, 0], [2, 0, 0]], [[2, 0, 0], [3, 0, 0]]]) do |pair, check|
+  (major, minor, _), candidate = pair
+  line = "~> #{major}.#{minor}-beta"
+  relative = (candidate <=> [major, minor, 0])
+  ["-alpha", "-beta", "-beta.1", ""].each do |suffix|
+    expected = candidate.first == major && (relative.positive? || (relative.zero? && suffix != "-alpha"))
+    actual = pray_value(check, :beta) { Pray::Constraint.version_satisfies(candidate.join(".") + suffix, line) }
+    check.assert(:beta, actual == expected) if pray_ok?(actual)
+  end
+end

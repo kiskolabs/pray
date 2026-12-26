@@ -39,23 +39,31 @@ it("publishes Ed25519 signatures and enforces the registry trust rule even with 
       manifest,
       'prayfile "1"\npray "sample/base", path: "packages/base"\n',
     );
-    assert.equal(
-      await runCli([
-        "--path",
-        root,
-        "publish",
-        "--root",
-        distribution,
-        "--signing-key",
-        key,
-      ]),
-      0,
-    );
-
+    const publish = [
+      "--path",
+      root,
+      "publish",
+      "--root",
+      distribution,
+      "--signing-key",
+      key,
+    ];
+    assert.equal(await runCli(publish), 0);
     const metadataPath = join(distribution, "v1/packages/sample/base.json");
+    const original = readFileSync(metadataPath, "utf8");
+    const first = JSON.parse(original).versions[0];
+    assert.match(first.signature, /^ed25519:/);
+
+    writeFileSync(key, randomBytes(31));
+    assert.notEqual(await runCli([...publish, "--dry-run"]), 0);
+    assert.equal(readFileSync(metadataPath, "utf8"), original);
+    writeFileSync(key, randomBytes(32));
+    assert.equal(await runCli([...publish, "--resign"]), 0);
     const metadata = JSON.parse(readFileSync(metadataPath, "utf8"));
     const version = metadata.versions[0];
     assert.match(version.signature, /^ed25519:/);
+    assert.notEqual(version.signer_fingerprint, first.signer_fingerprint);
+    assert.equal(version.published_at, first.published_at);
     writeFileSync(
       join(trustHome, "trust.toml"),
       `[default]

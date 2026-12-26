@@ -24,7 +24,7 @@ Publish with `--signing-key` or `PRAY_SIGNING_KEY`. Install verifies `signer_pub
 
 `pray trust set-require-signed-packages` refuses unsigned remotes under a source prefix (changelog 1.8.0). `pray yank` flips metadata; bytes stay immutable.
 
-`pray confess` sends signed acceptance or rejection. Consumers treat confess notes as claims until verified against hashes or rendered-byte digests.
+Treat `pray confess` feedback as an unauthenticated claim. A digest cannot establish who sent it. See [RFC 0060](0060-distribution.md#293-derived-metadata-and-confessions).
 
 ## Reference-level explanation
 
@@ -65,7 +65,7 @@ When a publisher signing key is available, the reference CLI prefers an ed25519 
 - payload: `artifact_hash` UTF-8 bytes, a single `0x00` byte, then `tree_hash` UTF-8 bytes
 - `signature`: `ed25519:` followed by standard Base64 of the 64-byte ed25519 signature
 - `signer_public_key`: OpenSSH `ssh-ed25519` public key text for the verifying key
-- `signer` / `signer_fingerprint`: human label and optional SSH fingerprint identity (unchanged)
+- `signer` is a human label. The three publishers derive `signer_fingerprint` from the verifying key as specified below.
 
 Install and sync verify ed25519 signatures with `signer_public_key`. SSH transport auth does not substitute for this check.
 
@@ -74,13 +74,15 @@ Reference CLI key sources for publish:
 - `--signing-key PATH` to a 32-byte raw ed25519 seed file
 - or environment `PRAY_SIGNING_KEY` with the same path shape
 
+The explicit path takes precedence. An empty environment setting is absent. A selected file that cannot be read or does not contain exactly 32 bytes MUST fail before any publication write, including validation on `--dry-run`. Diagnostics omit the key path and contents. For an existing local version, [RFC 0061](0061-publish-version-preservation.md) determines whether to preserve the row or rebuild and sign it.
+
 #### Legacy: content digest
 
 When no signing key is available, publish may still record a legacy content digest for compatibility:
 
 - digest input: artifact bytes, `0x00`, tree hash UTF-8, `0x00`, signing identity UTF-8
 - `signature`: `sha256:` prefixed hex digest of that input
-- signing identity prefers `signer_fingerprint` when present, otherwise `signer`
+- signing identity uses the trimmed, ASCII-uppercased `signer_fingerprint` for `SHA256:`, `SHA512:` or `MD5:` identities. Otherwise use the trimmed, nonempty `signer` label. The identity prefix does not change the digest algorithm.
 - `signer_public_key` is omitted
 
 Legacy digests bind published bytes to a claimed identity string. They are not public-key signatures. New publishers should prefer ed25519.
@@ -127,9 +129,11 @@ Remote install calls `require_remote_integrity_fields` in `package_integrity.rs`
 
 Unpack compares SHA-256 of artifact bytes to metadata, unpacks, then compares `tree_hash`, then `verify_package_signature`. Missing `signature` returns Ok. `ed25519:` uses hashes and `signer_public_key`. Other values compare `artifact_content_digest`. `registry_artifact_signature` in `registry.rs` aliases that digest. `package_signature_for_publish` writes ed25519 when a signing key is present, else the digest.
 
-`enforce_require_signed_packages` in `client_trust/package_sign.rs` requires an Ed25519 signature when the source prefix matches. The TypeScript registry applies the matching trust rule before using cached package contents and verifies the signer against the package hashes.
+For registry packages, the effective source rule applies on fresh resolution, cache reuse and detached local registry restoration. A denial blocks acceptance. Both `require_signed_packages = true` and a nonempty `allowed_publishers` list require Ed25519 verification. With a list, the signing key must also match a permitted fingerprint. Configure keys independently of the catalog. A source rule covers its packages collectively. It does not assign per-package publishing rights. The signature covers the artifact and tree hashes, without a separate assertion about the registry or current withdrawal status.
 
-For Ed25519 package metadata, Rust and TypeScript derive the publisher fingerprint from the canonical text `ssh-ed25519 BASE64`, with one space and no trailing newline. They encode its SHA-256 digest in uppercase hexadecimal after the `SHA256:` prefix.
+Default policies still accept unsigned packages. `--strict` alone does not require signatures. Local path inputs, Git commit verification and transport credentials have separate trust boundaries.
+
+For Ed25519 package metadata, Rust, Ruby and TypeScript derive the publisher fingerprint from the canonical text `ssh-ed25519 BASE64`, with one space and no trailing newline. They encode its SHA-256 digest in uppercase hexadecimal after the `SHA256:` prefix.
 
 Vendor and cache reuse in `registry_cache.rs` require `tree_hash` and verify ed25519 without artifact bytes. They skip the legacy digest. First unpack still verified hashes.
 

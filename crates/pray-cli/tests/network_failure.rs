@@ -3,10 +3,7 @@ mod support;
 
 use std::fs;
 
-use support::{
-    create_add_fixture, find_free_port, run_pray, spawn_server, temporary_directory,
-    wait_for_server,
-};
+use support::{create_add_fixture, find_free_port, run_pray, temporary_directory};
 
 #[test]
 fn install_fails_against_unreachable_registry_host() {
@@ -112,6 +109,39 @@ fn sync_fails_when_peer_returns_before_listen() {
     );
 }
 
+fn start_on_assigned_port(root: &std::path::Path) -> (std::process::Child, u16) {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_pray"))
+        .args(["serve", "--host", "127.0.0.1", "--port", "0", "--root"])
+        .arg(root)
+        .env("PRAY_NO_VERSION_CHECK", "1")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start server");
+    let mut ready = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut ready)
+        .unwrap();
+    if let Some(port) = ready
+        .trim()
+        .rsplit_once(" on http://127.0.0.1:")
+        .and_then(|(_, value)| value.parse::<u16>().ok())
+        .filter(|port| *port != 0)
+    {
+        return (child, port);
+    }
+    let _ = child.kill();
+    let output = child.wait_with_output().unwrap();
+    panic!(
+        "no bound endpoint: {ready:?}, {} {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 #[test]
 fn serve_port_is_closed_after_process_stop() {
     let root = temporary_directory("pray-serve-stopped");
@@ -121,9 +151,7 @@ fn serve_port_is_closed_after_process_stop() {
         r#"{ "spec": "prayfile-distribution-1", "packages": [] }"#,
     )
     .expect("index");
-    let port = find_free_port();
-    let mut server = spawn_server(&root, port);
-    wait_for_server(port);
+    let (mut server, port) = start_on_assigned_port(&root);
     let _ = server.kill();
     let _ = server.wait();
 
@@ -145,9 +173,7 @@ fn serve_refuses_oversized_lines_and_incomplete_headers() {
     let root = temporary_directory("pray-header-limits");
     fs::create_dir_all(root.join("v1")).unwrap();
     fs::write(root.join("v1/index.json"), "{}").unwrap();
-    let port = find_free_port();
-    let mut server = spawn_server(&root, port);
-    wait_for_server(port);
+    let (mut server, port) = start_on_assigned_port(&root);
     let response = |request: &str| {
         let mut socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
         socket

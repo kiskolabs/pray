@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "json"
-require "base64"
 require_relative "session"
 require_relative "ssh_agent"
 
@@ -14,12 +13,8 @@ module Pray
         "#{trim_slash(server_url)}/v1/auth/passkeys/challenge",
         {"credential_id" => credential_id}
       )
-      seed = File.binread(private_key_path)
-      unless seed.bytesize == 32
-        raise Error.unsupported("passkey private key must be 32 raw bytes")
-      end
-
-      signature = Base64.strict_encode64(sign_ed25519(seed, challenge["challenge"].to_s))
+      key = Ed25519.load_key(private_key_path)
+      signature = Ed25519.sign(key, challenge["challenge"].to_s)
       response = post_json(
         "#{trim_slash(server_url)}/v1/auth/passkeys/login",
         {
@@ -69,18 +64,6 @@ module Pray
           signer_fingerprint: fingerprint
         )
       )
-    end
-
-    def sign_ed25519(seed, message)
-      require "openssl"
-      unless OpenSSL::PKey.respond_to?(:generate_key)
-        raise Error.unsupported("OpenSSL Ed25519 support is required for passkey login")
-      end
-
-      key = OpenSSL::PKey.new_raw_private_key("ED25519", seed)
-      key.sign(nil, message)
-    rescue OpenSSL::PKey::PKeyError => error
-      raise Error.unsupported("OpenSSL Ed25519 signing failed: #{error.message}")
     end
 
     def post_json(url, body)

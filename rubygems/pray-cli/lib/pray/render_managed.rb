@@ -42,11 +42,12 @@ module Pray
 
     def append_managed_span(builder, managed_spans, seed, body, output, package, export, source_checksum)
       identifier = Hashing.marker_id(seed)
+      marker = "<!-- pray:#{identifier} -->"
       open_line = builder.next_line_number
-      builder.append_line("<!-- pray:#{identifier} -->")
+      builder.append_line(marker)
       builder.append_body(body)
       close_line = builder.next_line_number
-      builder.append_line("<!-- pray:#{identifier} -->")
+      builder.append_line(marker)
       managed_spans << ManagedSpanRecord.new(
         id: identifier,
         target: output,

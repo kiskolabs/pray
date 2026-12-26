@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { basename } from "node:path";
 import { PrayError } from "../errors.js";
+import { sha256Hex } from "../hashing.js";
 import type { LockedPackage, Lockfile } from "../lockfile/types.js";
 import { parseManifest } from "../manifest/index.js";
 import { findPrayspecFile } from "../package-spec/discovery.js";
@@ -36,10 +36,6 @@ function paths(changes: GitForkChanges) {
     ...changes.upstream.keys(),
     ...changes.before.keys(),
   ]);
-}
-
-function sha256Hex(bytes: Buffer | string) {
-  return createHash("sha256").update(bytes).digest("hex");
 }
 
 export function displayActions(

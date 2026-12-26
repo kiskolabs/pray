@@ -13,6 +13,7 @@ import {
   defaultManifestPath,
   projectRootFromManifest,
 } from "./lockfile/paths.js";
+import { parseManifest } from "./manifest/index.js";
 import { manifestToJson } from "./manifest/types.js";
 import {
   activeInvocationContext,
@@ -42,6 +43,7 @@ import { verifyProject } from "./verify/project.js";
 
 /** Options for {@link materializeProject}: resolve, render, and write lockfile. */
 export interface MaterializeOptions {
+  repairLegacy?: boolean;
   beforeRender?: (
     project: import("./resolve/types.js").ResolvedProject,
   ) => void;
@@ -120,7 +122,19 @@ async function materializeWithOptions(
   const lockfilePath = defaultLockfilePath(
     projectRootFromManifest(manifestPath),
   );
-  const lock = snapshot(lockfilePath);
+  let lock = snapshot(lockfilePath);
+  const repairing =
+    options.repairLegacy &&
+    !options.locked &&
+    !options.frozen &&
+    !options.adopt &&
+    lock &&
+    restoreSource(lock, manifest);
+  if (repairing) {
+    if (!replaceProjectFile(lockfilePath, lock, repairing))
+      throw PrayError.render("repair requires a project write transaction");
+    lock = repairing;
+  }
   const resolveOptions: ResolveOptions = {
     ...defaultResolveOptions(),
     offline: options.offline ?? false,
@@ -178,6 +192,15 @@ async function materializeWithOptions(
     previousLockfile,
   });
 
+  if (
+    repairing &&
+    (!previousLockfile ||
+      !lockfilesEquivalent(nextLockfile, {
+        ...nextLockfile,
+        package: previousLockfile.package,
+      }))
+  )
+    throw PrayError.verify("legacy repair would change package pins");
   const unchanged =
     previousLockfile && lockfilesEquivalent(previousLockfile, nextLockfile);
   if (options.locked || options.frozen) {
@@ -214,7 +237,7 @@ async function materializeWithOptions(
     );
   if (!options.locked) {
     if (
-      !unchanged &&
+      (repairing || !unchanged) &&
       !replaceProjectFile(
         lockfilePath,
         lock,
@@ -226,6 +249,40 @@ async function materializeWithOptions(
       process.stdout.write(`${line}\n`);
     }
   }
+}
+
+function restoreSource(lock: Buffer, manifest: Buffer): Buffer | undefined {
+  if (!lock.includes("pray 1.27.0")) return;
+  const candidate = Buffer.concat([Buffer.from("source = []\n"), lock]);
+  let old: ReturnType<typeof parseLockfile>;
+  try {
+    old = parseLockfile(candidate.toString("utf8"));
+  } catch (error) {
+    if (error instanceof PrayError) return;
+    throw error;
+  }
+  if (
+    old.generated_by !== "pray 1.27.0" ||
+    old.prayfile_lock !== "1" ||
+    old.spec !== "0.1"
+  )
+    return;
+  const recipe = parseManifest(manifest.toString("utf8"));
+  if (
+    recipe.sources.length ||
+    !recipe.packages.length ||
+    recipe.packages.some((p) => !p.path || p.git || p.source) ||
+    !old.package.length ||
+    old.package.some(
+      (p) =>
+        p.source ||
+        p.upstream ||
+        p.git_upstream ||
+        p.artifact !== `path:${p.path}`,
+    )
+  )
+    return;
+  return candidate;
 }
 
 export async function printManifest(

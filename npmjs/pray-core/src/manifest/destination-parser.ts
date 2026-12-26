@@ -1,5 +1,9 @@
 import { PrayError } from "../errors.js";
-import { parseCall, stringFromValue } from "../literal/call-parser.js";
+import {
+  type ParsedCall,
+  parseCall,
+  stringFromValue,
+} from "../literal/call-parser.js";
 import { StatementReader } from "../literal/statements.js";
 import { readLocal, readPrayer } from "./binds.js";
 import {
@@ -13,8 +17,8 @@ import {
 } from "./destination.js";
 import {
   ParserIndexes,
-  tryApplyFileBlockPray,
   tryApplyLocalPray,
+  validateFilePackage,
 } from "./local-pray.js";
 import { parseLocalDecl, parsePackageDecl } from "./parse-statements.js";
 import type { DestinationMode, Manifest, ManifestPackage } from "./types.js";
@@ -126,11 +130,9 @@ export class DestinationParser {
       );
       if (prayPrefix) {
         const prayRest = statement.slice(prayPrefix.length).replace(/ do$/, "");
-        if (tryApplyFileBlockPray(manifest, prayRest, filePath)) {
-          sawPackage = true;
-          continue;
-        }
-        const packageEntry = this.parsePackageWithGroups(prayRest);
+        const call = parseCall(prayRest);
+        validateFilePackage(call);
+        const packageEntry = this.parsePackageWithGroups(call);
         if (statement.endsWith(" do"))
           readPrayer(this.reader, manifest, packageEntry.name);
         if (packageEntry.file) {
@@ -164,7 +166,8 @@ export class DestinationParser {
   ): void {
     const block = rest.endsWith(" do");
     rest = rest.replace(/ do$/, "");
-    const { values, keywords } = parseCall(rest);
+    const call = parseCall(rest);
+    const { values, keywords } = call;
     if (values.length === 0) {
       throw PrayError.parse(PARSE_CONTEXT, "pray missing package or path");
     }
@@ -203,7 +206,7 @@ export class DestinationParser {
       return;
     }
     if (block) readPrayer(this.reader, manifest, first);
-    const packageEntry: ManifestPackage = this.parsePackageWithGroups(rest);
+    const packageEntry = this.parsePackageWithGroups(call);
     if (packageEntry.file) {
       if (destinationIndex !== undefined) {
         throw PrayError.parse(
@@ -235,7 +238,7 @@ export class DestinationParser {
     this.indexes.upsertPackage(manifest, packageEntry);
   }
 
-  protected parsePackageWithGroups(rest: string): ManifestPackage {
+  protected parsePackageWithGroups(rest: string | ParsedCall): ManifestPackage {
     const packageEntry = parsePackageDecl(rest);
     packageEntry.groups = [
       ...(this.groupStack[this.groupStack.length - 1] ?? []),

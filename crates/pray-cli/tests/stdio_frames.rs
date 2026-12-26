@@ -44,15 +44,15 @@ fn accepts_eof_only_between_complete_frames() {
 #[test]
 fn sync_cursor_filters_without_losing_frame_alignment() {
     let root = support::temporary_directory("pray-stdio-index");
-    fs::create_dir_all(root.join("v1/packages")).unwrap();
+    fs::create_dir_all(root.join("v1/packages/sample")).unwrap();
     fs::write(
         root.join("v1/index.json"),
-        r#"{"spec":"prayfile-distribution-1","packages":["demo"]}"#,
+        r#"{"spec":"prayfile-distribution-1","packages":["sample/demo"]}"#,
     )
     .unwrap();
     fs::write(
-        root.join("v1/packages/demo.json"),
-        r#"{"name":"demo","versions":[{"version":"1.0.0","artifact":"mock","published_at":42}]}"#,
+        root.join("v1/packages/sample/demo.json"),
+        r#"{"name":"sample/demo","versions":[{"version":"1.0.0","artifact":"mock","published_at":42}]}"#,
     )
     .unwrap();
     let mut input = Vec::new();
@@ -64,10 +64,27 @@ fn sync_cursor_filters_without_losing_frame_alignment() {
         let request = RpcRequest::new("test", "sync.index", params);
         write_frame(&mut input, &serde_json::to_vec(&request).unwrap()).unwrap();
     }
+    for replay in [42, 43] {
+        let request = RpcRequest::new(
+            "test",
+            "sync.index",
+            serde_json::json!({"replay_from": replay}),
+        );
+        write_frame(&mut input, &serde_json::to_vec(&request).unwrap()).unwrap();
+    }
     let output = serve(&root, &input);
     assert!(output.status.success());
     let mut responses = output.stdout.as_slice();
-    for count in [Some(1), None, Some(1), Some(1), Some(0), Some(0)] {
+    for count in [
+        Some(1),
+        None,
+        Some(1),
+        Some(1),
+        Some(0),
+        Some(0),
+        Some(1),
+        Some(0),
+    ] {
         let response: RpcResponse =
             serde_json::from_slice(&read_frame(&mut responses).unwrap()).unwrap();
         if let Some(expected) = count {
@@ -82,4 +99,19 @@ fn sync_cursor_filters_without_losing_frame_alignment() {
         }
     }
     assert!(responses.is_empty());
+
+    fs::write(
+        root.join("v1/index.json"),
+        r#"{"spec":"prayfile-distribution-1","packages":["demo"]}"#,
+    )
+    .unwrap();
+    fs::rename(
+        root.join("v1/packages/sample/demo.json"),
+        root.join("v1/packages/demo.json"),
+    )
+    .unwrap();
+    let output = serve(&root, &input);
+    let response: RpcResponse =
+        serde_json::from_slice(&read_frame(&mut output.stdout.as_slice()).unwrap()).unwrap();
+    assert_ne!(response.status, 200);
 }

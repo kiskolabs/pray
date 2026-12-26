@@ -4,9 +4,9 @@ require "fileutils"
 
 module Pray
   module CLI
-    def install_command(flags)
+    def install_command(flags, repair_legacy: false)
       summary = []
-      Pray.materialize_project(before_render: method(:preview_licenses), **flags.slice(:locked, :frozen, :offline, :strict, :adopt)) do |project|
+      Pray.materialize_project(repair_legacy: repair_legacy, before_render: method(:preview_licenses), **flags.slice(:locked, :frozen, :offline, :strict, :adopt)) do |project|
         summary = ApplyReport.local_summary_lines(project.previous_lockfile, project)
       end
       summary.each { |line| Terminal.println_stdout(line) }

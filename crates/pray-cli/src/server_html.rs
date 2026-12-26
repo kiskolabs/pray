@@ -101,26 +101,12 @@ fn render_package_page(
         .iter()
         .filter(|entry| entry.status == "rejected")
         .count();
-    let mut confession_items = String::new();
-    for confession in confessions {
-        confession_items.push_str(&format!(
-            "<li><strong>{}</strong> {}{}</li>",
-            html_escape(confession.status.as_str()),
-            html_escape(confession.version.as_str()),
-            confession
-                .note
-                .as_ref()
-                .map(|note| format!(": {}", html_escape(note)))
-                .unwrap_or_default()
-        ));
-    }
     format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>{package}</title></head><body><h1>{package}</h1><p>Accepted: {accepted}</p><p>Rejected: {rejected}</p><h2>Versions</h2><ul>{versions}</ul><h2>Confessions</h2><ul>{confession_items}</ul></body></html>",
+        "<!doctype html><html><head><meta charset=\"utf-8\"><title>{package}</title></head><body><h1>{package}</h1><p>Accepted: {accepted}</p><p>Rejected: {rejected}</p><h2>Versions</h2><ul>{versions}</ul></body></html>",
         package = html_escape(package_name),
         accepted = accepted,
         rejected = rejected,
         versions = versions,
-        confession_items = confession_items,
     )
 }
 

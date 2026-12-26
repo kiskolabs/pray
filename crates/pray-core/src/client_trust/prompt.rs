@@ -7,8 +7,8 @@ use crate::{PrayError, PrayResult};
 use super::assessment::{commit_assessment, print_commit_assessment, signing_keys};
 use super::enforce::env_truthy;
 use super::policy::{
-    append_missing_keys, best_rule, load_policy_or_default, missing_signing_keys, normalize_key,
-    save_policy, ClientTrustPolicy, ClientTrustRule,
+    append_missing_keys, best_rule, load_policy_or_default, missing_signing_keys,
+    mutable_rule_for_match_prefix, normalize_key, save_policy, ClientTrustPolicy, ClientTrustRule,
 };
 
 pub fn prompt_import_signing_keys_for_source(
@@ -80,21 +80,11 @@ pub(crate) fn prompt_import_signing_keys_for_revision(
     }
 
     let mut policy = load_policy_or_default(home)?;
-    let effective = allowed_source_rule(&policy, source_url)?;
+    allowed_source_rule(&policy, source_url)?;
     let rule = if global_scope {
         &mut policy.default
-    } else if let Some(position) = policy
-        .rules
-        .iter()
-        .position(|rule| rule.match_prefix.as_deref() == Some(source_url))
-    {
-        &mut policy.rules[position]
     } else {
-        policy.rules.push(ClientTrustRule {
-            match_prefix: Some(source_url.to_string()),
-            ..effective.clone()
-        });
-        policy.rules.last_mut().expect("rule just pushed")
+        mutable_rule_for_match_prefix(&mut policy, source_url)
     };
     let added = append_missing_keys(rule, &missing);
     if added > 0 {

@@ -1,5 +1,16 @@
 import { PrayError } from "../errors.js";
 import type { ManifestPackage, ManifestSource } from "../manifest/types.js";
+import { sourceMap } from "./source-map.js";
+
+export function packageSource(
+  declaration: ManifestPackage,
+  entries: ManifestSource[],
+) {
+  if (declaration.path || declaration.tarball) return;
+  const sources = sourceMap(entries);
+  const name = impliedSourceName(declaration, sources);
+  return name ? sources.get(name) : undefined;
+}
 
 function packageNamespace(name: string): string | undefined {
   const separator = name.indexOf("/");

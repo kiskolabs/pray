@@ -27,6 +27,9 @@ impl ResolvedPackage {
         let metadata_only = matches!(mode, ReleaseMode::MetadataOnly);
         let spec = &self.spec;
         spec.require_release_version()?;
+        if publish {
+            crate::paths::validate_registry_cache_identity(&self.declaration.name, &spec.version)?;
+        }
         let required = publish || strict;
         let invalid = |reason: &str| PrayError::Manifest(format!("{}: {reason}", spec.name));
         let blank = |value: &Option<String>| value.as_ref().is_none_or(|v| v.trim().is_empty());

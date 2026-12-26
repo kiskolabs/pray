@@ -26,15 +26,32 @@ module Pray
       Serve.ok_response("application/json", JSON.pretty_generate(body))
     end
 
-    def index_response(root)
+    def index_response(root, query = nil)
+      cursors = query.to_s.split("&").filter_map do |pair|
+        key, value = pair.split("=", 2)
+        [key, value] if %w[since replay_from].include?(key)
+      end
+      minimum = 0
+      unless cursors.empty?
+        key, value = cursors.first
+        return Serve.bad_request unless cursors.one? && value&.match?(/\A[0-9]+\z/) && value.to_i < 2**63
+
+        minimum = value.to_i + ((key == "since") ? 1 : 0)
+      end
+      latest = 0
       index = Publish.load_registry_index(root)
       packages = index.packages.filter_map do |name|
+        PathSafety.validate_registry_cache_identity!(name, "metadata")
         metadata = Publish.load_registry_package_metadata(
           Publish.registry_metadata_path(root, name), name
         )
-        next if metadata.versions.empty?
+        return Serve.bad_request if metadata.name != name || metadata.versions.empty?
 
-        updated_at = (metadata.versions.filter_map(&:published_at).max || 0).to_s
+        second = metadata.versions.filter_map(&:published_at).max || 0
+        latest = [latest, second].max
+        next if second < minimum
+
+        updated_at = second.to_s
         {
           "name" => name,
           "updated_at" => updated_at,
@@ -43,7 +60,7 @@ module Pray
       end
       body = {
         "spec" => "prayfile-distribution-1",
-        "sync_version" => 0,
+        "sync_version" => latest,
         "packages" => packages
       }
       Serve.ok_response("application/json", JSON.pretty_generate(body))
@@ -67,10 +84,19 @@ module Pray
     end
 
     def append_confession(root, body)
+      data = JSON.parse(body)
+      return Serve.bad_request unless data.is_a?(Hash) && %w[accepted rejected].include?(data["status"])
+      return Serve.bad_request unless %w[package version].all? { |key| data[key].is_a?(String) && !data[key].strip.empty? }
+      return Serve.bad_request unless data.values.all? { |value| value.nil? || value.is_a?(String) }
+      return Serve.bad_request if data["span_id"]&.strip == ""
+
+      SourcePath.reject_symlinks!(root, "v1/confessions.jsonl", "feedback")
       FileUtils.mkdir_p(File.join(root, "v1"))
       path = File.join(root, "v1", "confessions.jsonl")
-      File.open(path, "a") { |file| file.puts(body.to_s.b) }
+      File.open(path, "a", 0o600) { |file| file.puts(JSON.generate(data)) }
       Serve.ok_response("application/json", JSON.generate({"status" => "ok"}))
+    rescue JSON::ParserError
+      Serve.bad_request
     end
 
     def transport_version(version)

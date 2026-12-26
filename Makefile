@@ -1,4 +1,4 @@
-.PHONY: build clean install test test-rs test-rb test-ts test-release ruby-test model-check \
+.PHONY: build clean install test test-rs test-rb test-ts test-release ruby-test model-check formal-check verification-clis \
 	bench bench-compat bench-scaling pressure-bench size-check loc-check rfc-ids \
 	audit audit-rust audit-ruby audit-npm \
 	libyears libyears-rust libyears-ruby libyears-npm bump-homebrew bump-aur \
@@ -26,10 +26,20 @@ install:
 
 test: test-rs test-rb test-ts test-release
 
-model-check:
-	ruby scripts/pressure-bench.rb --self-test
+# Both checks read dist throughout their runs. Build it once for a joint invocation.
+verification-clis:
 	cargo build --locked -p pray-cli
 	npm --prefix npmjs/pray-cli run build
+
+# Opt-in proofs and conformance audit. Report all disagreements in one run.
+formal-check: verification-clis
+	@failed=0; for check in prove compare frozen observations surface legacy replay refinement feedback registry signing trust distribution; do \
+		echo "==> $$check"; \
+		ruby "usr/scripts/verification/$$check.rb" || failed=1; \
+	done; ruby scripts/check-write-recovery.rb --refinement || failed=1; exit $$failed
+
+model-check: verification-clis
+	ruby scripts/pressure-bench.rb --self-test
 	PROPTEST_RNG_SEED=$${PROPTEST_RNG_SEED:-1} cargo test --locked -p pray-core --test selection_properties
 	cargo test --locked -p pray-core --lib shared_dependency_
 	ruby rubygems/pray-cli/benchmarks/choice_search_bench.rb
@@ -131,7 +141,7 @@ bump-homebrew:
 # Manual release helpers. Language registries default to dry-run / build-only.
 # Use scripts/release/*.sh --publish (or make release-* with care) to push.
 release-dry-run:
-	./scripts/release/all.sh --dry-run
+	./scripts/release/all.sh --dry-run --root "$(ROOT)"
 
 release-crates:
 	./scripts/release/crates.sh --publish

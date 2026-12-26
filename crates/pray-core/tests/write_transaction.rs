@@ -80,11 +80,18 @@ fn crash_child() {
     }
     transaction::run(&root, || -> pray_core::PrayResult<()> {
         transaction::write_file(&root.join("Prayfile"), b"intermediate")?;
-        if std::env::var("PRAY_TRANSACTION_TEST_ACTION").as_deref() == Ok("edit") {
+        let action = std::env::var("PRAY_TRANSACTION_TEST_ACTION").unwrap_or_default();
+        if action == "first" {
+            std::process::exit(91);
+        }
+        if action == "edit" {
             fs::write(root.join("Prayfile"), "operator edit")?;
             return transaction::write_file(&root.join("Prayfile"), b"candidate");
         }
         transaction::write_file(&root.join("Prayfile"), b"candidate")?;
+        if action == "second" {
+            std::process::exit(91);
+        }
         transaction::write_file(&root.join("output"), b"created")?;
         std::process::exit(91);
     })

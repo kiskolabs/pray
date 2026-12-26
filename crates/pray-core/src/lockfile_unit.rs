@@ -139,11 +139,30 @@ fn relative_lockfile_path_strips_absolute_project_prefix() {
 fn normalize_lockfile_artifact_relativizes_path_artifacts() {
     let project_root = Path::new("/tmp/project");
     let package_root = Path::new("/tmp/project/packages/base");
+    let relative = relative_lockfile_path(project_root, package_root);
+    for artifact in ["path:base", "path:/tmp/project/packages/base"] {
+        assert_eq!(
+            normalize_lockfile_artifact(project_root, artifact, package_root, &relative),
+            "path:./packages/base"
+        );
+    }
+    if project_root.is_absolute() {
+        assert_eq!(
+            normalize_lockfile_artifact(
+                project_root,
+                "path:/tmp/project/other",
+                package_root,
+                &relative
+            ),
+            "path:./other"
+        );
+    }
     assert_eq!(
         normalize_lockfile_artifact(
             project_root,
             "path:/tmp/project/./packages/base",
             package_root,
+            "./packages/base",
         ),
         "path:./packages/base"
     );
@@ -152,6 +171,7 @@ fn normalize_lockfile_artifact_relativizes_path_artifacts() {
             project_root,
             "v1/artifacts/sample/base/1.0.0/package.praypkg",
             package_root,
+            "./packages/base",
         ),
         "v1/artifacts/sample/base/1.0.0/package.praypkg"
     );

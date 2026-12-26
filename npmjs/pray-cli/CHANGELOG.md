@@ -2,6 +2,14 @@
 
 ## 2.0.0 (2026-12-24)
 
+- Send feedback to the selected package source. Choose one decision and one package or installed span. Check with the recipient before resending an unconfirmed submission.
+- Keep feedback notes out of public package pages. Treat feedback as unauthenticated.
+- Restore locked local registry packages from a complete new vendor copy. Preserve the hidden archive and metadata files. Recheck the receiving project's publisher policy before use.
+- Publish with a two-part registry name. Bare local path names still work.
+- Reject repeated package names and unsupported lock evidence. Check span ownership and source checksums with `pray verify --strict`.
+- Repair a path-only Ruby 1.27.0 lock missing its empty source list with `pray install --offline`.
+- Include publications at the boundary second with `replay_from` on the experimental HTTP index.
+- Show command help for `token` and `completion`. Executing these unsupported verbs returns exit 8.
 - Keep using `prayfile "1"` and existing lockfiles. The deprecated keywords scheduled for removal still work in 2.0.0.
 - Carry upstream attribution, license details and change statements into packaged guidance.
 - Include the declared license, homepage, source and changelog links in new catalog versions. Preserve those fields during sync.

@@ -45,8 +45,10 @@ ruby_script = <<~RUBY
   Pray::Transaction.run(root) do
     if action != "recover"
       Pray::Transaction.write_file(File.join(root, "Prayfile"), "intermediate")
+      exit! 91 if action == "first"
       File.write(File.join(root, "Prayfile"), "operator edit") if action == "edit"
       Pray::Transaction.write_file(File.join(root, "Prayfile"), "candidate")
+      exit! 91 if action == "second"
       next if action == "edit"
       Pray::Transaction.write_file(File.join(root, "output"), "created")
       exit! 91
@@ -82,8 +84,10 @@ typescript_script = <<~JAVASCRIPT
   runTransaction(root, () => {
     if (action !== "recover") {
       writeProjectFile(root + "/Prayfile", "intermediate");
+      if (action === "first") process.exit(91);
       if (action === "edit") writeFileSync(root + "/Prayfile", "operator edit");
       writeProjectFile(root + "/Prayfile", "candidate");
+      if (action === "second") process.exit(91);
       if (action === "edit") return;
       writeProjectFile(root + "/output", "created");
       process.exit(91);
@@ -106,6 +110,12 @@ invoke = lambda do |implementation, root, action|
 end
 
 tools = %w[rust typescript ruby]
+if ARGV == ["--refinement"]
+  require_relative "../usr/scripts/verification/recovery"
+  check_recovery(tools, invoke)
+  exit
+end
+
 failures = []
 tools.each_with_index do |writer, index|
   Dir.mktmpdir("pray-live-edit-") do |root|

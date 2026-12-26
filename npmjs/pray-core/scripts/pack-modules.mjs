@@ -11,6 +11,8 @@ const internal = new Set([
   "analysis/report.js",
   "input-pattern.js",
   "registry/published-at.js",
+  "serve/federation.js",
+  "serve/feedback.js",
   "manifest/binds.js",
   "manifest/destination-parser.js",
   "manifest/format-binds.js",

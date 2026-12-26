@@ -64,7 +64,7 @@ async function runWithInvocation(argumentsList: string[]): Promise<number> {
   let ephemeralHome: string | undefined;
   try {
     const {
-      remaining: filteredArguments,
+      remaining: globalArguments,
       environment,
       ephemeral,
       quiet,
@@ -78,6 +78,7 @@ async function runWithInvocation(argumentsList: string[]): Promise<number> {
       previousEnvironment.set(key, process.env[key]);
     configureOutput(quiet, verbose);
 
+    const filteredArguments = initializeInvocation(globalArguments);
     const helpResult = maybePrintHelp(filteredArguments);
     if (helpResult === "printed") {
       return 0;
@@ -99,7 +100,7 @@ async function runWithInvocation(argumentsList: string[]): Promise<number> {
       return 0;
     }
 
-    const [command, ...rest] = initializeInvocation(filteredArguments);
+    const [command, ...rest] = filteredArguments;
     if (ephemeral) {
       ephemeralHome = prepareEphemeralHome();
       previousEnvironment.set("PRAY_HOME", process.env.PRAY_HOME);
