@@ -1,11 +1,13 @@
 # CHANGELOG
 
-## 2.0.0 (2026-12-24)
+## 2.0.0 (2026-12-26)
 
 - Send feedback to the selected package source. Choose one decision and one package or installed span. Check with the recipient before resending an unconfirmed submission.
 - Keep feedback notes out of public package pages. Treat feedback as unauthenticated.
 - Restore locked local registry packages from a complete new vendor copy. Preserve the hidden archive and metadata files. Recheck the receiving project's publisher policy before use.
 - Refuse denied registry sources and require verified Ed25519 signatures for publisher allowlists.
+- Sign local and server publications with `--signing-key PATH` or `PRAY_SIGNING_KEY`. Reject an invalid Ed25519 seed even during a dry run.
+- Preserve valid signatures on unchanged versions. Use `pray publish --root PATH --resign` with a signing key to rebuild from local source without changing the publication time or yank state.
 - Publish with a two-part registry name. Bare local path names still work.
 - Reject repeated package names and unsupported lock evidence. Check span ownership and source checksums with `pray verify --strict`.
 - Repair a path-only Ruby 1.27.0 lock missing its empty source list with `pray install --offline`.

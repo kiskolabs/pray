@@ -1,11 +1,13 @@
 # CHANGELOG
 
-## 2.0.0 (2026-12-24)
+## 2.0.0 (2026-12-26)
 
 - Send feedback to the selected package source. Choose one decision and one package or installed span. Check with the recipient before resending an unconfirmed submission.
 - Keep feedback notes out of public package pages. Treat feedback as unauthenticated.
 - Restore locked local registry packages from a complete new vendor copy. Preserve the hidden archive and metadata files. Recheck the receiving project's publisher policy before use.
 - Refuse denied registry sources and require verified Ed25519 signatures for publisher allowlists.
+- Sign packages in Rust, Ruby and TypeScript with `--signing-key PATH` or `PRAY_SIGNING_KEY`. Check the 32-byte Ed25519 seed even during a dry run.
+- Preserve valid signatures on unchanged versions. Use `pray publish --root PATH --resign` with a signing key to rebuild from local source and replace the signature. Keep the original publication time and yank state.
 - Preserve existing restrictions when creating a narrower trust rule. Reject malformed policies and ambiguous scope changes. Ruby and TypeScript now support `trust set-require-signed-packages`. Review existing child rules when changing a parent.
 - Record the package signing key's fingerprint when publishing with an Ed25519 key. Report the bound port when starting a server with `--port 0`.
 - Use `namespace/name` when publishing. Keep bare names for local path dependencies.
