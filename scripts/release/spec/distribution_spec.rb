@@ -10,7 +10,7 @@ RSpec.describe "distribution release preflight" do
       @root = root
       FileUtils.mkdir_p("#{root}/scripts/release")
       FileUtils.cp(Dir["#{release_dir}/*.{sh,rb}"], "#{root}/scripts/release")
-      FileUtils.cp("#{repo_root}/Cargo.toml", root)
+      File.write("#{root}/Cargo.toml", "[workspace.package]\nversion = \"2.0.0\"\n")
       FileUtils.mkdir_p("#{root}/target/release")
       @env = {"PATH" => "#{root}:#{ENV.fetch("PATH")}", "PRAY" => nil, "PRAY_RELEASE_YES" => "1"}
       executable("cargo", "exit 0")

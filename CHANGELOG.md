@@ -1,11 +1,12 @@
 # CHANGELOG
 
-## Unreleased
+## 2.1.0 (2026-12-27)
 
 - Inspect fragment positions, owners and marker sizes with `pray analyze --layout` or `--markers` in the Rust CLI. See which fragments moved or changed since installation.
 - Run `pray analyze --budget 32768b` in the Rust CLI to see which fragments fit, get cut short or fall outside each file's byte limit. Compare the installed file with a projection that omits marker lines without rewriting the file.
 - Share locks across Rust, Ruby and Node when a Prayfile declares publish destinations or uses `only` or `except` folder filters. If an older Ruby or Node lock reports a manifest change, review `pray plan`, run `pray install` and check the lock diff before using frozen mode.
 - Start new projects with `compose` blocks in all three CLIs. Use only ASCII letters, digits, underscores and hyphens in `pray init --targets` names.
+- Add `tree ".agents/skills"` to new Node projects if you need a skills folder. `pray init` no longer includes it by default.
 - Clarify what `pray verify --strict` checks in composed files. Local text outside managed blocks belongs to the project. Moving a marker can still cause position drift.
 
 ## 2.0.0 (2026-12-26)

@@ -46,13 +46,17 @@ pray completion fish > ~/.config/fish/completions/pray.fish
 
 Man page (from a checkout): `man ./docs/man/pray.1`. Exit codes: [docs/cli-exit-codes.md](docs/cli-exit-codes.md).
 
+## Upgrading to 2.1.0
+
+If your Prayfile declares a publish destination or uses `only` or `except` folder filters, an older Ruby or Node lock may report a changed manifest. Review `pray plan`, run `pray install` and check the lock diff before using frozen mode. Upgrade all clients that share the lock.
+
+New projects created with the Node CLI no longer include a skills folder by default. Add `tree ".agents/skills"` if you need it. Existing Prayfiles are unchanged.
+
 ## Upgrading to 2.0.0
 
 Keep `prayfile "1"` and the existing lock format. The removal announced in earlier releases has been deferred. Legacy keywords still parse and produce warnings. Prefer `compose`, `tree`, `pray` and folder exports in new projects.
 
 Node now omits empty package roles and false binding flags when computing the manifest hash. If a lock written by an older Node CLI reports a changed manifest, review `pray plan` and run `pray install` before using frozen mode. Check the lock diff before sharing it.
-
-When switching to a build with canonical publish remotes, review `pray plan` and refresh the lock with `pray install` if an older Ruby or Node client serialized the remote differently. Older Ruby locks with `only` or `except` filters can also require a refresh. Review the diff before using frozen mode. Keep all clients on compatible builds.
 
 Use a two-part name such as `sample/base` for publication. A bare name can still identify a local path dependency. All three CLIs validate the selected names before writing a catalog.
 

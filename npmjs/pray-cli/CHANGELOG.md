@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 2.1.0 (2026-12-27)
 
 - Match Rust and Ruby manifest hashes when a `publish` destination uses the default package selection. If an older lock reports a manifest change, review `pray plan`, run `pray install` and check the lock diff before using frozen mode.
 - Create a `compose` block per target with `pray init`. For example, `--targets tool_a,tool_b` selects `INSTRUCTIONS.md` and `TOOL_B.md`. Use only ASCII letters, digits, underscores and hyphens in target names.

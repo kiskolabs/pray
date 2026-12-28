@@ -208,19 +208,22 @@ fn signed_origin_binds_bytes_publisher_and_version() {
     let signing = SigningKey::from_bytes(&[7; 32]);
     let key = STANDARD.encode(signing.verifying_key().as_bytes());
     let other = STANDARD.encode(SigningKey::from_bytes(&[8; 32]).verifying_key().as_bytes());
+    let version = env!("CARGO_PKG_VERSION");
+    let mut next = semver::Version::parse(version).unwrap();
+    next.patch += 1;
     let body =
-        serde_json::json!({"format":1,"version":"2.0.0","commit":"3".repeat(40),"assets":[]})
+        serde_json::json!({"format":1,"version":version,"commit":"3".repeat(40),"assets":[]})
             .to_string();
     let sig = STANDARD.encode(signing.sign(body.as_bytes()).to_bytes());
-    assert!(verified_manifest(&body, &sig, &key, "2.0.0").is_ok());
-    assert!(verified_manifest(&body, &sig, &other, "2.0.0").is_err());
+    assert!(verified_manifest(&body, &sig, &key, version).is_ok());
+    assert!(verified_manifest(&body, &sig, &other, version).is_err());
     let rotated = SigningKey::from_bytes(&[8; 32]);
     let replacement = STANDARD.encode(rotated.sign(body.as_bytes()).to_bytes());
-    assert!(verified_manifest(&body, &replacement, &other, "2.0.0").is_ok());
-    assert!(verified_manifest(&body, &replacement, &key, "2.0.0").is_err());
-    assert!(verified_manifest(&format!("{body} "), &sig, &key, "2.0.0").is_err());
-    assert!(verified_manifest(&body, "", &key, "2.0.0").is_err());
-    assert!(verified_manifest(&body, &sig, &key, "2.1.0").is_err());
+    assert!(verified_manifest(&body, &replacement, &other, version).is_ok());
+    assert!(verified_manifest(&body, &replacement, &key, version).is_err());
+    assert!(verified_manifest(&format!("{body} "), &sig, &key, version).is_err());
+    assert!(verified_manifest(&body, "", &key, version).is_err());
+    assert!(verified_manifest(&body, &sig, &key, &next.to_string()).is_err());
     assert!(check_upgrade_version("0.1.0").is_err());
     assert!(check_upgrade_version("invalid").is_err());
 }

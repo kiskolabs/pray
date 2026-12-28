@@ -45,7 +45,7 @@ memory. No installed marker, lock format or runtime dependency changed.
 
 ## Source
 
-- [Unreleased changes](../../CHANGELOG.md#unreleased)
+- [2.1.0 release notes](../../CHANGELOG.md#210-2026-12-27)
 - [Client review and regression checks](../reviews/20261226161145_pray-2-client-portability.md)
 - [Fragment measurements and remaining work](../issues/20261226161154_fragment-reader-budgets.md)
 - [Reader profiles and Markdown compatibility](../reviews/20261226162449_fragment-marking-and-reader-layouts.md)

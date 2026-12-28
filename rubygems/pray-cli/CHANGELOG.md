@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 2.1.0 (2026-12-27)
 
 - Match Rust and Node manifest hashes for `publish` destinations and the `only` and `except` folder filters. If an older Ruby lock reports a manifest change, review `pray plan`, run `pray install` and check the lock diff before using frozen mode.
 - Generate `compose` blocks with `pray init` so new projects install without deprecated keyword warnings. Use only ASCII letters, digits, underscores and hyphens in `--targets` names.

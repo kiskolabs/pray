@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 2.1.0 (2026-12-27)
 
 - Omit empty `packages` arrays from `publish_remotes` in `manifestToJson` to match Rust and Ruby manifest hashes. Treat an absent `packages` field as the default selection of path-owned packages.
 
