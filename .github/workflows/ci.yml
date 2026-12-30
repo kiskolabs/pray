@@ -56,13 +56,13 @@ jobs:
             *) echo "::error::pray drift could not run (exit $status) - infrastructure, not drift."; exit 1 ;;
           esac
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
         with:
           tool: cargo-llvm-cov
       - name: Rust coverage floor
         run: cargo llvm-cov --workspace --lcov --output-path lcov.info --fail-under-lines 65
       - name: Install cargo-mutants
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
         with:
           tool: cargo-mutants
       - name: Mutation smoke on manifest and archive boundaries
