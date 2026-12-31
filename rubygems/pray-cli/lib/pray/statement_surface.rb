@@ -179,7 +179,9 @@ module Pray
           next
         end
 
-        if character == open
+        if character == '"' || character == "'"
+          quote = character
+        elsif character == open
           depth += 1
         elsif character == close
           depth -= 1

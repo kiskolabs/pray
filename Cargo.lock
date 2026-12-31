@@ -1404,7 +1404,7 @@ dependencies = [
 
 [[package]]
 name = "pray-bench"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "criterion",
  "libc",
@@ -1415,7 +1415,7 @@ dependencies = [
 
 [[package]]
 name = "pray-cli"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -1431,7 +1431,7 @@ dependencies = [
 
 [[package]]
 name = "pray-core"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -1455,7 +1455,7 @@ dependencies = [
 
 [[package]]
 name = "pray-transport"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "async-trait",
  "pray-core",

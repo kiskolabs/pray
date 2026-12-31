@@ -2,7 +2,7 @@
 mod corpus;
 mod frequency;
 mod layout;
-pub use layout::layout;
+pub use layout::{layout, layout_with_base};
 mod metrics;
 mod options;
 mod publisher;

@@ -9,9 +9,23 @@ export function checkSpans(
   lock: Lockfile,
 ): void {
   const markers = markerPositions(existing.split(/\r?\n/));
+  if (!markers) throw PrayError.render(markerError(display).message);
+  let missing = false;
+  for (const span of lock.managed_span) {
+    if (span.target !== display) continue;
+    missing = !markers.has(span.id);
+    if (!missing) break;
+  }
+  if (missing) {
+    throw new PrayError(
+      "render",
+      `Refusing to replace \`${display}\`: no locked marker pairs remain. ` +
+        "Save a copy outside the project and reconcile local edits before restoring the markers.",
+      "managed_conflict",
+    );
+  }
   const expected = markerPositions(fresh.split(/\r?\n/));
-  if (!markers || !expected)
-    throw PrayError.render(markerError(display).message);
+  if (!expected) throw PrayError.render(markerError(display).message);
   for (const span of lock.managed_span) {
     if (span.target !== display) continue;
     const actual = markers.get(span.id)?.checksum;

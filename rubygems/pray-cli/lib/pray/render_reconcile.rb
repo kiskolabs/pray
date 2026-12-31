@@ -18,7 +18,7 @@ module Pray
       reconcile_content(existing, fresh, retired)
     end
 
-    def current?(path, display, fresh, retired = {})
+    def current?(path, display, fresh, retired, lock)
       kind = RenderDest.destination_kind(path)
       return false if kind == :missing
 
@@ -27,12 +27,7 @@ module Pray
         raise Error.render("refusing to read `#{display}`; destination is not a regular file")
       end
       existing = RenderDest.decode_utf8(RenderDest.read_regular_bytes(path, display), display)
-      return true if existing == fresh
-      unless Verify.marker_positions(existing.lines(chomp: true))
-        raise Error.render(Verify.marker_error(display).message)
-      end
-
-      existing == reconcile_content(existing, fresh, retired)
+      existing == checked_content(existing, fresh, retired, display, lock)
     end
 
     def retired_span_checksums(previous_lockfile, target)
@@ -45,12 +40,25 @@ module Pray
       end.to_h
     end
 
-    def check_spans!(existing, fresh, display, lock)
-      markers = Verify.marker_positions(existing.lines(chomp: true))
-      expected = Verify.marker_positions(fresh.lines(chomp: true))
-      raise Error.render(Verify.marker_error(display).message) unless markers && expected
+    def existing_markers!(existing, display, spans)
+      markers = existing.include?("<!-- pray:") ? Verify.marker_positions(existing.lines(chomp: true)) : {}
+      raise Error.render(Verify.marker_error(display).message) unless markers
+      return markers unless spans.any? { |span| span.target == display }
+      return markers if !markers.empty? && spans.any? { |span| span.target == display && markers.key?(span.id) }
 
-      lock.managed_span.each do |span|
+      raise Error.render(
+        "Refusing to replace `#{display}`: no locked marker pairs remain. " \
+        "Save a copy outside the project and reconcile local edits before restoring the markers."
+      )
+    end
+
+    def check_spans!(existing, fresh, display, lock)
+      spans = lock.managed_span
+      markers = existing_markers!(existing, display, spans)
+      expected = Verify.marker_positions(fresh.lines(chomp: true))
+      raise Error.render(Verify.marker_error(display).message) unless expected
+
+      spans.each do |span|
         next unless span.target == display && markers.key?(span.id) && expected.key?(span.id)
 
         checksum = markers[span.id][2]

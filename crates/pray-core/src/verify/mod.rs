@@ -181,7 +181,7 @@ fn collect_verification_report(
                 None => report.findings.push(VerificationFinding {
                     kind: "removed_prayer".to_string(),
                     message: format!(
-                        "`{}` is missing managed marker `{}` for `{}::{}`. Run `pray install` to restore the managed span.",
+                        "`{}` is missing managed marker `{}` for `{}::{}`. Save a copy outside the project and reconcile local edits before restoring the markers.",
                         target_path, span.id, span.package, span.export
                     ),
                 }),

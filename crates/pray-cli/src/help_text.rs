@@ -107,7 +107,7 @@ pub(crate) fn command_help_text(command: &str) -> Option<&'static str> {
              Without --strict, orphan-marker warnings print to stderr but exit 0.\n\
              With --strict, any finding fails with exit code 6.",
         ),
-        "analyze" => Some("measure installed text or local exports\n\nUsage: pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv]\n       pray analyze [--layout | --markers] [--budget Nb]\n\nUse --budget 32768b for a per-file byte limit and fragment positions in JSON.\nUse --frequency for complete rankings. CSV and JSONL select them automatically.\nUse --format counts to omit text, paths and case names from successful reports."),
+        "analyze" => Some("measure installed text or local exports\n\nUsage: pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv]\n       pray analyze [--layout | --markers] [--budget Nb] [--base DIR]\n\nUse --base to compare project text with a directory containing a matching Prayfile.lock and composed files.\nUse --budget 32768b for a per-file byte limit and fragment positions in JSON.\nUse --frequency for complete rankings. CSV and JSONL select them automatically.\nUse --format counts to omit text, paths and case names from successful reports."),
         "drift" => Some(
             "compare dest versus Prayfile.lock, then dest versus a fresh render\n\n\
              Usage: pray drift [--semantic]\n\n\

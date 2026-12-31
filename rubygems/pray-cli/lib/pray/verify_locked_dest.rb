@@ -38,7 +38,7 @@ module Pray
           unless marker
             report.findings << VerificationFinding.new(
               kind: "removed_prayer",
-              message: "`#{target_path}` is missing managed marker `#{span.id}` for `#{span.package}::#{span.export}`. Run `pray install` to restore the managed span."
+              message: "`#{target_path}` is missing managed marker `#{span.id}` for `#{span.package}::#{span.export}`. Save a copy outside the project and reconcile local edits before restoring the markers."
             )
             next
           end

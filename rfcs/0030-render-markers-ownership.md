@@ -142,7 +142,9 @@ render conflict: :fail
 
 Parsers MUST reject any other value.
 
-On write, with a previous lock, checksum on-disk managed marker bodies against lock `ideal_checksum`. A human edit inside markers is a render error. Unmarked text is kept by `render_patch`. In composed files, unmarked text belongs to the project. Even strict verification does not attest those bytes. Inserting text can still move a locked marker and cause position drift. Recovery is `pray verify` / `pray drift`, then `pray apply`.
+If the previous lock records managed spans for that compose path and the different, nonempty destination contains none of their marker pairs, plan, checks and writes MUST refuse replacement. An ignore directive or an unrelated pair does not establish a boundary. Compare against the previous lock even if the new render renames or retires every span. Check the bytes again at write time. Leave the file and lock unchanged. Name the path and advise saving a copy outside the project and reconciling local edits before restoring the markers. The operator can restore a marked version or move the file aside to request regeneration. This rule does not apply to whole-file exports or paths with no previously locked spans.
+
+On write, with a previous lock, checksum on-disk managed marker bodies against lock `ideal_checksum`. A human edit inside markers is a render error. Unmarked text is kept by `render_patch`. In composed files, unmarked text belongs to the project. Even strict verification does not attest those bytes. Inserting text can still move a locked marker and cause position drift. Run `pray verify --strict` before writing and inspect drift. Resolve missing boundaries before applying changes.
 
 RFC 0121 amends the active-span check: when the on-disk body checksum differs from the previous lock `ideal_checksum` but equals the fresh render `ideal_checksum` for that span id, the conflict check MUST succeed (adopt). When the body equals neither, the check MUST still fail. Implementations MUST NOT offer a general force flag to overwrite divergent managed bodies.
 

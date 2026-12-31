@@ -12,12 +12,18 @@ pub(crate) fn check_spans(
             .ok_or_else(|| PrayError::Render(crate::verify::marker_error(display).message))
     };
     let markers = scan(existing)?;
-    let mut fresh = scan(rendered)?;
-    for span in lock
+    let mut spans = lock
         .managed_span
         .iter()
         .filter(|span| span.target == display)
-    {
+        .peekable();
+    if spans.peek().is_some() && !spans.clone().any(|span| markers.contains_key(&span.id)) {
+        return Err(PrayError::Render(format!(
+            "Refusing to replace `{display}`: no locked marker pairs remain. Save a copy outside the project and reconcile local edits before restoring the markers."
+        )));
+    }
+    let mut fresh = scan(rendered)?;
+    for span in spans {
         let (Some((_, _, checksum)), Some((_, _, ideal))) =
             (markers.get(&span.id), fresh.remove(&span.id))
         else {

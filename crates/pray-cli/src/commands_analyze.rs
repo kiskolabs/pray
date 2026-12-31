@@ -8,11 +8,12 @@ pub(crate) fn analyze(args: Vec<String>) -> PrayResult<()> {
     let (mut format, mut spec, mut config) = (None, None, None);
     let mut layout = false;
     let mut budget = None;
+    let mut base = None;
     let mut frequency = false;
     let mut args = args.into_iter();
     let usage = || {
         PrayError::Usage(
-            "pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv] or pray analyze [--layout | --markers] [--budget Nb]".into(),
+            "pray analyze [--prayspec FILE] [--config FILE] [--frequency] [--json | --format json|text|counts|jsonl|csv] or pray analyze [--layout | --markers] [--budget Nb] [--base DIR]".into(),
         )
     };
     while let Some(flag) = args.next() {
@@ -39,6 +40,7 @@ pub(crate) fn analyze(args: Vec<String>) -> PrayResult<()> {
             }
             "--json" | "--format" => &mut format,
             "--prayspec" => &mut spec,
+            "--base" => &mut base,
             "--config" => &mut config,
             _ => return Err(usage()),
         };
@@ -54,15 +56,16 @@ pub(crate) fn analyze(args: Vec<String>) -> PrayResult<()> {
         });
     }
     let format = format.as_deref().unwrap_or("json");
-    if layout || budget.is_some() {
+    if layout || budget.is_some() || base.is_some() {
         if spec.is_some() || config.is_some() || frequency || format != "json" {
             return Err(usage());
         }
-        let report = pray_core::analysis::layout(
+        let report = pray_core::analysis::layout_with_base(
             &workspace_root(),
             &manifest_path(),
             &lockfile_path(),
             budget,
+            base.as_deref().map(std::path::Path::new),
         )?;
         return Ok(data_line(&report.to_string())?);
     }

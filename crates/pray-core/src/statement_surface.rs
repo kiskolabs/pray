@@ -172,13 +172,23 @@ fn unwrap_outer_parens(input: &str) -> String {
 }
 
 fn matching_close_paren(input: &str) -> Option<usize> {
-    matching_close_delimited(input, '(', ')')
+    if !input.starts_with('(') {
+        return None;
+    }
+    matching_close_delimited(input, '(', ')', 0)
 }
 
 fn matching_close_brace(input: &str) -> Option<usize> {
-    // Body is scanned after the opening `{`, so find the matching `}` at depth 0
-    // relative to that body (depth starts at 1 for the already-consumed opener).
-    let mut depth = 1i32;
+    // The block parser already consumed the opening brace.
+    matching_close_delimited(input, '{', '}', 1)
+}
+
+fn matching_close_delimited(
+    input: &str,
+    open: char,
+    close: char,
+    mut depth: usize,
+) -> Option<usize> {
     let mut quote: Option<char> = None;
     let mut escaped = false;
     for (index, character) in input.char_indices() {
@@ -194,44 +204,14 @@ fn matching_close_brace(input: &str) -> Option<usize> {
         }
         match character {
             '"' | '\'' => quote = Some(character),
-            '{' => depth += 1,
-            '}' => {
+            c if c == open => depth += 1,
+            c if c == close => {
                 depth -= 1;
                 if depth == 0 {
                     return Some(index);
                 }
             }
             _ => {}
-        }
-    }
-    None
-}
-
-fn matching_close_delimited(input: &str, open: char, close: char) -> Option<usize> {
-    if !input.starts_with(open) {
-        return None;
-    }
-    let mut depth = 0i32;
-    let mut quote: Option<char> = None;
-    let mut escaped = false;
-    for (index, character) in input.char_indices() {
-        if let Some(quote_char) = quote {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == quote_char {
-                quote = None;
-            }
-            continue;
-        }
-        if character == open {
-            depth += 1;
-        } else if character == close {
-            depth -= 1;
-            if depth == 0 {
-                return Some(index);
-            }
         }
     }
     None
@@ -290,76 +270,5 @@ impl SurfaceStatementReader {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn expands_semicolon_one_liner() {
-        let parts = expand_statement_surface(
-            r#"pray do; support_email("a@pray-fixture.7c3e9a1b"); security_email("b@pray-fixture.7c3e9a1b"); end"#,
-        );
-        assert_eq!(
-            parts,
-            vec![
-                "pray do".to_string(),
-                r#"support_email "a@pray-fixture.7c3e9a1b""#.to_string(),
-                r#"security_email "b@pray-fixture.7c3e9a1b""#.to_string(),
-                "end".to_string(),
-            ]
-        );
-    }
-
-    #[test]
-    fn expands_brace_block() {
-        let parts = expand_statement_surface(
-            r#"pray{support_email("a@pray-fixture.7c3e9a1b");security_email("b@pray-fixture.7c3e9a1b")}"#,
-        );
-        assert_eq!(
-            parts,
-            vec![
-                "pray do".to_string(),
-                r#"support_email "a@pray-fixture.7c3e9a1b""#.to_string(),
-                r#"security_email "b@pray-fixture.7c3e9a1b""#.to_string(),
-                "end".to_string(),
-            ]
-        );
-    }
-
-    #[test]
-    fn unwraps_compose_call_parens() {
-        let parts = expand_statement_surface(r#"compose("AGENTS.md") do"#);
-        assert_eq!(parts, vec![r#"compose "AGENTS.md" do"#.to_string()]);
-    }
-
-    #[test]
-    fn expands_compose_brace_block() {
-        let parts =
-            expand_statement_surface(r#"compose("AGENTS.md"){ pray "sample/base", "~> 1.0" }"#);
-        assert_eq!(
-            parts,
-            vec![
-                r#"compose "AGENTS.md" do"#.to_string(),
-                r#"pray "sample/base", "~> 1.0""#.to_string(),
-                "end".to_string(),
-            ]
-        );
-    }
-
-    #[test]
-    fn splits_symbol_call_form() {
-        let (key, value) =
-            split_symbol_assignment(r#"support_email("contact@pray-fixture.7c3e9a1b")"#)
-                .expect("split");
-        assert_eq!(key, "support_email");
-        assert_eq!(value, r#""contact@pray-fixture.7c3e9a1b""#);
-    }
-
-    #[test]
-    fn leaves_assignment_map_literals_alone() {
-        let statement = r#"spec.exports = { "AGENTS.md" => "templates/agents.md" }"#;
-        assert_eq!(
-            expand_statement_surface(statement),
-            vec![statement.to_string()]
-        );
-    }
-}
+#[path = "statement_surface_tests.rs"]
+mod tests;

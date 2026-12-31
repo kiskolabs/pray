@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "json"
-require "net/http"
 require "uri"
 require "fileutils"
 require "pathname"
@@ -214,25 +213,29 @@ module Pray
     end
 
     def http_get(url)
+      require "net/http"
       uri = URI(url)
       bounded_http_exchange(uri, Net::HTTP::Get.new(uri), "HTTP request failed for #{UrlRedaction.redact_userinfo(url)}")
     end
 
     def http_put(url, content_type, body)
-      uri = URI(url)
-      request = Net::HTTP::Put.new(uri)
-      request["Content-Type"] = content_type
-      request.body = body
-      bounded_http_exchange(uri, request, "HTTP upload failed for #{UrlRedaction.redact_userinfo(url)}")
+      require "net/http"
+      send_body(Net::HTTP::Put, url, content_type, body, "upload")
     end
 
     def http_post(url, content_type, body)
+      require "net/http"
+      send_body(Net::HTTP::Post, url, content_type, body, "request")
+    end
+
+    def send_body(method, url, content_type, body, action)
       uri = URI(url)
-      request = Net::HTTP::Post.new(uri)
+      request = method.new(uri)
       request["Content-Type"] = content_type
       request.body = body
-      bounded_http_exchange(uri, request, "HTTP request failed for #{UrlRedaction.redact_userinfo(url)}")
+      bounded_http_exchange(uri, request, "HTTP #{action} failed for #{UrlRedaction.redact_userinfo(url)}")
     end
+    private_class_method :send_body
 
     def bounded_http_exchange(uri, request, failure_message)
       body = nil
@@ -251,6 +254,7 @@ module Pray
     end
 
     def http_request(uri)
+      require "net/http"
       Net::HTTP.start(
         uri.hostname,
         uri.port,

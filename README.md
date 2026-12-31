@@ -46,6 +46,10 @@ pray completion fish > ~/.config/fish/completions/pray.fish
 
 Man page (from a checkout): `man ./docs/man/pray.1`. Exit codes: [docs/cli-exit-codes.md](docs/cli-exit-codes.md).
 
+## Upgrading to 2.1.1
+
+Upgrade all clients that write the same composed files. Earlier versions can overwrite local edits when every marker pair is missing. [Check and recover existing files](#recover-a-previously-managed-file) before writing. The Prayfile and lock formats are unchanged.
+
 ## Upgrading to 2.1.0
 
 If your Prayfile declares a publish destination or uses `only` or `except` folder filters, an older Ruby or Node lock may report a changed manifest. Review `pray plan`, run `pray install` and check the lock diff before using frozen mode. Upgrade all clients that share the lock.
@@ -506,6 +510,11 @@ Prayfile should make the following recoverable:
 
 ## Render markers
 
+In the Rust CLI, `pray analyze --layout` lists each block's current lines,
+source and suggested action without printing its contents. To locate edits
+between intact blocks, [compare with a saved directory](docs/text-analysis.md#compare-project-text)
+using `pray analyze --layout --base ../accepted`.
+
 Use [the fragment marker guide](docs/fragment-markers.md) to choose between
 a composed document and a whole-file export, trace a passage to its source
 and check what fits in a reader's budget.
@@ -568,7 +577,29 @@ or determine who owns an unmarked paragraph.
 
 ## Planning, verifying, applying, and drift
 
-Prayfile separates detection from materialization.
+### Try a local composition
+
+In an empty directory, write one instruction in `notes.md`. Save this as `Prayfile`.
+
+```ruby
+prayfile "1"
+compose "AGENTS.md" do
+  pray "./notes.md"
+end
+```
+
+Run `pray plan` and review the proposed changes to `AGENTS.md` and `Prayfile.lock`. Run `pray install` to write both, then `pray verify --strict`. This example needs no package catalog.
+
+### Recover a previously managed file
+
+Run `pray verify --strict` before writing. If markers are missing, save a copy of the file outside the project. Compare it with the last known good version and reconcile local edits before restoring any markers. Strict verification checks managed blocks. It cannot tell you whether your local notes survived.
+
+If a nonempty composition has lost every marker pair recorded for its path in the previous lock, planning and writing stop. Older clients may replace the whole file even after a successful plan. Choose how to recover after comparing the copies.
+
+- Restore the known good marked version with your reconciled local text outside the managed blocks.
+- To regenerate, put the local instructions you want to keep in a separate input, include it in `compose` and move the damaged file aside. Keep the backup.
+
+Review `pray plan` again, run `pray install`, compare with your backup and run `pray verify --strict`. A missing or zero-byte destination can still be regenerated.
 
 ### Keep edits in a copied Git fork
 
@@ -586,7 +617,7 @@ These safeguards and the JSON preview below require pray 1.30.0 or later. Check 
 
 For an existing `AGENTS.md`, save the original outside the project. Move the text you want to maintain into a new local file such as `.agents/project.md`. Reference it with `pray ".agents/project.md"` inside `compose "AGENTS.md" do`. Keep the destination absent until you have reviewed `pray plan`. Run `pray install`, compare the result with your backup and run `pray verify --strict`. Commit the recipe, local file and lock together.
 
-A different, nonempty file requires an existing lock listing that output. A marker alone cannot authorize replacement. A previously owned output whose markers have all been erased can be regenerated. Keep edits in the local input. Restore a damaged lock from version control before regenerating outputs.
+A different, nonempty file requires an existing lock listing that output. A marker alone cannot authorize replacement. For missing markers, [recover the previously managed file](#recover-a-previously-managed-file). Restore a damaged lock from version control before regenerating outputs.
 
 For a path-only lock from Ruby Pray 1.27.0 missing only the empty `source` collection, run `pray install --offline` with the original lock in place. The command keeps ownership of existing targets and refuses a change to the locked packages. Review the lock and destination diff, then run `pray plan`, `pray verify --strict`, `pray drift` and `pray install --frozen --offline`. Locked and frozen installs refuse an incomplete lock. For other missing data, recover the accepted lock from version control.
 

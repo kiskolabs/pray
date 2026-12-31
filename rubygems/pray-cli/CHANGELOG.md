@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2.1.1 (2026-12-31)
+
+- Preserve closing parentheses inside quoted arguments such as `compose("a)b.md") do`.
+- Load the HTTP client on the first HTTP request, saving memory on local commands.
+- Keep local edits when a nonempty composed file loses every marker pair recorded in `Prayfile.lock`. Planning and writing now stop and leave the file and lock unchanged.
+- Run `pray verify --strict` before writing to an existing installation. If markers are missing, save a copy outside the project and reconcile local edits before restoring the markers or moving the file aside to regenerate it.
+
 ## 2.1.0 (2026-12-27)
 
 - Match Rust and Node manifest hashes for `publish` destinations and the `only` and `except` folder filters. If an older Ruby lock reports a manifest change, review `pray plan`, run `pray install` and check the lock diff before using frozen mode.

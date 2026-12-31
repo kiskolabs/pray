@@ -7,6 +7,7 @@ function prepareParserLine(line: string): string {
 }
 
 export function stripLineComment(line: string): string {
+  if (!line.includes("#")) return line;
   let quote: string | undefined;
   let escaped = false;
 

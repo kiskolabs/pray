@@ -26,6 +26,15 @@ module PressureBench
     fields
   end
 
+  def parse_ship_output(output)
+    output.each_line(chomp: true).filter_map do |line|
+      match = line.match(/\A(\w+) (?:bytes|count)=(\d+) budget=(\d+) status=(\w+)\z/)
+      next unless match
+
+      [match[1], {"value" => Integer(match[2]), "budget" => Integer(match[3]), "status" => match[4]}]
+    end.to_h
+  end
+
   def parse_compat_output(text)
     # Ruby /m makes "." match newlines; keep each series on one physical line.
     resources = parse_fields(text[/^resources ([^\n]+)/m, 1])

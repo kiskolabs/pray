@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "kind": "gem_size",
+  "name": "pray-cli",
+  "version": "2.1.1",
+  "context": {
+    "repository": "kiskolabs/pray",
+    "workflow": "local",
+    "job": "release",
+    "step": "measure gems",
+    "run": "2026-12-31T12:09:18.890355Z",
+    "runner": "arm64-darwin24",
+    "ruby": "4.0.7",
+    "rubygems": "4.0.20",
+    "started_at": "2026-12-31T12:09:18.890355Z",
+    "finished_at": "2026-12-31T12:09:18.924214Z"
+  },
+  "build": {
+    "kind": "build_time",
+    "started_at": "2026-12-31T12:09:18.704768Z",
+    "finished_at": "2026-12-31T12:09:18.890348Z",
+    "wall_seconds": 0.18557
+  },
+  "platforms": {
+    "ruby": {
+      "bytes": 147456,
+      "sha256": "9acaa08638f0cdf520fe48324ab18eccb580d9118855def9defbbbb582559684",
+      "payload_bytes": 632847,
+      "files": 168,
+      "binary_files": 0,
+      "lines": 17995,
+      "words": 73322,
+      "unique_words": 2068,
+      "frequencies": {
+        "end": 2971,
+        "path": 1674,
+        "package": 1498,
+        "name": 1291,
+        "def": 1271,
+        "if": 1228,
+        "file": 1116,
+        "root": 849,
+        "error": 828,
+        "manifest": 742,
+        "project": 735,
+        "source": 712,
+        "unless": 711,
+        "raise": 686,
+        "pray": 659
+      }
+    }
+  }
+}

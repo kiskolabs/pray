@@ -52,7 +52,7 @@ module Pray
       rendered.each do |target|
         path = File.join(project.project_root, target.path)
         retired = RenderReconcile.retired_span_checksums(project.previous_lockfile, target)
-        unless RenderReconcile.current?(path, target.path, target.content, retired)
+        unless RenderReconcile.current?(path, target.path, target.content, retired, project.previous_lockfile)
           raise Error.render("#{path} is stale; rerun pray install to regenerate it or pray plan to inspect the diff")
         end
       end

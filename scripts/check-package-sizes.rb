@@ -7,11 +7,14 @@ require "tmpdir"
 
 ROOT = File.expand_path("..", __dir__)
 BUDGETS = {
-  rust_binary: 9_500_000,
+  rust_binary: 9_400_000,
   ruby_gem: 147_456,
   npm_packed: 163_840,
-  npm_unpacked: 700_000,
-  npm_entries: 400
+  npm_unpacked: 512_000,
+  npm_entries: 400,
+  npm_cli_packed: 35_840,
+  npm_cli_unpacked: 106_496,
+  npm_cli_entries: 12
 }.freeze
 
 def run!(*command, chdir:, env: {})
@@ -25,8 +28,8 @@ end
 def check!(name, value)
   budget = BUDGETS.fetch(name)
   status = value <= budget ? "ok" : "over"
-  puts "#{name} bytes=#{value} budget=#{budget} status=#{status}" unless name == :npm_entries
-  puts "#{name} count=#{value} budget=#{budget} status=#{status}" if name == :npm_entries
+  unit = name.end_with?("_entries") ? "count" : "bytes"
+  puts "#{name} #{unit}=#{value} budget=#{budget} status=#{status}"
   abort("package-size budget exceeded: #{name}") unless status == "ok"
 end
 
@@ -41,16 +44,18 @@ Dir.mktmpdir("pray-package-sizes-") do |temporary|
     check!(:ruby_gem, File.size(gem.fetch(:path)))
   end
 
-  npm_core = File.join(ROOT, "npmjs/pray-core")
-  run!("npm", "run", "--silent", "build", chdir: npm_core)
-  packed = JSON.parse(
-    run!(
-      "npm", "pack", "--dry-run", "--json", "--ignore-scripts",
-      chdir: npm_core,
-      env: {"NPM_CONFIG_CACHE" => File.join(temporary, "npm-cache")}
-    )
-  ).fetch(0)
-  check!(:npm_packed, packed.fetch("size"))
-  check!(:npm_unpacked, packed.fetch("unpackedSize"))
-  check!(:npm_entries, packed.fetch("entryCount"))
+  # The CLI build also builds core. Measure both publish lists from that build.
+  run!("npm", "run", "--silent", "build", chdir: File.join(ROOT, "npmjs/pray-cli"))
+  {"pray-core" => "npm", "pray-cli" => "npm_cli"}.each do |package, prefix|
+    packed = JSON.parse(
+      run!(
+        "npm", "pack", "--dry-run", "--json", "--ignore-scripts",
+        chdir: File.join(ROOT, "npmjs", package),
+        env: {"NPM_CONFIG_CACHE" => File.join(temporary, "npm-cache")}
+      )
+    ).fetch(0)
+    check!(:"#{prefix}_packed", packed.fetch("size"))
+    check!(:"#{prefix}_unpacked", packed.fetch("unpackedSize"))
+    check!(:"#{prefix}_entries", packed.fetch("entryCount"))
+  end
 end

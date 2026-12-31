@@ -65,7 +65,7 @@ module Pray
       retired = RenderReconcile.retired_span_checksums(previous_lockfile, target)
       change = if !File.exist?(path)
         "write"
-      elsif RenderReconcile.current?(path, target.path, target.content, retired)
+      elsif RenderReconcile.current?(path, target.path, target.content, retired, previous_lockfile)
         "unchanged"
       else
         "update"

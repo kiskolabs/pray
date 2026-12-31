@@ -134,26 +134,6 @@ def invalid_lock(tool)
   end
 end
 
-def replace_markers(tool)
-  fixture("compose-fragment") do |root, _, dest|
-    run(tool, root, "install")
-    old = File.read(dest)
-    File.write(dest, "Local heading\n#{old}Local footer\n")
-    spec = File.join(root, "packages/base/base.prayspec")
-    File.write(spec, File.read(spec).sub('"note" =>', '"renamed" =>'))
-    run(tool, root, "install")
-    fresh = File.read(dest)
-    raise "old ID retained" if fresh.include?(old.lines.first)
-    raise "lost notes" unless fresh.start_with?("Local heading\n") && fresh.end_with?("Local footer\n")
-    run(tool, root, "install", "--frozen")
-    manifest = File.join(root, "Prayfile")
-    File.write(File.join(root, "extra.md"), "Extra\n")
-    File.write(manifest, File.read(manifest).sub("  pray ", "  pray \"extra.md\"\n  pray "))
-    run(tool, root, "install")
-    raise "lost heading when adding a marker" unless File.read(dest).start_with?("Local heading\n")
-  end
-end
-
 def unchanged_update(tool)
   fixture("compose-fragment") do |root, lock, dest|
     run(tool, root, "install")
@@ -167,7 +147,11 @@ def unchanged_update(tool)
     raise "rewrote equivalent lock" unless original == File.binread(lock)
     run(tool, root, "render")
     raise "render rewrote equivalent lock" unless original == File.binread(lock)
+    run(tool, root, "plan")
     File.write(dest, "damaged output\n")
+    run(tool, root, "install", success: false, exit_code: 5)
+    raise "stale preview allowed data loss" unless File.read(dest) == "damaged output\n" && File.binread(lock) == original
+    File.write(dest, "")
     run(tool, root, "install")
     raise "failed to restore owned output" if File.read(dest).include?("damaged output")
   end
@@ -244,10 +228,6 @@ def redirected_target(tool)
   end
 end
 
-if ARGV == ["fragment-recovery"]
-  TOOLS.each_key { |tool| fragment_recovery(tool) }
-  exit
-end
 if ARGV == ["pressure"]
   require_relative "registry-pressure"
   registry_pressure
@@ -260,7 +240,7 @@ if ARGV.empty? || ARGV == ["inspect"]
 end
 failures = []
 TOOLS.each_key do |tool|
-  (ARGV.empty? ? FIXTURES + %w[starter publisher mixed analysis analysis-edge frequency input-contract input-leaves input-selection input-fork input-removal registry parents search branches local selected cross compatible missing replaced all file tree prune compose adopt downloads withdrawal package-base offline spans owner recovery reconcile adoption invalid preview unchanged markers damaged redirected provision-link nested] : ARGV).each do |name|
+  (ARGV.empty? ? FIXTURES + %w[starter publisher mixed analysis analysis-edge frequency input-contract input-leaves input-selection input-fork input-removal registry parents search branches local selected cross compatible missing replaced all file tree prune compose adopt downloads withdrawal package-base offline spans owner recovery reconcile fragment-recovery adoption invalid preview unchanged markers damaged redirected provision-link nested] : ARGV).each do |name|
     case name
     when "starter" then starter_matrix(tool)
     when "publisher" then publisher_matrix(tool)
@@ -280,6 +260,7 @@ TOOLS.each_key do |tool|
     when "offline" then offline_metadata(tool)
     when "spans" then span_matrix(tool)
     when "registry", "parents", "search", "withdrawal", "downloads" then registry_checks(tool, name)
+    when "fragment-recovery" then fragment_recovery(tool)
     when "reconcile" then render_transitions(tool)
     when "owner" then check_owner_recovery(tool)
     when "recovery" then recovery_prefixes(tool)
@@ -294,7 +275,7 @@ TOOLS.each_key do |tool|
     when "invalid" then invalid_lock(tool)
     else portability(name, tool)
     end
-    puts "#{tool} #{name} OK"
+    puts "#{tool} #{name} OK" unless name == "fragment-recovery"
   rescue RuntimeError => error
     failures << "#{tool} #{name}: #{error}"
     warn failures.last

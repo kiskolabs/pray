@@ -5,5 +5,4 @@ crates/pray-cli/src/sync_command.rs	367
 crates/pray-cli/src/trust_command.rs	339
 crates/pray-core/src/derived_metadata.rs	310
 crates/pray-core/src/registry.rs	361
-crates/pray-core/src/statement_surface.rs	365
 crates/pray-transport/src/torrent.rs	384

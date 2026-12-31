@@ -237,7 +237,7 @@ function collectVerificationReport(
       if (!marker) {
         report.findings.push({
           kind: "removed_prayer",
-          message: `\`${targetPath}\` is missing managed marker \`${span.id}\` for \`${span.package}::${span.export}\`. Run \`pray install\` to restore the managed span.`,
+          message: `\`${targetPath}\` is missing managed marker \`${span.id}\` for \`${span.package}::${span.export}\`. Save a copy outside the project and reconcile local edits before restoring the markers.`,
         });
         continue;
       }

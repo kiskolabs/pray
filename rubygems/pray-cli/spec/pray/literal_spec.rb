@@ -18,6 +18,14 @@ RSpec.describe Pray::Literal do
     expect(package.metadata.fetch("key").as_array.last.as_map.fetch("flag").as_bool).to be(true)
   end
 
+  it "checks complete quotes and falls back for escapes and nested delimiters" do
+    ["plain", 'name = "ää"', %q("a\"b"), %q('a"b'), '["("]'].each do |text|
+      expect(described_class.is_balanced?(text)).to be(true)
+      expect(described_class.is_balanced?(text + '"')).to be(false)
+    end
+    expect(described_class.is_balanced?('items = ["a"')).to be(false)
+  end
+
   it "finds top-level tokens after Unicode and ignores nested tokens" do
     input = '"ää:ää", metadata: { nested: true }'
 

@@ -1,6 +1,6 @@
 {
   "name": "pray-cli",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Prayfile CLI — resolve, lock, render, and verify inference input packages (depends on pray-core)",
   "author": "Andrei Makarov <contact@kiskolabs.com>",
   "license": "MIT",
@@ -24,7 +24,10 @@
   },
   "files": [
     "bin",
-    "dist",
+    "dist/cli/main.js",
+    "dist/cli/main.d.ts",
+    "dist/parse.js",
+    "dist/parse.d.ts",
     "README.md",
     "LICENSE.md",
     "CHANGELOG.md",
@@ -34,7 +37,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build --prefix ../pray-core && rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "npm run build --prefix ../pray-core && rm -rf dist && tsc -p tsconfig.build.json --emitDeclarationOnly && esbuild src/cli/main.ts src/parse.ts --outbase=src --outdir=dist --bundle --platform=node --format=esm --target=node20 --packages=external --minify --keep-names",
     "prepublishOnly": "npm run build",
     "test": "npm run build && rm -rf dist-test && tsc -p tsconfig.test.json && node --test 'dist-test/**/*.test.js'",
     "test:bun": "npm run build && bun scripts/runtime-smoke.mjs",
@@ -51,7 +54,7 @@
     "access": "public"
   },
   "dependencies": {
-    "pray-core": "2.1.0"
+    "pray-core": "2.1.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

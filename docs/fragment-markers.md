@@ -43,8 +43,10 @@ Keep these boundaries in mind.
   pairs or copy a pair twice into one target. A bare ID cannot identify a
   package across projects.
 - Project text outside pairs can stay local. Inserting a paragraph above
-  a pair can move its locked lines. Removing all pairs risks replacement
-  of the whole previously owned output on regeneration.
+  a pair can move its locked lines. [Compare project text](text-analysis.md#compare-project-text)
+  while the pairs are intact. If every locked pair disappears from a
+  nonempty file, planning and writing stop. [Save a copy and reconcile
+  local edits](../README.md#recover-a-previously-managed-file) before recovery.
 - The banner defaults on for `AGENTS.md`. Changing `header` on an existing
   file can leave the old introduction in place. Check the actual file.
   A `markers:` override is unsupported. Changing delimiters by hand can

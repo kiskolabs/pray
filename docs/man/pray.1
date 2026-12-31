@@ -46,7 +46,7 @@ and verification findings exit 6.
 .nf
 pray analyze [\-\-json | \-\-format json|text] [\-\-config FILE]
 pray analyze \-\-prayspec FILE [\-\-config FILE]
-pray analyze [\-\-layout | \-\-markers] [\-\-budget 32768b]
+pray analyze [\-\-layout | \-\-markers] [\-\-budget 32768b] [\-\-base DIR]
 .fi
 .PP
 Measure the current locked destinations, including local edits.
@@ -58,6 +58,9 @@ Filenames and case names remain visible.
 Use text format for counts only.
 .PP
 The Rust layout report measures marker bytes and fragment body ranges.
+It lists current and locked lines, edit locations and suggested actions without body text.
+Use \-\-base DIR with a matching Prayfile.lock and composed files to locate
+changes outside intact marker pairs. Without a base, history is unavailable.
 The optional byte limit applies separately to each file.
 The reader projection omits marker lines without changing files.
 Ordinary analysis counts words. Model token counts depend on the encoding.

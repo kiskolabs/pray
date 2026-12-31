@@ -44,6 +44,7 @@ export function splitTopLevel(input: string, separator: string): string[] {
 }
 
 export function findTopLevel(input: string, token: string): number | undefined {
+  if (!input.includes(token)) return undefined;
   let depth = 0;
   let quote: string | undefined;
   let escaped = false;
@@ -119,7 +120,19 @@ export function matchingCloseParen(input: string): number | undefined {
 }
 
 export function matchingCloseBrace(input: string): number | undefined {
-  let depth = 1;
+  // The caller has already consumed the opening brace.
+  return matchingCloseDelimited(input, "{", "}", 1);
+}
+
+function matchingCloseDelimited(
+  input: string,
+  open: string,
+  close: string,
+  depth = 0,
+): number | undefined {
+  if (depth === 0 && !input.startsWith(open)) {
+    return undefined;
+  }
   let quote: string | undefined;
   let escaped = false;
   for (let index = 0; index < input.length; index += 1) {
@@ -139,49 +152,7 @@ export function matchingCloseBrace(input: string): number | undefined {
     }
     if (character === '"' || character === "'") {
       quote = character;
-      continue;
-    }
-    if (character === "{") {
-      depth += 1;
-      continue;
-    }
-    if (character === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        return index;
-      }
-    }
-  }
-  return undefined;
-}
-
-function matchingCloseDelimited(
-  input: string,
-  open: string,
-  close: string,
-): number | undefined {
-  if (!input.startsWith(open)) {
-    return undefined;
-  }
-  let depth = 0;
-  let quote: string | undefined;
-  let escaped = false;
-  for (let index = 0; index < input.length; index += 1) {
-    const character = input[index];
-    if (character === undefined) {
-      break;
-    }
-    if (quote) {
-      if (escaped) {
-        escaped = false;
-      } else if (character === "\\") {
-        escaped = true;
-      } else if (character === quote) {
-        quote = undefined;
-      }
-      continue;
-    }
-    if (character === open) {
+    } else if (character === open) {
       depth += 1;
     } else if (character === close) {
       depth -= 1;

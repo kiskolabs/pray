@@ -34,6 +34,15 @@ if self_test
     fixture packages=1 input_bytes=1 output_bytes=1 output_sha256=sha256:abc
     resources wall_ms=3.5 cpu_ms=2.25 peak_rss_bytes=4096000 iterations=50 warmup=5
   TEXT
+  ship = PressureBench.parse_ship_output(<<~TEXT)
+    rust_binary bytes=90 budget=100 status=ok
+    Successfully built RubyGem
+    npm_cli_entries count=10 budget=12 status=ok
+  TEXT
+  abort("self-test ship metrics failed") unless ship == {
+    "rust_binary" => {"value" => 90, "budget" => 100, "status" => "ok"},
+    "npm_cli_entries" => {"value" => 10, "budget" => 12, "status" => "ok"}
+  }
   parsed = PressureBench.parse_compat_output(sample)
   expected_stages = {
     "parse_p95_us" => 9.5, "resolve_p95_us" => 100_584.04,
@@ -178,12 +187,10 @@ def run_size_check!
   warn(error) unless error.empty?
   abort("size-check failed") unless status.success?
 
-  output.each_line.filter_map do |line|
-    match = line.match(/\A(\w+) (?:bytes|count)=(\d+) budget=(\d+) status=(\w+)\z/)
-    next unless match
+  metrics = PressureBench.parse_ship_output(output)
+  abort("size-check returned no metrics") if metrics.empty?
 
-    [match[1], {"value" => Integer(match[2]), "budget" => Integer(match[3]), "status" => match[4]}]
-  end.to_h
+  metrics
 end
 
 commands = IMPLS.to_h { |implementation| [implementation, compat_command(implementation)] }

@@ -52,6 +52,46 @@ text, headings and blank lines. Removing comments can change Markdown
 interpretation. No files are rewritten. Keep the report private because
 it includes paths, package and export names, identifiers and checksums.
 
+### Compare project text
+
+Run `pray analyze --layout` to locate each installed block. The one-based
+`current_lines` and `locked_lines` ranges include both marker lines.
+`moved` means either line number changed. `edited` compares the normalized
+body checksum with the locked ideal. A longer edit can set both flags.
+
+| Suggested action | What to do |
+| --- | --- |
+| `keep` | Body and positions match the lock. Keep the block. |
+| `review_position` | Check the surrounding project text. The body still matches. |
+| `reconcile_body` | Save your edits outside the project. Compare them with the source in `edit_at` before restoring the block. |
+
+For a local input, edit the path in `edit_at`. For a package, change the
+named export in its source project or change the selection or bindings
+in `Prayfile`. Analysis uses the installed lock and reads no fresh sources.
+Run `pray verify --strict` and review `pray plan` before writing.
+
+Without a base, `history` is `unavailable` and `project_regions` is null.
+To compare, choose a trusted earlier directory with a matching
+`Prayfile.lock` and each marked file at its project-relative path.
+For example, if the only composition is `AGENTS.md`, the directory
+needs `Prayfile.lock` and `AGENTS.md`.
+
+```sh
+pray analyze --layout --base ../accepted
+```
+
+For each compared file, `history` is `compared`. Each changed region
+names the marker IDs it comes `after` and `before`. A null neighbor
+marks the start or end of the file. The `base` and `current` byte ranges
+start at zero and exclude the end offset. An empty list means all
+surrounding bytes match, including blank lines, headers and line endings.
+A change inside a block alone leaves this list empty.
+
+The comparison requires the same complete pairs in the same order.
+A missing pair stops the report. Keep a separate backup for recovery.
+Pray cannot establish that the chosen copy was accepted or authorize
+a write from this comparison. It saves no history.
+
 ### Compare token encodings locally
 
 From a checkout, use the optional research probe with Python and `tiktoken`

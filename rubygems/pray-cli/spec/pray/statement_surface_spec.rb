@@ -29,6 +29,11 @@ RSpec.describe Pray::StatementSurface do
     ])
   end
 
+  it "ignores quoted delimiters inside calls and brace blocks" do
+    expect(described_class.expand_statement_surface('compose("a)b.md") do')).to eq(['compose "a)b.md" do'])
+    expect(described_class.expand_statement_surface('pray{note("a}b")}')).to eq(["pray do", 'note "a}b"', "end"])
+  end
+
   it "unwraps compose call parentheses" do
     expect(described_class.expand_statement_surface('compose("AGENTS.md") do')).to eq([
       'compose "AGENTS.md" do'

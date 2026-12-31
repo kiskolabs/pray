@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2.1.1 (2026-12-31)
+
+- Preserve closing parentheses inside quoted arguments such as `compose("a)b.md") do`.
+- Find the source to edit and review moved or changed blocks with `pray analyze --layout` in the Rust CLI. Add `--base DIR` to locate changes outside intact pairs without printing file text.
+- Keep local edits when a nonempty composed file loses every marker pair recorded in `Prayfile.lock`. Planning and writing now stop and leave the file and lock unchanged.
+- Run `pray verify --strict` before writing to an existing installation. If markers are missing, save a copy outside the project and reconcile local edits before restoring the markers or moving the file aside to regenerate it.
+
 ## 2.1.0 (2026-12-27)
 
 - Inspect fragment positions, owners and marker sizes with `pray analyze --layout` or `--markers` in the Rust CLI. See which fragments moved or changed since installation.

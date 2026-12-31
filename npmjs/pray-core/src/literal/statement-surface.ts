@@ -108,6 +108,7 @@ function normalizeKeywordCall(statement: string): string {
   if (spaced) {
     return spaced;
   }
+  if (!statement.includes("(")) return statement;
   const keyword = leadingIdentifier(statement);
   if (!keyword) {
     return statement;

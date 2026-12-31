@@ -9,6 +9,12 @@ RSpec.describe "Pray library API" do
     expect(output.strip).to eq("none")
   end
 
+  it "leaves HTTP unloaded for offline library use" do
+    library_root = File.expand_path("../../lib", __dir__)
+    output = `ruby -I#{library_root} -e 'require "pray"; puts defined?(Net::HTTP) || "none"'`
+    expect(output.strip).to eq("none")
+  end
+
   it "loads CLI when requiring pray-cli" do
     library_root = File.expand_path("../../lib", __dir__)
     output = `ruby -I#{library_root} -e 'require "pray-cli"; puts defined?(Pray::CLI)'`
